@@ -112,7 +112,7 @@ def age_days(newest, today):
         return 0
 
 
-def triage(mail, today=None, read_days=3):
+def triage(mail, today=None, read_days=7):
     me = owner(mail)
     mail = [m for m in mail if not own_brief(m, me)]
     inbound, sent = {}, {}
@@ -192,7 +192,7 @@ def main():
         return 0
     args = sys.argv[1:]
     try:
-        today, read_days = option(args, '--today', None), int(option(args, '--read-days', 3))
+        today, read_days = option(args, '--today', None), int(option(args, '--read-days', 7))
         print('\n'.join(render(triage(load_mail(pattern), today=today, read_days=read_days), files)))
     except ValueError as e:
         print(f'error: --today needs YYYY-MM-DD and --read-days a whole number ({e})')

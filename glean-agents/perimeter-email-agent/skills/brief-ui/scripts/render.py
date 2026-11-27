@@ -414,6 +414,8 @@ def main(argv):
     try:
         with open(source, encoding='utf-8') as f:
             data = json.load(f)
+        if isinstance(data, dict) and not co.text(data.get('asOf')).strip():
+            data['asOf'] = co.today_str()
         if mode == 'chat':
             mail = load_mail(mail_glob())
             data, labeled, dropped = apply_marks(data, mail)

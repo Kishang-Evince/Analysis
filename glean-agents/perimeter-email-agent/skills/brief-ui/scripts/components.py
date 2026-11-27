@@ -125,6 +125,12 @@ def date_of(value):
         return None
 
 
+def today_str():
+    """Today as "Nov 27, 2026", the date form the board uses. The AS_OF_DATE input is gone, so asOf is always the real date."""
+    d = datetime.date.today()
+    return f'{list(MONTHS)[d.month - 1]} {d.day}, {d.year}'
+
+
 def days_from_due(due, as_of):
     """Whole days between the first date in the due text and as_of, only when the due text ends with "passed", else 0."""
     if not re.search(r'passed\s*\Z', text(due)):

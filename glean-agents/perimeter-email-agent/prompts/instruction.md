@@ -51,7 +51,7 @@ The loop for each stage:
 ## How to use
 1. Agents, Create agent, keep **Auto mode**. Paste **Prompt 0** (`EMAIL-01-prompt-0-parity.md`) into Builder Assistant.
 2. Check the result: the Instructions tab matches the existing prompt apart from the five changes listed under Prompt 0; the trigger is a schedule on weekdays at 3:45 pm (open the schedule picker and confirm a weekday recurrence exists; if it does not, choose daily); the Model tab is Thinking.
-3. **Testing:** Preview and manual chat runs accept chat overrides (for example "as of 2026-10-14" or "LOOKBACK_DAYS 7"). A scheduled run has **no chat message**: it uses the SETTINGS block as saved. Test the scheduled path with Run now from the Active agents table and read the result under Chats, Automations.
+3. **Testing:** Preview and manual chat runs accept chat overrides (for example "DAYS 7"). A scheduled run has **no chat message**: it uses the SETTINGS block as saved. Test the scheduled path with Run now from the Active agents table and read the result under Chats, Automations.
 4. **Saving:** in Auto mode Save publishes the live agent, and the schedule then runs that version. Before every Builder Assistant edit create a Saved version (checkpoint). After the edit, open the Instructions tab and the publish-modal diff and confirm only the listed text changed. Publish only after the stage's Preview tests pass. If Builder Assistant changes more than asked, restore the checkpoint and make the edit by hand: the Instructions tab is a markdown editor and each prompt below is a list of exact edits.
 5. After each stage run its test section and the regression pack (test plan Part D).
 

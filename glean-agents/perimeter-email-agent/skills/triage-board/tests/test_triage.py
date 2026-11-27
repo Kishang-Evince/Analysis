@@ -149,6 +149,13 @@ class AgeTests(unittest.TestCase):
     def test_read_mail_inside_read_days_is_not_old(self):
         self.assertFalse(self.rows(today=self.TODAY)['New read']['old'])
 
+    def test_default_window_is_seven_days(self):
+        # DAYS is one value: the read cutoff default is 7, so read mail 5 days old still counts, 8 days old is handled.
+        mail = [inbound('A', '2026-11-14T05:55:22Z', read=True, subject='Five'), inbound('B', '2026-11-11T05:55:22Z', read=True, subject='Eight')]
+        rows = {r['subject']: r for r in t.triage(mail, today=self.TODAY)['conversations']}
+        self.assertFalse(rows['Five']['old'])
+        self.assertTrue(rows['Eight']['old'])
+
     def test_read_days_changes_the_verdict(self):
         self.assertFalse(self.rows(today=self.TODAY, read_days=14)['Old read']['old'])
         self.assertTrue(self.rows(today=self.TODAY, read_days=0)['New read']['old'])
