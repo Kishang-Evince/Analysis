@@ -153,21 +153,33 @@ def numbered(data):
 
 
 def apply_ignore(data, ns):
+    """Remove the cards numbered ns. Distinct cards each become their own "ignored" row (grouped by subject,
+    so duplicate cards of one item still share a row). Numbers with no card are skipped and returned in missing."""
     data = copy.deepcopy(data)
     by_n = {n: (key, i, c) for n, key, i, c in numbered(data)}
-    for n in ns:
-        if n not in by_n:
-            raise co.StructuralError('ignore', f'no card {n}')
-    removed = [by_n[n] for n in sorted(set(ns))]
+    uniq = sorted(set(ns))
+    valid = [n for n in uniq if n in by_n]
+    missing = [n for n in uniq if n not in by_n]
+    if not valid:
+        raise co.StructuralError('ignore', 'no card ' + ', '.join(str(n) for n in missing))
+    removed = [by_n[n] for n in valid]
     for key, i, _ in reversed(removed):
         del data[key][i]
     count = len(ignored_rows(data))
     rows = data.get('ignored', [])
-    rows.append({'n': count + 1, 'subject': co.text(removed[0][2].get('subject')),
-                 'cards': [{'section': k, 'index': i, 'card': c} for k, i, c in removed]})
+    groups, order = {}, []
+    for key, i, c in removed:
+        subj = co.text(c.get('subject'))
+        if subj not in groups:
+            groups[subj] = []
+            order.append(subj)
+        groups[subj].append((key, i, c))
+    for subj in order:
+        count += 1
+        rows.append({'n': count, 'subject': subj, 'cards': [{'section': k, 'index': i, 'card': c} for k, i, c in groups[subj]]})
     data['ignored'] = rows
     data['hidden'] = hidden_count(data) + len(removed)
-    return data
+    return data, missing
 
 
 def apply_undo(data, n):
@@ -406,7 +418,9 @@ def main(argv):
             mail = load_mail(mail_glob())
             data, labeled, dropped = apply_marks(data, mail)
             if op == 'ignore':
-                data = apply_ignore(data, parse_numbers(opval, 'ignore'))
+                data, missing = apply_ignore(data, parse_numbers(opval, 'ignore'))
+                if missing:
+                    print('note: no card ' + ', '.join(str(n) for n in missing), file=sys.stderr)
             elif op == 'undo':
                 data = apply_undo(data, parse_numbers(opval, 'undo', single=True)[0])
             html, summary = render_chat(data, mail=[])
