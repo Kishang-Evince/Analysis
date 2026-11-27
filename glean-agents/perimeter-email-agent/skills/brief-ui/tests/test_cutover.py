@@ -17,7 +17,7 @@ class Cutover(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         with zipfile.ZipFile(os.path.join(SKILLS, 'brief-ui.zip')) as z:
             names = z.namelist()
-        for need in ('SKILL.md', 'scripts/render.py', 'scripts/components.py', 'references/data_schema.md', 'assets/shell.html'):
+        for need in ('SKILL.md', 'scripts/render.py', 'scripts/components.py', 'references/data_schema.md', 'assets/chat.css'):
             self.assertIn(need, names)
         self.assertFalse([n for n in names if n.startswith('tests/') or '__pycache__' in n])
 

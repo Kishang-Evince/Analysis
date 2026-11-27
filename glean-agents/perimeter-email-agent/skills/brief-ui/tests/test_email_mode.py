@@ -1,73 +1,128 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = os.path.join(HERE, '..', 'scripts')
-RENDER = os.path.join(SCRIPTS, 'render.py')
+RENDER = os.path.join(HERE, '..', 'scripts', 'render.py')
 
 
 def card(**over):
-    base = dict(person='Carol Reyes', subject='Q3 numbers', ask='Confirm.', action='Reply.', confidence='High',
-                ownership='Direct', messages='1', why='Direct ask.', due='Oct 16, 2026 (Fri), passed',
-                original='Oct 15', latest='Oct 16')
-    base.update(over)
-    return base
-
-
-def waiting(**over):
-    base = dict(recipients='Bob Singh', subject='Quote', daysWaiting=3, asked='Send it.', sent='Oct 20',
-                staleness='Quiet', followUp='Nudge.')
+    base = dict(person='Carol Reyes', subject='Q3 numbers', ask='Confirm.', action='Reply.', confidence='High', ownership='Direct',
+                messages='1', why='Direct ask.', due='Oct 16, 2026 (Fri), passed', original='O1', latest='L1')
     base.update(over)
     return base
 
 
 def board(**over):
-    base = dict(mode='morning', asOf='Oct 23, 2026', must=[card()], waitingYou=[card(person='Al Vo')],
-                waiting=[waiting()], review=[card(person='Jo Kim')],
-                commitments=dict(mine=[dict(who='Dan Lee', what='Ship the deck', due='Oct 24', status='In progress')], others=[]),
-                meetings=dict(entries=['Weekly sync, 10am\n- open point one'], unsummarized=[]),
-                notes=[], summary='ok')
+    base = dict(mode='end-of-day', asOf='Oct 23, 2026',
+                must=[card(link='https://outlook.office.com/mail/a'), card(person='Al Vo', subject='Budget')],
+                waitingYou=[], review=[card(person='Jo Kim', subject='Audit')],
+                waiting=[dict(recipients='Bob Singh', subject='Quote', daysWaiting=9, asked='Send it.', sent='Oct 14', staleness='Overdue', followUp='Nudge.')],
+                commitments=dict(mine=[dict(who='Dan Lee', what='Ship the deck', due='Oct 24', status='In progress', overdue=True)], others=[]),
+                meetings=dict(entries=['Weekly sync, 10am\n- open point one'], unsummarized=[]), notes=['A note.'], summary='ok')
     base.update(over)
     return base
 
 
-def run_cli(data, mode='email'):
-    with tempfile.TemporaryDirectory() as d:
-        src, out = os.path.join(d, 'b.json'), os.path.join(d, 'b.html')
-        with open(src, 'w', encoding='utf-8') as f:
-            json.dump(data, f)
-        proc = subprocess.run([sys.executable, '-I', RENDER, src, out, '--mode', mode], capture_output=True, text=True)
-        html = None
-        if os.path.exists(out):
-            with open(out, encoding='utf-8') as fh:
-                html = fh.read()
-        summary = json.loads(proc.stdout) if proc.returncode == 0 else None
-        return proc, html, summary
+def run_email(data):
+    d = tempfile.mkdtemp()
+    src, out = os.path.join(d, 'b.json'), os.path.join(d, 'b.html')
+    with open(src, 'w', encoding='utf-8') as f:
+        json.dump(data, f)
+    proc = subprocess.run([sys.executable, '-I', RENDER, src, out, '--mode', 'email'], capture_output=True, text=True)
+    html = None
+    if os.path.exists(out):
+        with open(out, encoding='utf-8') as fh:
+            html = fh.read()
+    return proc, html, (json.loads(proc.stdout) if proc.returncode == 0 else None)
 
 
-class EmailMode(unittest.TestCase):
-    def test_email_is_safe_no_tiles_has_sections_and_link(self):
-        proc, html, summary = run_cli(board())
+class EmailPage(unittest.TestCase):
+    def setUp(self):
+        self.proc, self.html, self.summary = run_email(board())
+
+    def test_email_safe(self):
+        self.assertEqual(self.proc.returncode, 0, self.proc.stderr)
+        for bad in ('<script', '<iframe', '<form', '<button', '<input', 'onclick', 'GleanBridge'):
+            self.assertNotIn(bad, self.html)
+        for css in ('var(--', 'color-mix', 'display:grid', 'backdrop-filter'):
+            self.assertNotIn(css, self.html)
+
+    def test_title_is_the_brief_type(self):
+        self.assertIn('End-of-day brief', self.html)
+        self.assertIn('<title>End-of-day brief, Oct 23, 2026</title>', self.html)
+
+    def test_kpi_tiles_are_static_and_correct(self):
+        for label, value in (('Must do overdue', 2), ('Overdue sent asks', 1), ('Oldest overdue', 7), ('Longest wait', 9)):
+            self.assertRegex(self.html, rf'{label}</span></td></tr><tr><td[^>]*>{value}')
+        self.assertNotIn('href="#', self.html)
+
+    def test_open_in_outlook_only_for_cards_with_a_link(self):
+        self.assertEqual(self.html.count('Open in Outlook'), 1)
+        self.assertIn('href="https://outlook.office.com/mail/a"', self.html)
+
+    def test_live_board_button_and_no_ignore_controls(self):
+        self.assertIn('Open the live board in Glean', self.html)
+        for gone in ('>Ignore<', 'Select all', 'Select this section', 'Ignored this session', 'type="checkbox"'):
+            self.assertNotIn(gone, self.html)
+
+    def test_detail_fields_are_always_shown(self):
+        for label in ('Action', 'Confidence', 'Ownership', 'Messages', 'Updates', 'Why', 'Due'):
+            self.assertIn(label, self.html)
+        self.assertIn('Original: O1 · Latest: L1', self.html)
+        self.assertIn('Follow-up', self.html)
+
+    def test_sections_commitments_meeting_notes(self):
+        for t in ('Must do today', 'Waiting on others', 'Review quickly', 'Commitments', 'Meeting prep', 'Ship the deck', 'Weekly sync', 'A note.'):
+            self.assertIn(t, self.html)
+        self.assertIn('<li style="margin:0 0 3px 0">open point one</li>', self.html)
+        self.assertNotIn('**', self.html)
+        self.assertNotIn('Waiting on your response', self.html)
+
+    def test_summary_counts(self):
+        self.assertEqual(self.summary['cards'], 4)
+        self.assertEqual(self.summary['sections'], {'must': 2, 'waitingYou': 0, 'waiting': 1, 'review': 1})
+        self.assertEqual((self.summary['commitment_rows'], self.summary['meeting_cards']), (1, 1))
+        self.assertEqual(self.summary['kpis'][0], {'label': 'Must do overdue', 'value': 2})
+
+
+class Variants(unittest.TestCase):
+    def test_morning_title_and_tiles(self):
+        _, html, _ = run_email(board(mode='morning'))
+        self.assertIn('Morning brief', html)
+        for label in ('Open items', 'Must do today', 'Waiting on others', 'Oldest overdue'):
+            self.assertIn(label, html)
+
+    def test_highlights_and_vip_pills_only_when_given(self):
+        _, html, _ = run_email(board(highlights='Three things matter', vipLine='VIP: dana | VIP: alice'))
+        self.assertIn('Three things matter', html)
+        self.assertIn('VIP: dana', html)
+        self.assertIn('VIP: alice', html)
+        _, plain, _ = run_email(board())
+        self.assertNotIn('Highlights', plain)
+
+    def test_empty_board_has_message_and_no_tiles_or_button(self):
+        empty = board(must=[], review=[], waiting=[], commitments=dict(mine=[], others=[]), meetings=dict(entries=[], unsummarized=[]))
+        proc, html, _ = run_email(empty)
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        for bad in ('<script', '<iframe', '<form', '<button'):
-            self.assertNotIn(bad, html)
-        self.assertNotIn('class="kpi"', html)
-        self.assertIn('app.glean.com/chat/agents/9953', html)
-        self.assertIn('Commitments', html)
-        self.assertIn('Ship the deck', html)
-        self.assertIn('Meeting prep', html)
-        self.assertIn('Weekly sync', html)
-        self.assertEqual(summary['cards'], 4)
-        self.assertEqual(summary['sections'], {'must': 1, 'waitingYou': 1, 'waiting': 1, 'review': 1})
+        self.assertIn('All clear for the rest of today.', html)
+        for gone in ('Must do overdue', 'Open the live board in Glean'):
+            self.assertNotIn(gone, html)
 
-    def test_weekly_rejected(self):
-        proc, html, summary = run_cli(board(mode='weekly'))
+    def test_weekly_is_rejected(self):
+        proc, html, _ = run_email(board(mode='weekly'))
         self.assertEqual(proc.returncode, 2)
         self.assertIn('mode', proc.stderr)
+
+    def test_hostile_values_are_escaped(self):
+        _, html, _ = run_email(board(must=[card(subject='<b>x</b>', link='https://x" onmouseover="evil()')]))
+        self.assertNotIn('<b>x</b>', html)
+        self.assertIn('&lt;b&gt;x&lt;/b&gt;', html)
+        self.assertNotIn('onmouseover="evil()"', html)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outlook Action Board: design preview</title>
+<style>
+/* Design language from cca-practice-hsay.vercel.app: warm paper, serif headings, terracotta primary, soft coloured shadows, pill tags. */
+:root{
+  /* Glean's palette: brand blue #343CED, ink #1B1B1B, secondary #727272, border #E5E5E5, neutral #F0F0F0, brand tints (purple, light blue, peach, yellow, green, pink) */
+  --bg:#FAFAFA;--surface:#FFFFFF;--sunken:#F0F0F0;--ink:#1B1B1B;--muted:#727272;--line:#E5E5E5;
+  --accent:#343CED;--accent-soft:#ECEDFE;--accent-ink:#FFFFFF;
+  --teal:#0A5C8A;--teal-soft:#D4EFFF;--plum:#4A3FC2;--plum-soft:#D8D0FF;
+  --green:#4D6A00;--green-soft:#EDF8C0;
+  --bad:#B3261E;--bad-soft:#FFE7DE;--warn:#84440B;--warn-soft:#FFEFB4;
+  --shadow:0 1px 2px rgba(32,33,36,.06),0 6px 20px rgba(32,33,36,.06);
+  --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --serif:var(--sans);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141414;--surface:#1E1E1E;--sunken:#262626;--ink:#F0F0F0;--muted:#A3A3A3;--line:#333333;
+  --accent:#8C92FF;--accent-soft:#23264F;--accent-ink:#141414;
+  --teal:#7CC8F5;--teal-soft:#14344A;--plum:#B7ABFF;--plum-soft:#2D2757;
+  --green:#C4E05A;--green-soft:#2B3612;
+  --bad:#FF9C8F;--bad-soft:#4A2320;--warn:#FFD66B;--warn-soft:#3F3414;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.3);
+}}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.5 var(--sans);background:var(--bg)}
+.wrap{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+a{color:inherit}
+
+/* header */
+.hero{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:11.5px;font-weight:700;color:var(--muted);background:var(--sunken)}
+.pill.vip{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
+h1{font:700 clamp(28px,5vw,38px)/1.15 var(--sans);margin:0 0 6px;letter-spacing:-.02em}
+h1 em{font-style:normal;color:var(--accent)}
+.sub{color:var(--muted);margin:0;max-width:52ch}
+.vips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9999px;padding:7px 16px;font:600 14px var(--sans);text-decoration:none;cursor:pointer;transition:transform .15s,box-shadow .15s,background .15s,opacity .15s}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:var(--shadow)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 30%,transparent)}
+.btn.sm{padding:6px 14px;font-size:13px;border-radius:9999px}
+.btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn svg{width:14px;height:14px;flex:none}
+
+/* sticky toolbar: always visible, so batch ignore is discoverable */
+.toolbar{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:10px 14px;box-shadow:var(--shadow);margin-bottom:6px}
+.toolbar .selall{display:flex;align-items:center;gap:9px;font-weight:700;cursor:pointer}
+.toolbar .count{color:var(--muted);font-size:14px}
+.toolbar .count b{color:var(--ink)}
+.toolbar .spacer{flex:1}
+.toolbar .hint{flex-basis:100%;color:var(--muted);font-size:12.5px;margin:-2px 0 0 31px}
+.toolbar.has .hint{display:none}
+
+/* real, labelled checkboxes */
+.chk{display:inline-flex;align-items:center;gap:9px;cursor:pointer;font-weight:700;font-size:14px;user-select:none}
+.chk input{appearance:none;-webkit-appearance:none;width:22px;height:22px;border:2px solid var(--muted);border-radius:7px;background:var(--surface);display:grid;place-items:center;margin:0;cursor:pointer;transition:background .12s,border-color .12s}
+.chk input:hover{border-color:var(--accent)}
+.chk input:checked{background:var(--accent);border-color:var(--accent)}
+.chk input:checked::after{content:"";width:6px;height:11px;border:solid var(--accent-ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.chk input:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px}
+
+/* sections */
+.sec{display:flex;align-items:center;gap:10px;margin:28px 0 12px}
+.sec h2{font:600 22px var(--serif);margin:0}
+.sec .dot{width:10px;height:10px;border-radius:50%}
+.sec .grow{flex:1}
+.sec .linkbtn{border:0;background:none;color:var(--accent);font:700 13px var(--sans);cursor:pointer;padding:4px 6px;border-radius:8px}
+.sec .linkbtn:hover{background:var(--accent-soft)}
+
+/* card: compact by default */
+.card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);margin:0 0 12px;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent),var(--shadow)}
+.card.wait.sel{border-color:var(--teal);box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 18%,transparent),var(--shadow)}
+.body{padding:14px 18px 12px}
+.top{display:flex;gap:12px;align-items:flex-start}
+.rank{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid var(--accent);background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font:700 14px var(--sans)}
+.wait .rank{border-color:var(--teal);background:var(--teal-soft);color:var(--teal)}
+.who{flex:1;min-width:0}
+.who b{font:600 17px var(--serif);display:block}
+.who span{color:var(--muted);font-size:13.5px}
+.days{font-size:11.5px;font-weight:700;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.days.late{background:var(--bad-soft);color:var(--bad)}
+.days.mid{background:var(--warn-soft);color:var(--warn)}
+.days.ok{background:var(--sunken);color:var(--muted)}
+.ask{margin:12px 0 8px;background:var(--sunken);border-left:4px solid var(--accent);border-radius:4px 12px 12px 4px;padding:9px 14px}
+.wait .ask{border-left-color:var(--teal)}
+.lab{display:block;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.ask p{margin:0;font:600 17px/1.35 var(--serif)}
+.line{margin:0;color:var(--muted);font-size:13.5px}
+.line b{color:var(--ink)}
+details.more{margin-top:8px}
+details.more summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:13px;list-style:none;display:inline-flex;gap:6px;align-items:center}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:"+";font-weight:700}
+details.more[open] summary::after{content:"\2212"}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 16px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:8px}
+.grid div b{display:block;font-size:14px}
+.grid .full{grid-column:1/-1}.grid .v{font-size:13.5px}
+
+/* action strip: always visible, labelled */
+.strip{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid var(--line);background:color-mix(in srgb,var(--sunken) 55%,var(--surface));padding:10px 18px}
+.strip .spacer{flex:1}
+
+/* commitments + meetings */
+.crow{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:0 0 10px}
+.badge{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 12px var(--sans)}
+.badge.mine{background:var(--plum-soft);color:var(--plum);border:2px solid var(--plum)}
+.badge.owes{background:var(--green-soft);color:var(--green);border:2px solid var(--green)}
+.badge.meet{background:var(--accent-soft);color:var(--accent);border:2px solid var(--accent)}
+.crow .main{flex:1;min-width:0}.crow .main b{font-size:15px}
+.crow .meta{color:var(--muted);font-size:13px}
+.crow .st{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.group{font:700 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px}
+.prep{margin:6px 0 0;padding-left:18px;font-size:13.5px}
+.foot{margin-top:30px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+.note{margin:26px 0 0;padding:12px 16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13px}
+
+@media (max-width:620px){.grid{grid-template-columns:1fr 1fr}.top{flex-wrap:wrap}.toolbar .hint{margin-left:0}}
+[hidden]{display:none!important}
+.sec{scroll-margin-top:92px}
+.sec.flash,.card.flash{animation:flash 1.2s ease}
+@keyframes flash{0%{background:var(--accent-soft)}100%{background:transparent}}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 14px}
+.kpi{position:relative;display:flex;flex-direction:column;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px 12px 18px;text-decoration:none;color:inherit;box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s,border-color .15s;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--muted)}
+.kpi.bad::before{background:var(--bad)}.kpi.warn::before{background:var(--warn)}.kpi.blue::before{background:var(--accent)}
+.kpi:hover{transform:translateY(-2px);border-color:var(--accent)}
+.kpi b{font:700 30px/1.1 var(--sans);letter-spacing:-.02em}
+.kpi b small{font:600 12px var(--sans);color:var(--muted);margin-left:5px;letter-spacing:0}
+.kpi .go{position:absolute;right:12px;top:10px;font-style:normal;color:var(--muted);font-weight:700;opacity:0;transition:opacity .15s}
+.kpi:hover .go{opacity:1}
+.kpi.zero b{color:var(--muted)}
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.itile{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:8px 10px}
+.inum{flex:none;width:24px;height:24px;border-radius:50%;background:var(--sunken);color:var(--muted);display:grid;place-items:center;font:700 12px var(--sans)}
+.itxt{flex:1;min-width:0}
+.itxt b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.itxt span{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:620px){.kpis{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){.kpi,.btn{transition:none}.sec.flash,.card.flash{animation:none}}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div>
+      <h1>End-of-day <em>brief</em></h1>
+      <p class="sub" id="sub">Nov 27, 2026. Overdue for you: 2. Overdue sent asks: 1. Start with the first card.</p>
+      <div class="vips"><span class="pill vip">VIP: dana</span><span class="pill vip">VIP: alice</span></div>
+    </div>
+    <a class="btn primary" href="https://app.glean.com/chat/agents/9953ac0a90ab49c9b72298bfd3b89815" target="_blank" rel="noopener noreferrer">Open the live board in Glean
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h7v7M13 3 5 11"/></svg></a>
+  </header>
+
+  <!-- KPI strip: computed by the script, recounts after Ignore and Undo. In chat a tile jumps to its section, in email the tiles are static. -->
+  <nav class="kpis" id="kpis" aria-label="Summary">
+    <a class="kpi bad" href="#sec-must" data-jump="sec-must"><span class="lab">Must do overdue</span><b id="k-must">2</b><i class="go" aria-hidden="true">&darr;</i></a>
+    <a class="kpi warn" href="#sec-wait" data-jump="sec-wait"><span class="lab">Overdue sent asks</span><b id="k-wait">1</b><i class="go" aria-hidden="true">&darr;</i></a>
+    <a class="kpi bad" href="#sec-must" data-jump="sec-must"><span class="lab">Oldest overdue</span><b><span id="k-old">8</span><small>days</small></b><i class="go" aria-hidden="true">&darr;</i></a>
+    <a class="kpi blue" href="#sec-wait" data-jump="sec-wait"><span class="lab">Longest wait</span><b><span id="k-long">3</span><small>days</small></b><i class="go" aria-hidden="true">&darr;</i></a>
+  </nav>
+
+  <!-- Sticky toolbar: batch action is always visible, with the reason it is useful -->
+  <div class="toolbar" id="toolbar">
+    <label class="chk selall"><input type="checkbox" id="all" aria-label="Select all cards"><span>Select all</span></label>
+    <span class="count"><b id="cnt">0</b> of <span id="tot">3</span> selected</span>
+    <span class="spacer"></span>
+    <button class="btn danger" type="button" id="go" disabled>Ignore selected</button>
+    <span class="hint">Tick cards to ignore many at once. You approve one time for all of them.</span>
+  </div>
+
+  <div class="sec" id="sec-must"><span class="dot" style="background:var(--bad)"></span><h2>Must do today</h2><span class="pill" id="pill-must">2</span><span class="grow"></span>
+    <button class="linkbtn" type="button" data-selsec="must">Select this section</button></div>
+
+  <article class="card" data-n="1" data-sec="must" data-days="8">
+    <div class="body">
+      <div class="top">
+        <span class="rank" title="Card number, also usable as: Ignore 1">1</span>
+        <div class="who"><b>Carol Reyes (Manager)</b><span>Reminder from Carol [C-04]</span></div>
+        <span class="days late">8 days</span>
+      </div>
+      <div class="ask"><span class="lab">Ask</span><p>Send the headcount</p></div>
+      <p class="line"><b>Why:</b> Manager follow-up with a direct request for the headcount. <b>Due:</b> Nov 19 (passed)</p>
+      <details class="more"><summary>Details</summary>
+        <div class="grid">
+          <div><span class="lab">Action</span><b>Send</b></div><div><span class="lab">Confidence</span><b>High</b></div>
+          <div><span class="lab">Ownership</span><b>Owned</b></div><div><span class="lab">Messages</span><b>1</b></div>
+          <div class="full"><span class="lab">Updates</span><span class="v">Original: Nov 19, 2026, Carol Reyes (Manager) &middot; Latest: Nov 19, 2026, Carol Reyes (Manager)</span></div>
+        </div></details>
+    </div>
+    <div class="strip">
+      <label class="chk"><input type="checkbox" class="pick" aria-label="Select card 1"><span>Select</span></label>
+      <span class="spacer"></span>
+      <a class="btn sm" href="https://outlook.office.com/mail/deeplink/read/AAA-C04=" target="_blank" rel="noopener noreferrer">Open in Outlook
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h7v7M13 3 5 11"/></svg></a>
+      <button class="btn sm danger" type="button" data-act="ignore" data-n="1">Ignore</button>
+    </div>
+  </article>
+
+  <article class="card" data-n="2" data-sec="must" data-days="7">
+    <div class="body">
+      <div class="top">
+        <span class="rank" title="Card number, also usable as: Ignore 2">2</span>
+        <div class="who"><b>Bob Singh</b><span>Board housekeeping [C-03]</span></div>
+        <span class="days late">7 days</span>
+      </div>
+      <div class="ask"><span class="lab">Ask</span><p>Confirm the numbers</p></div>
+      <p class="line"><b>Why:</b> Direct confirmation request with a passed Friday deadline. <b>Due:</b> Nov 20 (passed)</p>
+      <details class="more"><summary>Details</summary>
+        <div class="grid">
+          <div><span class="lab">Action</span><b>Reply</b></div><div><span class="lab">Confidence</span><b>High</b></div>
+          <div><span class="lab">Ownership</span><b>Owned</b></div><div><span class="lab">Messages</span><b>1</b></div>
+          <div class="full"><span class="lab">Updates</span><span class="v">Original: Nov 20, 2026, Bob Singh &middot; Latest: Nov 20, 2026, Bob Singh</span></div>
+        </div></details>
+    </div>
+    <div class="strip">
+      <label class="chk"><input type="checkbox" class="pick" aria-label="Select card 2"><span>Select</span></label>
+      <span class="spacer"></span>
+      <a class="btn sm" href="https://outlook.office.com/mail/deeplink/read/AAA-C03=" target="_blank" rel="noopener noreferrer">Open in Outlook
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h7v7M13 3 5 11"/></svg></a>
+      <button class="btn sm danger" type="button" data-act="ignore" data-n="2">Ignore</button>
+    </div>
+  </article>
+
+  <div class="sec" id="sec-wait"><span class="dot" style="background:var(--teal)"></span><h2>Waiting on others</h2><span class="pill" id="pill-wait">1</span><span class="pill">sample data</span><span class="grow"></span>
+    <button class="linkbtn" type="button" data-selsec="wait">Select this section</button></div>
+
+  <article class="card wait" data-n="3" data-sec="wait" data-days="3">
+    <div class="body">
+      <div class="top">
+        <span class="rank" title="Card number, also usable as: Ignore 3">3</span>
+        <div class="who"><b>Bob Singh</b><span>Quote</span></div>
+        <span class="days mid">3 days</span>
+      </div>
+      <div class="ask"><span class="lab">You asked</span><p>Send the quote</p></div>
+      <p class="line"><b>Follow-up:</b> Nudge on Friday if there is still no answer. <b>Responses:</b> none</p>
+      <details class="more"><summary>Details</summary>
+        <div class="grid">
+          <div><span class="lab">Sent</span><b>Nov 24</b></div><div><span class="lab">Staleness</span><b>Aging</b></div>
+          <div><span class="lab">Days waiting</span><b>3</b></div><div><span class="lab">Responses</span><b>None</b></div>
+        </div></details>
+    </div>
+    <div class="strip">
+      <label class="chk"><input type="checkbox" class="pick" aria-label="Select card 3"><span>Select</span></label>
+      <span class="spacer"></span>
+      <a class="btn sm" href="https://outlook.office.com/mail/deeplink/read/AAA-W01=" target="_blank" rel="noopener noreferrer">Open in Outlook
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h7v7M13 3 5 11"/></svg></a>
+      <button class="btn sm danger" type="button" data-act="ignore" data-n="3">Ignore</button>
+    </div>
+  </article>
+
+  <div class="sec"><span class="dot" style="background:var(--plum)"></span><h2>Commitments</h2><span class="pill">2</span><span class="pill">sample data</span></div>
+  <div class="group">Mine</div>
+  <div class="crow"><span class="badge mine">DL</span>
+    <div class="main"><b>Ship the deck</b><div class="meta">You owe &middot; Dan Lee &middot; Due Nov 28</div></div>
+    <div class="st"><span class="days ok">In progress</span><span class="days late">Overdue</span></div></div>
+  <div class="group">Others owe me</div>
+  <div class="crow"><span class="badge owes">AM</span>
+    <div class="main"><b>Audit evidence</b><div class="meta">Owes you &middot; Alice Morgan &middot; Due Nov 30</div></div>
+    <div class="st"><span class="days ok">Waiting</span></div></div>
+
+  <div class="sec"><span class="dot" style="background:var(--accent)"></span><h2>Meeting prep</h2><span class="pill">1</span><span class="pill">sample data</span></div>
+  <div class="crow"><span class="badge meet">1</span>
+    <div class="main"><b>Weekly sync</b><div class="meta">Tomorrow, 10:00 AM</div>
+      <ul class="prep"><li>Open point one: confirm the headcount before the call</li><li>Open point two: board housekeeping numbers</li></ul></div></div>
+
+  <!-- Ignored this session: small tiles, each with Undo. Chat only. -->
+  <section id="ign" hidden>
+    <div class="sec"><span class="dot" style="background:var(--muted)"></span><h2>Ignored this session</h2><span class="pill" id="ign-n">0</span><span class="grow"></span><span class="pill">Undo puts the card back</span></div>
+    <div class="igrid" id="igrid"></div>
+  </section>
+
+  <div class="foot">Inbound: 12 emails excluded (3 already replied to, 9 noise). Outbound: 4 sent emails excluded (informational, no ask).</div>
+  <div class="note"><b>Review note.</b> This page is the chat version. Email clients cannot run scripts, fold Details, tick boxes or scroll, so the email keeps the same look with the KPI tiles static, the detail grid always shown, the Open in Outlook link on every card, and no Ignore controls or Ignored grid. In this preview Ignore moves the card into the grid and recounts the tiles. In Glean the click sends the chat message and the board is drawn again.</div>
+</div>
+
+<script>
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s);},$$=function(s,r){return [].slice.call((r||document).querySelectorAll(s));};
+  var tb=$('#toolbar'),all=$('#all'),go=$('#go'),cnt=$('#cnt'),ign=[];
+  var picks=function(){return $$('.card .pick');};
+  var cards=function(sec){return $$('.card[data-sec="'+sec+'"]');};
+  var maxDays=function(l){return l.reduce(function(m,c){return Math.max(m,+c.dataset.days||0);},0);};
+  function setK(id,v){var e=$('#'+id);e.textContent=v;var k=e.closest('.kpi');if(k)k.classList.toggle('zero',!v);}
+  function recount(){
+    var cm=cards('must'),cw=cards('wait'),m=cm.length,w=cw.length;
+    setK('k-must',m);setK('k-wait',w);setK('k-old',maxDays(cm));setK('k-long',maxDays(cw));
+    $('#pill-must').textContent=m;$('#pill-wait').textContent=w;
+    $('#sec-must').hidden=!m;$('#sec-wait').hidden=!w;
+    $('#sub').textContent='Nov 27, 2026. Overdue for you: '+m+'. Overdue sent asks: '+w+'. Start with the first card.';
+  }
+  function refresh(){
+    var ps=picks(),n=0;ps.forEach(function(p){var c=p.closest('.card');c.classList.toggle('sel',p.checked);if(p.checked)n++;});
+    cnt.textContent=n;$('#tot').textContent=ps.length;go.disabled=n===0;tb.classList.toggle('has',n>0);
+    go.textContent=n>0?'Ignore '+n+' selected':'Ignore selected';
+    all.disabled=!ps.length;all.checked=ps.length>0&&n===ps.length;all.indeterminate=n>0&&n<ps.length;
+    recount();
+  }
+  function renderIgn(){
+    var g=$('#igrid');g.innerHTML='';
+    ign.forEach(function(it,k){it.row=k+1;var t=document.createElement('div');t.className='itile';
+      t.innerHTML='<span class="inum"></span><div class="itxt"><b></b><span></span></div><button class="btn sm" type="button">Undo</button>';
+      $('.inum',t).textContent=it.row;$('b',t).textContent=it.subject;$('.itxt span',t).textContent=it.who;
+      $('button',t).addEventListener('click',function(){act('Undo '+it.row,function(){undo(it);});});g.appendChild(t);});
+    $('#ign').hidden=!ign.length;$('#ign-n').textContent=ign.length;
+  }
+  function doIgnore(ns){
+    ns.forEach(function(n){var c=$('.card[data-n="'+n+'"]');if(!c)return;
+      var ph=document.createComment('slot');c.parentNode.insertBefore(ph,c);
+      $('.pick',c).checked=false;c.classList.remove('sel');
+      ign.push({card:c,ph:ph,subject:$('.who span',c).textContent,who:$('.who b',c).textContent});c.remove();});
+    renderIgn();refresh();
+  }
+  function undo(it){it.ph.parentNode.insertBefore(it.card,it.ph);it.ph.remove();ign=ign.filter(function(x){return x!==it;});renderIgn();refresh();}
+  function act(msg,local){var b=window.GleanBridge;
+    if(b&&typeof b.postMessage==='function'){b.postMessage({actionId:'act-'+msg,type:'glean-send-message',metadata:{displayLabel:msg,context:msg}});}else{local();}}
+  document.addEventListener('change',function(e){if(e.target.classList&&e.target.classList.contains('pick'))refresh();});
+  all.addEventListener('change',function(){picks().forEach(function(p){p.checked=all.checked;});refresh();});
+  $$('[data-selsec]').forEach(function(b){b.addEventListener('click',function(){picks().forEach(function(p){if(p.closest('.card').dataset.sec===b.dataset.selsec)p.checked=true;});refresh();});});
+  $$('button[data-act=ignore]').forEach(function(x){x.addEventListener('click',function(){var n=x.dataset.n;act('Ignore '+n,function(){doIgnore([n]);});});});
+  go.addEventListener('click',function(){var ns=picks().filter(function(p){return p.checked;}).map(function(p){return p.closest('.card').dataset.n;});
+    if(ns.length)act('Ignore '+ns.join(','),function(){doIgnore(ns);});});
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $$('[data-jump]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var t=document.getElementById(a.dataset.jump);if(!t||t.hidden)return;
+    t.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});t.classList.remove('flash');void t.offsetWidth;t.classList.add('flash');});});
+  refresh();
+})();
+</script>
+</body>
+</html>

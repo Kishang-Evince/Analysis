@@ -1,10 +1,10 @@
+import datetime
 import os
 import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = os.path.join(HERE, '..', 'scripts')
-sys.path.insert(0, SCRIPTS)
+sys.path.insert(0, os.path.join(HERE, '..', 'scripts'))
 import components as co  # noqa: E402
 
 
@@ -16,36 +16,91 @@ def card(**over):
     return base
 
 
-class Components(unittest.TestCase):
-    def test_inbound_card_has_person_subject_ask(self):
-        html = co.inbound_card(card(), 1, 'Oct 23, 2026')
-        self.assertIn('Carol Reyes', html)
-        self.assertIn('Q3 numbers', html)
-        self.assertIn('Confirm.', html)
+def lists(**over):
+    base = dict(must=[], waitingYou=[], waiting=[], review=[])
+    base.update(over)
+    return base
 
-    def test_commitments_use_commit_list_fragment(self):
-        html = co.commitments({'mine': [dict(who='Dan Lee', what='Ship the deck', due='Oct 24', status='In progress')],
-                               'others': []})
-        self.assertIn('Mine', html)
-        self.assertIn('Ship the deck', html)
-        self.assertNotIn('<p>Ship the deck</p>', html)
 
-    def test_meetings_use_meeting_card_fragment(self):
-        cards = co.meetings({'entries': ['Weekly sync, 10am\n- open point one'], 'unsummarized': []})
-        html = ''.join(cards)
-        self.assertIn('Weekly sync', html)
-        self.assertIn('10am', html)
-        self.assertNotIn('<p>', html)
+def kv(tiles):
+    return {t['label']: t['value'] for t in tiles}
 
-    def test_live_link_has_url(self):
-        self.assertIn('app.glean.com/chat/agents/9953', co.live_link())
 
-    def test_no_kpi_class_anywhere(self):
-        blob = (co.inbound_card(card(), 1, 'Oct 23, 2026')
-                + co.commitments({'mine': [dict(who='Dan', what='x', due='d', status='s')], 'others': []})
-                + ''.join(co.meetings({'entries': ['Sync, 9am'], 'unsummarized': []}))
-                + co.live_link())
-        self.assertNotIn('kpi', blob)
+class Kpis(unittest.TestCase):
+    def test_end_of_day_tiles_count_the_sections(self):
+        l = lists(must=[card(), card(due='Oct 20, 2026 (Tue), passed')], waiting=[dict(daysWaiting='3'), dict(daysWaiting='9')])
+        tiles = co.kpis({'mode': 'end-of-day', 'asOf': 'Oct 23, 2026'}, l)
+        self.assertEqual(list(kv(tiles)), ['Must do overdue', 'Overdue sent asks', 'Oldest overdue', 'Longest wait'])
+        self.assertEqual(kv(tiles), {'Must do overdue': 2, 'Overdue sent asks': 2, 'Oldest overdue': 7, 'Longest wait': 9})
+
+    def test_morning_tiles_have_open_items(self):
+        l = lists(must=[card()], waitingYou=[card()], waiting=[dict(daysWaiting='1')], review=[card()])
+        tiles = co.kpis({'mode': 'morning', 'asOf': 'Oct 23, 2026'}, l)
+        self.assertEqual(list(kv(tiles)), ['Open items', 'Must do today', 'Waiting on others', 'Oldest overdue'])
+        self.assertEqual(kv(tiles)['Open items'], 4)
+        self.assertEqual(kv(tiles)['Must do today'], 1)
+
+    def test_units_tones_and_targets(self):
+        tiles = co.kpis({'mode': 'end-of-day', 'asOf': 'Oct 23, 2026'}, lists(must=[card()]))
+        by = {t['label']: t for t in tiles}
+        self.assertEqual(by['Oldest overdue']['unit'], 'days')
+        self.assertEqual(by['Must do overdue']['target'], 'must')
+        self.assertEqual(by['Longest wait']['target'], 'waiting')
+
+    def test_explicit_days_wins_over_due_text(self):
+        tiles = co.kpis({'mode': 'morning', 'asOf': 'Oct 23, 2026'}, lists(must=[card(days=12)]))
+        self.assertEqual(kv(tiles)['Oldest overdue'], 12)
+
+    def test_empty_board_is_all_zero(self):
+        self.assertEqual(set(kv(co.kpis({'mode': 'morning', 'asOf': 'Oct 23, 2026'}, lists())).values()), {0})
+
+
+class Views(unittest.TestCase):
+    def test_inbound_view_fields(self):
+        v = co.inbound_view(card(link='https://outlook.office.com/x'), 'Oct 23, 2026')
+        self.assertEqual((v['who'], v['subject'], v['ask']), ('Carol Reyes', 'Q3 numbers', 'Confirm.'))
+        self.assertEqual((v['days'], v['tone']), ('7 days', 'late'))
+        self.assertEqual([k for k, _ in v['grid']], ['Action', 'Confidence', 'Ownership', 'Messages'])
+        self.assertEqual(v['link'], 'https://outlook.office.com/x')
+
+    def test_non_https_link_is_dropped(self):
+        self.assertEqual(co.inbound_view(card(link='javascript:alert(1)'), 'Oct 23, 2026')['link'], '')
+        self.assertEqual(co.waiting_view(dict(recipients='B', link='http://x')) ['link'], '')
+
+    def test_updates_fold_into_one_line_without_empty_fields(self):
+        self.assertEqual(co.inbound_view(card(more='M1', also='A1'), 'Oct 23, 2026')['updates'], 'Original: Oct 15 · Latest: Oct 16 · More: M1 · Also: A1')
+        self.assertEqual(co.inbound_view(card(original='', latest='L9'), 'Oct 23, 2026')['updates'], 'Latest: L9')
+
+    def test_waiting_view(self):
+        v = co.waiting_view(dict(recipients='Bob Singh', subject='Quote', daysWaiting=3, asked='Send it.', sent='Oct 20', staleness='Aging', followUp='Nudge.'))
+        self.assertEqual((v['who'], v['days'], v['tone'], v['ask_label']), ('Bob Singh', '3 days', 'ok', 'You asked'))
+        self.assertEqual([co.waiting_view(dict(daysWaiting=n))['tone'] for n in (3, 4, 7, 8)], ['ok', 'mid', 'mid', 'late'])
+        self.assertIn(('Follow-up', 'Nudge.'), v['line'])
+
+    def test_commitment_and_meeting_views_have_no_markdown(self):
+        r = co.commit_view(dict(who='Dan Lee', what='**Ship** the deck', due='Oct 24', status='Open', overdue=True), 'mine')
+        self.assertEqual((r['what'], r['badge'], r['overdue']), ('Ship the deck', 'DL', True))
+        m = co.meeting_views({'entries': ['Weekly sync, 10am\n- **open** point'], 'unsummarized': ['Standup, 9am']})
+        self.assertEqual((m[0]['title'], m[0]['time'], m[0]['notes']), ('Weekly sync', '10am', ['open point']))
+        self.assertTrue(m[1]['pending'])
+
+    def test_vip_pills_split_on_bar(self):
+        self.assertEqual(co.vip_pills('VIP: dana | VIP: alice'), ['VIP: dana', 'VIP: alice'])
+        self.assertEqual(co.vip_pills(''), [])
+
+
+class Helpers(unittest.TestCase):
+    def test_today_str_matches_the_board_date_form(self):
+        d = datetime.date.today()
+        self.assertEqual(co.today_str(), f'{d.strftime("%b")} {d.day}, {d.year}')
+
+    def test_check_rejects_weekly(self):
+        with self.assertRaises(co.StructuralError):
+            co.check({'mode': 'weekly'})
+
+    def test_escape_and_not_given(self):
+        self.assertEqual(co.esc('<a & "b">'), '&lt;a &amp; &quot;b&quot;&gt;')
+        self.assertEqual(co.esc(''), 'not given')
 
 
 if __name__ == '__main__':

@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""The emailed brief: the approved design as email-safe tables.
+
+No script, iframe, form, button or CSS variable, no flex or grid, so Outlook and Gmail draw it. The detail fields are always shown,
+the KPI tiles are static, and each card with a link has an Open in Outlook link. There is no Ignore control, the chat board has it.
+Every value that comes from the board is escaped here.
+"""
+import os
+
+import components as co
+
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
+E = co.escape
+INK, MUTED, LINE, SUNK, SURF = '#1B1B1B', '#727272', '#E5E5E5', '#F0F0F0', '#FFFFFF'
+TONE = {'bad': ('#B3261E', '#FFE7DE'), 'warn': ('#84440B', '#FFEFB4'), 'teal': ('#0A5C8A', '#D4EFFF'), 'blue': ('#343CED', '#ECEDFE'),
+        'late': ('#B3261E', '#FFE7DE'), 'mid': ('#84440B', '#FFEFB4'), 'ok': (MUTED, SUNK)}
+TBL = 'role="presentation" cellpadding="0" cellspacing="0"'
+
+
+def css():
+    with open(os.path.join(ASSETS, 'email.css'), encoding='utf-8') as f:
+        return f.read()
+
+
+def pill(label, tone='ok'):
+    fg, bg = TONE[tone]
+    return f'<span style="display:inline-block;background:{bg};color:{fg};font-size:11px;line-height:16px;font-weight:bold;padding:2px 10px;border-radius:99px;white-space:nowrap">{E(label)}</span>'
+
+
+def vip(label):
+    return f'<span style="display:inline-block;background:#FFEFB4;color:#84440B;font-size:11px;line-height:16px;font-weight:bold;padding:2px 10px;border-radius:99px;margin:0 6px 4px 0">{E(label)}</span>'
+
+
+def button(url, label, primary):
+    bg, fg, bd = ('#343CED', '#FFFFFF', '#343CED') if primary else (SURF, INK, '#CCCCCC')
+    pad = '10px 20px' if primary else '6px 14px'
+    size = 14 if primary else 13
+    return (f'<a href="{E(url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:{bg};color:{fg};border:1px solid {bd};'
+            f'border-radius:999px;padding:{pad};font-size:{size}px;line-height:18px;font-weight:bold;text-decoration:none">{E(label)} &#8599;</a>')
+
+
+def sec_head(title, count, tone):
+    dot = f'<span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:{TONE[tone][0]}"></span>'
+    return (f'<table {TBL} width="100%" style="margin:26px 0 12px 0"><tr><td width="20" valign="middle">{dot}</td>'
+            f'<td valign="middle" style="font-size:20px;line-height:26px;font-weight:bold;color:{INK}">{E(title)}</td>'
+            f'<td align="right" valign="middle">{pill(count)}</td></tr></table>')
+
+
+def card_html(n, key, v):
+    wait = key == 'waiting'
+    tone = 'teal' if wait else 'blue'
+    fg, bg = TONE[tone]
+    tags = ''.join(' ' + vip(t) for t in v['tags'])
+    line = ' '.join(f'<b style="color:{INK}">{E(k)}:</b> {co.esc(val)}' for k, val in v['line'] if co.has(val))
+    cells = ''.join(f'<td class="g4" width="25%" valign="top" style="padding:8px 10px"><span class="lab">{E(k)}</span><br><span style="font-size:14px;font-weight:bold;color:{INK}">{co.esc(val)}</span></td>' for k, val in v['grid'])
+    upd = (f'<tr><td colspan="4" style="padding:8px 10px;border-top:1px solid {LINE}"><span class="lab">Updates</span><br>'
+           f'<span style="font-size:13px;color:{INK}">{E(v["updates"])}</span></td></tr>') if v['updates'] else ''
+    strip = (f'<tr><td style="padding:10px 18px;border-top:1px solid {LINE};background:#FAFAFA" align="right">{button(v["link"], "Open in Outlook", False)}</td></tr>') if v['link'] else ''
+    return (f'<table {TBL} width="100%" style="margin:0 0 12px 0;background:{SURF};border:1px solid {LINE};border-radius:16px"><tr><td style="padding:14px 18px 12px 18px">'
+            f'<table {TBL} width="100%"><tr><td width="46" valign="top"><table {TBL}><tr><td align="center" valign="middle" width="30" height="30" '
+            f'style="width:30px;height:30px;border:2px solid {fg};border-radius:17px;background:{bg};color:{fg};font-size:14px;font-weight:bold">{n}</td></tr></table></td>'
+            f'<td valign="top"><b style="font-size:17px;line-height:22px;color:{INK}">{co.esc(v["who"])}</b>{tags}<br><span style="font-size:13.5px;color:{MUTED}">{co.esc(v["subject"])}</span></td>'
+            f'<td align="right" valign="top">{pill(v["days"], v["tone"])}</td></tr></table>'
+            f'<table {TBL} width="100%" style="margin:12px 0 8px 0"><tr><td style="background:{SUNK};border-left:4px solid {fg};padding:9px 14px">'
+            f'<span class="lab">{E(v["ask_label"])}</span><br><b style="font-size:17px;line-height:23px;color:{INK}">{co.esc(v["ask"])}</b></td></tr></table>'
+            f'<p style="margin:0 0 10px 0;font-size:13.5px;line-height:20px;color:{MUTED}">{line}</p>'
+            f'<table {TBL} width="100%" style="border:1px solid {LINE};border-radius:12px"><tr>{cells}</tr>{upd}</table>'
+            f'</td></tr>{strip}</table>')
+
+
+def kpi_html(tiles):
+    cells = []
+    for t in tiles:
+        fg = TONE[t['tone']][0] if t['value'] else MUTED
+        unit = f' <span style="font-size:12px;font-weight:bold;color:{MUTED}">{E(t["unit"])}</span>' if t['unit'] else ''
+        cells.append(f'<td class="kpi-td" width="25%" valign="top" style="padding:0 8px 0 0"><table {TBL} width="100%" style="background:{SURF};border:1px solid {LINE};border-left:4px solid {fg};border-radius:12px">'
+                     f'<tr><td style="padding:10px 12px 0 12px"><span class="lab">{E(t["label"])}</span></td></tr>'
+                     f'<tr><td style="padding:0 12px 10px 12px;font-size:28px;line-height:34px;font-weight:bold;color:{INK}">{t["value"]}{unit}</td></tr></table></td>')
+    return f'<table {TBL} width="100%" style="margin:0 0 6px 0"><tr>{"".join(cells)}</tr></table>'
+
+
+def commit_html(rows):
+    out = []
+    for kind, label in (('mine', 'Mine'), ('others', 'Others owe me')):
+        group = [r for r in rows if r['kind'] == kind]
+        if not group:
+            continue
+        fg, bg = ('#4A3FC2', '#D8D0FF') if kind == 'mine' else ('#4D6A00', '#EDF8C0')
+        out.append(f'<p style="margin:14px 0 8px 0;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:{MUTED}">{label}</p>')
+        for r in group:
+            st = (pill(r['status']) if r['status'] else '') + (' ' + pill('Overdue', 'late') if r['overdue'] else '')
+            out.append(f'<table {TBL} width="100%" style="margin:0 0 10px 0;background:{SURF};border:1px solid {LINE};border-radius:14px"><tr><td style="padding:12px 16px">'
+                       f'<table {TBL} width="100%"><tr><td width="46" valign="top"><table {TBL}><tr><td align="center" valign="middle" width="30" height="30" style="width:30px;height:30px;border:2px solid {fg};border-radius:17px;background:{bg};color:{fg};font-size:12px;font-weight:bold">{E(r["badge"])}</td></tr></table></td>'
+                       f'<td valign="top"><b style="font-size:15px;color:{INK}">{co.esc(r["what"])}</b><br><span style="font-size:13px;color:{MUTED}">{E(r["role"])} &middot; {co.esc(r["who"])} &middot; Due {co.esc(r["due"])}</span></td>'
+                       f'<td align="right" valign="top">{st}</td></tr></table></td></tr></table>')
+    return ''.join(out)
+
+
+def meeting_html(ms):
+    out = []
+    for m in ms:
+        notes = ('<ul style="margin:6px 0 0 0;padding:0 0 0 18px;font-size:13.5px;color:' + INK + '">' + ''.join(f'<li style="margin:0 0 3px 0">{E(x)}</li>' for x in m['notes']) + '</ul>') if m['notes'] else ''
+        flag = pill('Not summarized') if m['pending'] else ''
+        out.append(f'<table {TBL} width="100%" style="margin:0 0 10px 0;background:{SURF};border:1px solid {LINE};border-radius:14px"><tr><td style="padding:12px 16px">'
+                   f'<table {TBL} width="100%"><tr><td width="46" valign="top"><table {TBL}><tr><td align="center" valign="middle" width="30" height="30" style="width:30px;height:30px;border:2px solid #343CED;border-radius:17px;background:#ECEDFE;color:#343CED;font-size:13px;font-weight:bold">{m["rank"]}</td></tr></table></td>'
+                   f'<td valign="top"><b style="font-size:15px;color:{INK}">{co.esc(m["title"])}</b><br><span style="font-size:13px;color:{MUTED}">{E(m["time"])}</span>{notes}</td>'
+                   f'<td align="right" valign="top">{flag}</td></tr></table></td></tr></table>')
+    return ''.join(out)
+
+
+def page(c):
+    """c is the context of render.build_ctx."""
+    mode = co.MODE_LABELS[c['mode']]
+    body = []
+    if c['empty']:
+        body.append(f'<table {TBL} width="100%" style="background:{SURF};border:1px solid {LINE};border-radius:14px"><tr><td style="padding:14px 16px;font-size:15px;font-weight:bold;color:{INK}">{E(c["empty_text"])}</td></tr></table>')
+    for key, title, tone, items in c['sections']:
+        if items:
+            body.append(sec_head(title, len(items), tone) + ''.join(card_html(n, key, v) for n, v in items))
+    if c['commit']:
+        body.append(sec_head('Commitments', len(c['commit']), 'blue') + commit_html(c['commit']))
+    if c['meet']:
+        body.append(sec_head('Meeting prep', len(c['meet']), 'blue') + meeting_html(c['meet']))
+    vips = ''.join(vip(x) for x in c['vip'])
+    live = '' if c['empty'] else button(co.LIVE_LINK, 'Open the live board in Glean', True)
+    sub = f'{E(c["as_of"])}. {E(c["headline"])}'.strip()
+    hl = (f'<table {TBL} width="100%" style="margin:0 0 14px 0;background:{SURF};border:1px solid {LINE};border-radius:14px"><tr><td style="padding:12px 16px;font-size:14px;color:{INK}">'
+          f'<span class="lab">Highlights</span><br>{co.esc(c["highlights"])}</td></tr></table>') if co.has(c['highlights']) else ''
+    notes = ''.join(f'<p style="margin:0 0 6px 0;font-size:13px;color:{MUTED}">{co.esc(x)}</p>' for x in c['notes'])
+    foot = f'<div style="margin-top:28px;border-top:1px solid {LINE};padding-top:14px;font-size:13px;line-height:19px;color:{MUTED}">{notes}{E(c["summary"])}</div>' if (notes or co.has(c['summary'])) else ''
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<meta name="color-scheme" content="light"><meta name="x-apple-disable-message-reformatting"><title>{E(mode)} brief, {E(c["as_of"])}</title><style>{css()}</style></head>'
+            f'<body style="margin:0;padding:0;background:#FAFAFA"><table {TBL} width="100%" bgcolor="#FAFAFA" style="background:#FAFAFA"><tr><td class="wrapc" align="center" style="padding:24px 10px">'
+            f'<table {TBL} width="640" style="width:100%;max-width:640px"><tr><td>'
+            f'<table {TBL} width="100%" style="margin:0 0 16px 0"><tr><td valign="top"><h1 style="margin:0 0 6px 0;font-size:32px;line-height:38px;font-weight:bold;color:{INK}">{E(mode)} <span style="color:#343CED">brief</span></h1>'
+            f'<p style="margin:0 0 10px 0;font-size:15px;line-height:22px;color:{MUTED}">{sub}</p><div>{vips}</div></td>'
+            f'<td class="stackc" align="right" valign="top" style="padding-left:12px">{live}</td></tr></table>'
+            f'{hl}{"" if c["empty"] else kpi_html(c["kpis"])}{"".join(body)}{foot}'
+            '</td></tr></table></td></tr></table></body></html>')

@@ -28,7 +28,9 @@ row          who, what, due, status, overdue (true)
 
 Accepted and not shown: draft, email, received and preview are still allowed on a card and are ignored by the script.
 
-One look: the email and the chat board use the same cards, sections, Commitments and Meeting prep. Chat adds only the Ignore button, the checkbox, the "Ignore selected" button, the Open email link, the live-board link and the Undo list. There are no KPI tiles in either mode.
+One design, two skins: the email and the chat board show the same title, KPI tiles, cards, Commitments and Meeting prep in the same order. Chat adds the sticky toolbar (Select all, Ignore selected), a Select box and an Ignore button on every card, tiles that jump to a section, and the Ignored grid with Undo. The email shows the detail fields always and has no controls. Both show Open in Outlook on a card that has a link.
+
+KPI tiles: computed by the script, never written. Morning: Open items, Must do today, Waiting on others, Oldest overdue (days). End-of-day: Must do overdue, Overdue sent asks, Oldest overdue (days), Longest wait (days). In chat they recount after Ignore and Undo.
 
 Commitments and Meeting prep: Commitments show "Mine" and "Others owe me" as rows with who, what, due, status and an Overdue mark. Meeting prep shows one block per meeting. The first line of an entry is "title, time" and the lines after it are the prep notes. The script removes ** marks and a leading bullet from these texts.
 
@@ -38,7 +40,7 @@ Ignore and Undo (chat): the script option --ignore N[,N] takes the cards with th
 
 `cid` is the conversationId of the card. In chat the script reads the saved List messages results of the run and compares the messages of that conversation. When an older message carries the category Brief: Ignored and the newest does not, it adds "New reply since ignored." to why. When the newest message carries the category it takes the card out and raises hidden by one. When cid is missing the script looks for the one conversation whose subject matches (ignoring Re: and Fwd: and case, and the sender address when the card has one). When none or several match, or the conversation is not in the saved results, the card is left as written. The summary line reports labeled and dropped.
 
-`link` is the webLink of the key message, used for the Open email link in chat. Only an https address is used, anything else is dropped.
+`link` is the webLink of the key message, used for the Open in Outlook link in chat and in the email. Only an https address is used, anything else is dropped.
 
 A due value that ends with "passed" gives the days overdue. The sections are left out when they have no cards. A board with no cards, no commitments and no meetings shows "Inbox is clear." (morning) or "All clear for the rest of today." (end-of-day) and has no live-board link.
 

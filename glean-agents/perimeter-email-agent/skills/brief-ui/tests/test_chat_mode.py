@@ -1,26 +1,28 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = os.path.join(HERE, '..', 'scripts')
-RENDER = os.path.join(SCRIPTS, 'render.py')
+RENDER = os.path.join(HERE, '..', 'scripts', 'render.py')
 
 
 def card(**over):
     base = dict(person='Carol Reyes', subject='Q3 numbers', ask='Confirm.', action='Reply.', confidence='High',
-                ownership='Direct', messages='1', why='Direct ask.', due='Oct 16, 2026 (Fri), passed')
+                ownership='Direct', messages='1', why='Direct ask.', due='Oct 16, 2026 (Fri), passed', original='O1', latest='L1')
     base.update(over)
     return base
 
 
 def board(**over):
-    base = dict(mode='morning', asOf='Oct 23, 2026',
-                must=[card(), card(person='Al Vo', subject='Budget'), card(person='Jo Kim', subject='Audit')],
-                waitingYou=[], waiting=[], review=[],
+    base = dict(mode='end-of-day', asOf='Oct 23, 2026',
+                must=[card(link='https://outlook.office.com/mail/a'), card(person='Al Vo', subject='Budget'), card(person='Jo Kim', subject='Audit')],
+                waitingYou=[], waiting=[dict(recipients='Bob Singh', subject='Quote', daysWaiting=9, asked='Send it.', sent='Oct 14',
+                                              staleness='Overdue', followUp='Nudge.', link='https://outlook.office.com/mail/w')],
+                review=[],
                 commitments=dict(mine=[dict(who='Dan Lee', what='Ship the deck', due='Oct 24', status='In progress')], others=[]),
                 meetings=dict(entries=['Weekly sync, 10am\n- open point one'], unsummarized=[]),
                 notes=[], summary='ok', ignored=[], hidden=0)
@@ -45,58 +47,108 @@ def run_chat(data, *extra):
     return proc, html, summary, after
 
 
-class ChatMode(unittest.TestCase):
-    def test_page_has_buttons_checkboxes_live_link_no_tiles(self):
-        proc, html, summary, _ = run_chat(board())
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn('<!doctype html>', html)
-        self.assertIn('<script>', html)
-        self.assertIn('data-act="ignore"', html)
-        self.assertIn('data-n="1"', html)
-        self.assertIn('class="cb"', html)
-        self.assertIn('id="ignsel"', html)
-        self.assertIn('app.glean.com/chat/agents/9953', html)
-        self.assertNotIn('class="kpi"', html)
+class ChatPage(unittest.TestCase):
+    def setUp(self):
+        self.proc, self.html, self.summary, _ = run_chat(board())
 
-    def test_summary_lists_the_card_numbers_for_ignore(self):
-        _, _, summary, _ = run_chat(board())
-        self.assertEqual(summary['numbers'], [{'n': 1, 'subject': 'Q3 numbers', 'section': 'must'},
-                                              {'n': 2, 'subject': 'Budget', 'section': 'must'},
-                                              {'n': 3, 'subject': 'Audit', 'section': 'must'}])
+    def test_title_is_the_brief_type_and_page_is_a_full_document(self):
+        self.assertEqual(self.proc.returncode, 0, self.proc.stderr)
+        self.assertTrue(self.html.startswith('<!doctype html>'))
+        self.assertIn('<h1>End-of-day <em>brief</em></h1>', self.html)
+        self.assertNotIn('Outlook Action Board', self.html.split('<body')[1])
 
-    def test_sections_use_shared_fragments_not_raw_markdown(self):
-        _, html, _, _ = run_chat(board())
-        self.assertIn('Ship the deck', html)
-        self.assertIn('Weekly sync', html)
-        self.assertNotIn('<p>Weekly sync', html)
-        self.assertIn('Commitments', html)
-        self.assertIn('Meeting prep', html)
+    def test_kpi_tiles_link_to_their_sections(self):
+        for label, value in (('Must do overdue', 3), ('Overdue sent asks', 1), ('Oldest overdue', 7), ('Longest wait', 9)):
+            self.assertRegex(self.html, rf'<span class="lab">{label}</span><b>{value}')
+        self.assertIn('href="#sec-must"', self.html)
+        self.assertIn('href="#sec-waiting"', self.html)
+        self.assertIn('id="sec-must"', self.html)
 
-    def test_ignore_then_undo_rewrites_board(self):
+    def test_toolbar_checkboxes_and_buttons(self):
+        for needle in ('id="toolbar"', 'id="all"', 'id="go"', 'Select this section', 'aria-label="Select card 1"', 'aria-label="Select card 4"',
+                       'data-act="ignore" data-n="1"', 'data-act="ignore" data-n="4"'):
+            self.assertIn(needle, self.html)
+        self.assertEqual(self.html.count('class="pick"'), 4)
+
+    def test_open_in_outlook_only_when_the_card_has_an_https_link(self):
+        self.assertEqual(self.html.count('Open in Outlook'), 2)
+        self.assertIn('href="https://outlook.office.com/mail/a"', self.html)
+        self.assertIn('rel="noopener noreferrer"', self.html)
+
+    def test_live_board_button_and_detail_fold(self):
+        self.assertIn('Open the live board in Glean', self.html)
+        self.assertIn('<details class="more">', self.html)
+        self.assertIn('Original: O1 · Latest: L1', self.html)
+
+    def test_commitments_and_meeting_prep_are_cards_not_markdown(self):
+        self.assertIn('Ship the deck', self.html)
+        self.assertIn('Weekly sync', self.html)
+        self.assertIn('<li>open point one</li>', self.html)
+        self.assertNotIn('**', self.html)
+
+    def test_summary_lists_numbers_and_kpis(self):
+        self.assertEqual(self.summary['numbers'][0], {'n': 1, 'subject': 'Q3 numbers', 'section': 'must'})
+        self.assertEqual(self.summary['numbers'][3], {'n': 4, 'subject': 'Quote', 'section': 'waiting'})
+        self.assertEqual(self.summary['cards'], 4)
+        self.assertEqual(self.summary['kpis'][0], {'label': 'Must do overdue', 'value': 3})
+
+    def test_js_sends_the_ignore_and_undo_messages_through_the_bridge(self):
+        self.assertIn('GleanBridge', self.html)
+        self.assertIn("'Ignore '+ns.join(',')", self.html)
+        self.assertIn("'Undo '", self.html)
+
+
+class IgnoreUndo(unittest.TestCase):
+    def test_ignore_recounts_tiles_and_fills_the_ignored_grid(self):
         proc, html, summary, after = run_chat(board(), '--ignore', '2')
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(summary['cards'], 2)
-        self.assertEqual(len(after['must']), 2)
-        self.assertEqual(after['hidden'], 1)
-        self.assertEqual(len(after['ignored']), 1)
-        # restore
-        with tempfile.TemporaryDirectory() as d:
-            src, out = os.path.join(d, 'board.json'), os.path.join(d, 'board.html')
-            with open(src, 'w', encoding='utf-8') as f:
-                json.dump(after, f)
-            env = dict(os.environ, BOARD_WIDGET_MAIL_GLOB=os.path.join(d, 'no_*.json'), BOARD_WIDGET_GATE=os.path.join(d, 'no.py'))
-            p2 = subprocess.run([sys.executable, '-I', RENDER, src, out, '--mode', 'chat', '--undo', '1'], capture_output=True, text=True, env=env)
-            with open(src, encoding='utf-8') as fh:
-                restored = json.load(fh)
-        self.assertEqual(p2.returncode, 0, p2.stderr)
-        self.assertEqual(len(restored['must']), 3)
-        self.assertEqual(restored['hidden'], 0)
+        self.assertEqual(summary['cards'], 3)
+        self.assertRegex(html, r'<span class="lab">Must do overdue</span><b>2')
+        self.assertIn('id="igrid"', html)
+        self.assertIn('data-act="undo" data-n="1"', html)
+        self.assertIn('Ignored this session', html)
+        self.assertEqual((len(after['must']), after['hidden'], len(after['ignored'])), (2, 1, 1))
 
-    def test_empty_board_no_live_link(self):
-        proc, html, summary, _ = run_chat(board(must=[], commitments=dict(mine=[], others=[]), meetings=dict(entries=[], unsummarized=[])))
+    def test_undo_restores_the_card_and_empties_the_grid(self):
+        _, _, _, after = run_chat(board(), '--ignore', '2')
+        proc, html, summary, restored = run_chat(after, '--undo', '1')
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn('Inbox is clear.', html)
-        self.assertNotIn('app.glean.com/chat/agents/9953', html)
+        self.assertEqual((len(restored['must']), restored['hidden']), (3, 0))
+        self.assertNotIn('id="igrid"', html)
+        self.assertRegex(html, r'<span class="lab">Must do overdue</span><b>3')
+
+    def test_hidden_note_shows(self):
+        _, html, _, _ = run_chat(board(), '--ignore', '2')
+        self.assertIn('Ignored items hidden: 1', html)
+
+
+class EmptyBoard(unittest.TestCase):
+    def test_empty_board_has_message_and_no_controls_or_tiles(self):
+        empty = board(must=[], waiting=[], commitments=dict(mine=[], others=[]), meetings=dict(entries=[], unsummarized=[]))
+        proc, html, summary, _ = run_chat(empty)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('All clear for the rest of today.', html)
+        for gone in ('id="toolbar"', 'class="kpis"', 'Open the live board in Glean'):
+            self.assertNotIn(gone, html)
+
+    def test_morning_empty_message(self):
+        empty = board(mode='morning', must=[], waiting=[], commitments=dict(mine=[], others=[]), meetings=dict(entries=[], unsummarized=[]))
+        self.assertIn('Inbox is clear.', run_chat(empty)[1])
+
+
+class Safety(unittest.TestCase):
+    def test_hostile_values_cannot_break_out(self):
+        _, html, _, _ = run_chat(board(must=[card(subject='x" onclick="evil()', person='<img src=x onerror=evil()>', link='https://x" onmouseover="evil()')]))
+        self.assertNotIn('onclick="evil()"', html)
+        self.assertNotIn('<img src=x', html)
+        self.assertNotIn('onmouseover="evil()"', html)
+        self.assertIn('&lt;img src=x onerror=evil()&gt;', html)
+
+    def test_no_external_resources_or_forms(self):
+        html = run_chat(board())[1]
+        for bad in ('<form', '<iframe', 'src="http', "src='http", '@import'):
+            self.assertNotIn(bad, html)
+        self.assertFalse(re.search(r'<link[^>]+href', html))
 
 
 if __name__ == '__main__':

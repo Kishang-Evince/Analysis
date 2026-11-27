@@ -5,10 +5,9 @@ Usage: python3 render.py <board.json> <out.html> --mode email|chat [--ignore N[,
 Writes the HTML file (UTF-8), prints one line of JSON with the counts, exits 0.
 A structural error prints "error: <path>: <message>" to stderr and exits 2.
 
-email mode is the email-safe brief (no JavaScript, iframe, form or button).
-chat mode is the interactive canvas board: the same shared cards plus an Ignore button and a
-checkbox on each card, an "Ignore selected" control, the live-board link, and the Undo list.
-chat cards, Commitments and Meeting prep use the same fragments as the email, so the two look alike.
+email mode is the email-safe brief (no JavaScript, iframe, form or button): header, KPI tiles, cards with an Open in Outlook link.
+chat mode is the interactive canvas board in the same design: KPI tiles that jump to a section, a sticky toolbar with Select all
+and Ignore selected, a Select box, Open in Outlook and Ignore on every card, and a grid of ignored items with Undo.
 --ignore N[,N] takes those cards out of board.json, --undo N puts an ignored item back, both rewrite board.json.
 The buttons send a chat message through GleanBridge.postMessage, nothing else.
 """
@@ -21,97 +20,14 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import chat_ui  # noqa: E402
 import components as co  # noqa: E402
+import email_ui  # noqa: E402
 
 NEW_REPLY = 'New reply since ignored.'
 IGNORED = 'Brief: Ignored'
 MAIL_GLOB = '/home/user/tool_output/OUTLOOK_LIST_MESSAGES_*/OUTLOOK_LIST_MESSAGES_*.json'
-NO_BRIDGE = 'Ignore buttons need the Glean chat, type Ignore N instead.'
 GATE = '/home/user/skills/triage-board/scripts/board_gate.py'
-
-OVERLAY_CSS = (
-    '.brief-head{text-align:center;margin:8px 0 4px}'
-    '.brief-mode{font-size:22px;font-weight:bold;color:#1A1633}'
-    '.brief-asof{font-size:13px;color:#5F5A80;margin-left:6px}'
-    '.live{text-align:center;margin:8px 0}a{color:#5B62D6}'
-    '.selbar{margin:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}'
-    '.ig{border:1px solid #5B62D6;color:#5B62D6;background:#fff;border-radius:6px;padding:4px 12px;font:inherit;cursor:pointer}'
-    '.ig:hover{background:#5B62D6;color:#fff}.ig:disabled{opacity:.45;cursor:default}'
-    '.cw{margin:8px 0}.ctl{display:flex;align-items:center;gap:8px;margin:8px 0 -4px}'
-    '.sel{display:flex;align-items:center;gap:4px;font-size:12px;color:#5F5A80}.cn{display:inline-block;min-width:20px}'
-    'h2{font-size:15px;margin:18px 0 6px;color:#1A1633}'
-    '.note{color:#5F5A80;font-size:13px}.summary{color:#5F5A80;font-size:13px;margin-top:14px}'
-    '.ignored li{display:flex;align-items:center;gap:10px;list-style:none;margin:4px 0}.ignored ul{padding:0}'
-    'mark{background:#FFF3BF;padding:0 2px;border-radius:3px}'
-)
-
-JS = (
-    "(function(){var b=window.GleanBridge;var btns=document.querySelectorAll('button[data-act]');"
-    "var sel=document.getElementById('ignsel');"
-    "function off(){for(var i=0;i<btns.length;i++)btns[i].disabled=true;if(sel)sel.disabled=true;}"
-    "if(!b||typeof b.postMessage!=='function'){off();var nb=document.getElementById('nobridge');if(nb)nb.hidden=false;return;}"
-    "function send(ctx,label){b.postMessage({actionId:'act-'+ctx,type:'glean-send-message',metadata:{displayLabel:label,context:ctx}});off();}"
-    "for(var i=0;i<btns.length;i++){(function(x){x.addEventListener('click',function(){"
-    "var ig=x.dataset.act==='ignore',n=x.dataset.n,s=x.dataset.subject;"
-    "send((ig?'Ignore ':'Undo ')+n,(ig?'Ignore ':'Restore ')+'\\u201c'+s+'\\u201d');});})(btns[i]);}"
-    "if(sel){sel.addEventListener('click',function(){var cbs=document.querySelectorAll('input.cb:checked');var ns=[];"
-    "for(var i=0;i<cbs.length;i++)ns.push(cbs[i].value);if(!ns.length)return;"
-    "send('Ignore '+ns.join(','),'Ignore '+ns.length+' selected');});}})();"
-)
-
-
-# ---- email mode ---------------------------------------------------------
-
-def body_sections(data):
-    lists, commit_rows, meet, notes = co.check(data)
-    as_of = data.get('asOf')
-    parts = []
-    for key, title, _ in co.SECTIONS:
-        if lists[key]:
-            parts.append(co.section(key, title, len(lists[key]), co.build_cards(key, lists[key], as_of)))
-    commit = co.commitments(commit_rows)
-    commit_count = len(commit_rows['mine']) + len(commit_rows['others'])
-    if commit:
-        parts.append(co.fill('section-head', {'SCLASS': 'sh5', 'TITLE': 'Commitments', 'COUNT': commit_count}) + commit)
-    meet_cards = co.meetings(meet)
-    if meet_cards:
-        parts.append(co.fill('section-head', {'SCLASS': 'sh6', 'TITLE': 'Meeting prep', 'COUNT': len(meet_cards)}) + ''.join(meet_cards))
-    open_count = sum(len(lists[k]) for k in ('must', 'waitingYou', 'waiting', 'review'))
-    return {'lists': lists, 'notes': notes, 'parts': parts, 'commit': commit,
-            'commit_count': commit_count, 'meet_cards': meet_cards, 'open': open_count}
-
-
-def render_email(data):
-    b = body_sections(data)
-    as_of = data.get('asOf')
-    eod = data['mode'] == 'end-of-day'
-    empty = b['open'] == 0 and not b['commit']
-    empty_text = 'All clear for the rest of today.' if eod else 'Inbox is clear.'
-    parts = list(b['parts'])
-    if empty:
-        parts.insert(0, co.fill('empty', {'TEXT': empty_text}))
-    must_n, waiting_n = len(b['lists']['must']), len(b['lists']['waiting'])
-    if empty:
-        headline = empty_text
-    elif eod:
-        headline = f'Overdue for you: {must_n}. Overdue sent asks: {waiting_n}. Start with the first card.'
-    else:
-        headline = f'Needs you today: {must_n}. Waiting on others: {waiting_n}. Start with the first card.'
-    html = co.fill('shell', {
-        'MODE': 'End-of-day' if eod else 'Morning', 'AS_OF': co.esc(as_of), 'HEADLINE': headline,
-        'LIVE_ROW': '' if empty else co.live_link(),
-        'HIGHLIGHTS_ROW': co.fill('highlights-row', {'TEXT': co.esc(data['highlights'])}) if has(data.get('highlights')) else '',
-        'BODY': ''.join(parts),
-        'NOTES': ''.join(f'<p style="margin:0 0 6px 0">{co.escape(n)}</p>' for n in b['notes']),
-        'SUMMARY': co.escape(data.get('summary')),
-    })
-    summary = {
-        'mode': data['mode'], 'cards': b['open'],
-        'sections': {k: len(b['lists'][k]) for k in ('must', 'waitingYou', 'waiting', 'review')},
-        'commitment_rows': b['commit_count'], 'meeting_cards': len(b['meet_cards']), 'bytes': len(html.encode('utf-8')),
-    }
-    return html, summary
-
 
 # ---- chat data ops (ported from board-widget) ---------------------------
 
@@ -303,89 +219,60 @@ def apply_marks(data, mail):
     return data, labeled, dropped
 
 
-# ---- chat rendering -----------------------------------------------------
+# ---- rendering ----------------------------------------------------------
 
-def email_css():
-    m = re.search(r'<style>(.*?)</style>', co.fragment('shell'), re.S)
-    return m.group(1) if m else ''
+def build_ctx(data):
+    """The plain values both pages need, from a checked board."""
+    lists, commit_rows, meet, notes = co.check(data)
+    as_of = data.get('asOf')
+    n, sections, numbers = 0, [], []
+    for key, title, tone in co.SECTIONS:
+        items = []
+        for c in lists[key]:
+            n += 1
+            numbers.append({'n': n, 'subject': co.text(c.get('subject')), 'section': key})
+            items.append((n, co.view_of(key, c, as_of)))
+        sections.append((key, title, tone, items))
+    commit = [co.commit_view(r, 'mine') for r in commit_rows['mine']] + [co.commit_view(r, 'others') for r in commit_rows['others']]
+    meet_views = co.meeting_views(meet)
+    eod = data['mode'] == 'end-of-day'
+    empty = n == 0 and not commit and not meet_views
+    must_n, wait_n = len(lists['must']), len(lists['waiting'])
+    if empty:
+        headline = ''
+    elif eod:
+        headline = f'Overdue for you: {must_n}. Overdue sent asks: {wait_n}. Start with the first card.'
+    else:
+        headline = f'Needs you today: {must_n}. Waiting on others: {wait_n}. Start with the first card.'
+    return {'mode': data['mode'], 'as_of': co.text(as_of), 'headline': headline, 'vip': co.vip_pills(data.get('vipLine')),
+            'highlights': data.get('highlights'), 'kpis': co.kpis(data, lists), 'sections': sections, 'commit': commit, 'meet': meet_views,
+            'notes': notes, 'summary': co.text(data.get('summary')), 'empty': empty, 'total': n, 'numbers': numbers,
+            'empty_text': 'All clear for the rest of today.' if eod else 'Inbox is clear.'}
 
 
-def chat_button(act, n, subject, label):
-    return f'<button type="button" class="ig" data-act="{act}" data-n="{n}" data-subject="{co.escape(subject)}">{label}</button>'
+def summary_of(c, extra):
+    s = {'mode': c['mode'], 'cards': c['total'], 'sections': {k: len(items) for k, _, _, items in c['sections']},
+         'commitment_rows': len(c['commit']), 'meeting_cards': len(c['meet']),
+         'kpis': [{'label': t['label'], 'value': t['value']} for t in c['kpis']]}
+    s.update(extra)
+    return s
 
 
-def chat_link(url):
-    u = co.text(url).strip()
-    return f'<a href="{co.escape(u)}" target="_blank" rel="noopener noreferrer">Open email</a>' if u.lower().startswith('https://') else ''
-
-
-def chat_wrap(n, inner, subject, url=None):
-    return (f'<div class="cw" data-n="{n}"><div class="ctl">'
-            f'<label class="sel"><input type="checkbox" class="cb" value="{n}"><span class="cn">{n}</span></label>'
-            f'{chat_button("ignore", n, subject, "Ignore")}{chat_link(url)}</div>{inner}</div>')
-
-
-def chat_live_link():
-    u = co.text(co.LIVE_LINK).strip()
-    if not u.lower().startswith('https://'):
-        return ''
-    return f'<p class="live"><a href="{co.escape(u)}" target="_blank" rel="noopener noreferrer">Open the live board in Glean</a></p>'
-
-
-def chat_ignored(data):
-    ig = ignored_rows(data)
-    if not ig:
-        return '', 0
-    lis = ''.join(f'<li><span class="cn">{co.escape(x["n"])}</span><span>{co.esc(x["subject"])}</span>'
-                  f'{chat_button("undo", co.escape(x["n"]), x["subject"], "Undo")}</li>' for x in ig)
-    return f'<section class="ignored"><h2>Ignored this session</h2><ul>{lis}</ul></section>', len(ig)
+def render_email(data):
+    c = build_ctx(data)
+    html = email_ui.page(c)
+    return html, summary_of(c, {'bytes': len(html.encode('utf-8'))})
 
 
 def render_chat(data, mail=None):
-    _, commit_rows, meet, notes = co.check(data)
-    as_of = data.get('asOf')
+    co.check(data)
     data, labeled, dropped = apply_marks(data, load_mail(mail_glob()) if mail is None else mail)
-    n, body, numbers = 0, [], []
-    for key, title, _ in co.SECTIONS:
-        cards = local_items(data, key)
-        if not cards:
-            continue
-        head = co.fill('section-head', {'SCLASS': co.SCLASS[key], 'TITLE': title, 'COUNT': len(cards)})
-        parts = []
-        for idx, c in enumerate(cards):
-            n += 1
-            numbers.append({'n': n, 'subject': co.text(c.get('subject')), 'section': key})
-            inner = co.waiting_card(c) if key == 'waiting' else co.inbound_card(c, idx + 1, as_of)
-            parts.append(chat_wrap(n, inner, c.get('subject'), c.get('link')))
-        body.append(head + ''.join(parts))
-    commit = co.commitments(commit_rows)
-    commit_count = len(commit_rows['mine']) + len(commit_rows['others'])
-    if commit:
-        body.append(co.fill('section-head', {'SCLASS': 'sh5', 'TITLE': 'Commitments', 'COUNT': commit_count}) + commit)
-    meet_cards = co.meetings(meet)
-    if meet_cards:
-        body.append(co.fill('section-head', {'SCLASS': 'sh6', 'TITLE': 'Meeting prep', 'COUNT': len(meet_cards)}) + ''.join(meet_cards))
-    empty = n == 0 and not commit and not meet_cards
-    empty_text = 'Inbox is clear.' if data['mode'] == 'morning' else 'All clear for the rest of today.'
-    ignored_list, count = chat_ignored(data)
-    hidden = hidden_count(data)
-    vip = f'<p class="note">{co.esc(data["vipLine"])}</p>' if has(data.get('vipLine')) else ''
-    highlights = f'<p><b>Highlights:</b> {co.esc(data["highlights"])}</p>' if has(data.get('highlights')) else ''
-    header = vip + co.header(data['mode'], as_of) + highlights
-    live = '' if empty else chat_live_link()
-    selbar = '' if empty else '<div class="selbar"><button type="button" id="ignsel" class="ig">Ignore selected</button> <span class="mut">Tick cards, then Ignore selected.</span></div>'
-    empty_html = f'<p>{empty_text}</p>' if empty else ''
-    tail = (''.join(f'<p class="note">{co.esc(x)}</p>' for x in notes)
-            + (f'<p class="note">Ignored items hidden: {hidden}</p>' if hidden else '')
-            + (f'<p class="summary">{co.esc(data.get("summary"))}</p>' if has(data.get('summary')) else ''))
-    html = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<title>Outlook Action Board</title><style>{email_css()}{OVERLAY_CSS}</style></head>'
-            f'<body style="margin:0;padding:12px;background:#F5F4FB">{header}{live}{selbar}{empty_html}{"".join(body)}{tail}{ignored_list}'
-            f'<p id="nobridge" class="note" hidden>{NO_BRIDGE}</p><script>{JS}</script></body></html>')
-    summary = {'mode': data['mode'], 'cards': n, 'sections': {k: len(local_items(data, k)) for k, _, _ in co.SECTIONS},
-               'ignored': count, 'hidden': hidden, 'labeled': labeled, 'dropped': dropped, 'buttons': n + count,
-               'numbers': numbers, 'bytes': len(html.encode('utf-8'))}
-    return html, summary
+    c = build_ctx(data)
+    c['ignored'] = ignored_rows(data)
+    c['hidden'] = hidden_count(data)
+    html = chat_ui.page(c)
+    return html, summary_of(c, {'ignored': len(c['ignored']), 'hidden': c['hidden'], 'labeled': labeled, 'dropped': dropped,
+                                'buttons': c['total'] + len(c['ignored']), 'numbers': c['numbers'], 'bytes': len(html.encode('utf-8'))})
 
 
 # ---- CLI ----------------------------------------------------------------

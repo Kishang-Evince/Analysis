@@ -1,24 +1,22 @@
 #!/usr/bin/env python3
-"""Shared component layer for the unified Outlook action board renderer.
+"""Shared logic of the unified Outlook action board renderer.
 
-One source of the card, section, commitment, meeting, header, summary and live-link HTML,
-used by both the email mode and the chat mode of render.py. No KPI tiles, no chart, no weekly.
-Ported from skills/brief-render/scripts/render_brief.py (test-mailer/brief-render.mjs is the oracle).
+Everything both modes need and no markup: validation, dates and days, the KPI numbers, and the plain
+values of a card, a commitment row and a meeting. chat_ui.py and email_ui.py turn these into HTML,
+so the two outputs show the same content in the same order.
 """
 import datetime
-import functools
 import math
-import os
 import re
 
-ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 MODES = ('morning', 'end-of-day')
 MODE_LABELS = {'morning': 'Morning', 'end-of-day': 'End-of-day'}
+# key, title, tone. The tone picks the colour of the section dot and the KPI edge in both modes.
 SECTIONS = (
-    ('must', 'Must Do Today', 'sh1'),
-    ('waitingYou', 'Waiting on Your Response', 'sh2'),
-    ('waiting', 'Waiting on Others', 'sh3'),
-    ('review', 'Review Quickly', 'sh4'),
+    ('must', 'Must do today', 'bad'),
+    ('waitingYou', 'Waiting on your response', 'warn'),
+    ('waiting', 'Waiting on others', 'teal'),
+    ('review', 'Review quickly', 'blue'),
 )
 MONTHS = {m: i + 1 for i, m in enumerate(('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'))}
 # Link of the button "Open the live board in Glean". Opens the agent run page.
@@ -37,13 +35,17 @@ def text(value):
     return '' if value is None else str(value)
 
 
+def has(value):
+    return bool(text(value).strip())
+
+
 def escape(value):
     return text(value).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;')
 
 
 def esc(value):
     """HTML escape of the four characters & < > ". A missing or empty value is written as "not given"."""
-    return escape(value) if text(value).strip() else 'not given'
+    return escape(value) if has(value) else 'not given'
 
 
 def number(value):
@@ -52,30 +54,6 @@ def number(value):
     except ValueError:
         return 0
     return int(n) if math.isfinite(n) else 0
-
-
-def round_half_up(x):
-    return math.floor(x + 0.5)
-
-
-@functools.lru_cache(maxsize=None)
-def fragment(name):
-    with open(os.path.join(ASSETS, f'{name}.html'), encoding='utf-8', newline='') as f:
-        content = f.read()
-    return content[:-1] if content.endswith('\n') else content
-
-
-def fill(name, mapping):
-    """Replaces @@KEY@@ in one pass, so a value that contains @@KEY@@ is never expanded. Raises KeyError for a missing key."""
-    return re.sub(r'@@(\w+)@@', lambda m: text(mapping[m.group(1)]), fragment(name), flags=re.ASCII)
-
-
-def live_link():
-    """The email button row, or nothing when LIVE_LINK is not an https address. The mode decides when to show it."""
-    link = text(LIVE_LINK).strip()
-    if not link.lower().startswith('https://'):
-        return ''
-    return fill('live-link', {'URL': escape(link)})
 
 
 def plural(n, word):
@@ -99,20 +77,9 @@ def demark(value):
     return re.sub(r'^\s*[-*•]\s+', '', s)
 
 
-def pill(cls, label):
-    return fill('pill', {'PCLASS': cls, 'TEXT': esc(label)})
-
-
-def pills(c):
-    return {'VIP_PILL': pill('pv', 'VIP') if flag(c.get('vip')) else '', 'TOPIC_PILL': pill('pt', f'Topic: {c["topic"]}') if flag(c.get('topic')) else ''}
-
-
-def row_text(label, value):
-    return fill('row-text', {'LABEL': label, 'TEXT': esc(value)}) if text(value).strip() else ''
-
-
-def row_kv(label, value):
-    return fill('row-kv', {'LABEL': label, 'TEXT': esc(value)}) if text(value).strip() else ''
+def https_link(value):
+    u = text(value).strip()
+    return u if u.lower().startswith('https://') else ''
 
 
 def date_of(value):
@@ -146,91 +113,96 @@ def days_of(c, as_of):
 
 
 def inbound_days(n):
-    return (plural(n, 'day'), 'dpr' if n >= 5 else 'dpa') if n > 0 else ('Not overdue', 'dpn')
+    """(label, tone). Tone is late from 5 days, mid below that, ok when not overdue."""
+    if n <= 0:
+        return 'Not overdue', 'ok'
+    return plural(n, 'day'), 'late' if n >= 5 else 'mid'
 
 
 def waiting_days(n):
-    return plural(n, 'day'), 'dpr' if n >= 8 else 'dpa' if n >= 4 else 'dpn'
+    return plural(n, 'day'), 'late' if n >= 8 else 'mid' if n >= 4 else 'ok'
 
 
-def meta_row(c):
-    """The Original ask, Latest update, More asks and Also waiting on values folded into one line. Empty fields are left out."""
-    bits = [f'{label}: {escape(c.get(key))}' for label, key in
-            (('Original', 'original'), ('Latest', 'latest'), ('More', 'more'), ('Also', 'also')) if text(c.get(key)).strip()]
-    return fill('row-meta', {'TEXT': ' · '.join(bits)}) if bits else ''
+# ---- plain values of one card -------------------------------------------
+
+def tags(c):
+    out = ['VIP'] if flag(c.get('vip')) else []
+    return out + ([f'Topic: {c["topic"]}'] if flag(c.get('topic')) else [])
 
 
-def inbound_card(c, rank, as_of):
-    days, dclass = inbound_days(days_of(c, as_of))
-    return fill('card-inbound', {
-        'RANK': rank, 'PERSON': esc(c.get('person')), **pills(c), 'SUBJECT': esc(c.get('subject')), 'DCLASS': dclass, 'DAYS': days,
-        'ASK': esc(c.get('ask')), 'ACTION': esc(c.get('action')), 'CONFIDENCE': esc(c.get('confidence')), 'OWNERSHIP': esc(c.get('ownership')),
-        'MESSAGES': esc(c.get('messages')), 'WHY': esc(c.get('why')), 'DUE': esc(c.get('due')), 'META_ROW': meta_row(c),
-    })
+def updates_text(c):
+    """Original, Latest, More and Also folded into one line. Empty fields are left out."""
+    bits = [f'{label}: {text(c.get(key)).strip()}' for label, key in
+            (('Original', 'original'), ('Latest', 'latest'), ('More', 'more'), ('Also', 'also')) if has(c.get(key))]
+    return ' · '.join(bits)
 
 
-def waiting_card(c):
-    days_waiting = number(c.get('daysWaiting'))
-    days, dclass = waiting_days(days_waiting)
-    return fill('card-waiting', {
-        'INITIALS': escape(initials(text(c.get('recipients')).split(',')[0])), 'RECIPIENTS': esc(c.get('recipients')), **pills(c),
-        'SUBJECT': esc(c.get('subject')), 'DCLASS': dclass, 'DAYS': days, 'ASKED': esc(c.get('asked')), 'SENT': esc(c.get('sent')),
-        'STALENESS': esc(c.get('staleness')), 'DAYS_WAITING': days_waiting, 'FOLLOW_UP': esc(c.get('followUp')),
-        'RESPONSES_ROW': row_kv('Responses', c.get('responses')),
-    })
+def inbound_view(c, as_of):
+    n = days_of(c, as_of)
+    label, tone = inbound_days(n)
+    return {'who': c.get('person'), 'subject': c.get('subject'), 'tags': tags(c), 'days': label, 'tone': tone, 'n': n,
+            'ask_label': 'Ask', 'ask': c.get('ask'), 'why': c.get('why'),
+            'line': [('Why', c.get('why')), ('Due', c.get('due'))],
+            'grid': [('Action', c.get('action')), ('Confidence', c.get('confidence')), ('Ownership', c.get('ownership')), ('Messages', c.get('messages'))],
+            'updates': updates_text(c), 'link': https_link(c.get('link'))}
 
 
-def build_cards(key, items, as_of):
-    """The card HTML for one section. Waiting on Others uses the waiting card, the rest use the inbound card."""
-    if key == 'waiting':
-        return [waiting_card(c) for c in items]
-    return [inbound_card(c, i + 1, as_of) for i, c in enumerate(items)]
+def waiting_view(c):
+    n = number(c.get('daysWaiting'))
+    label, tone = waiting_days(n)
+    line = [('Follow-up', c.get('followUp'))] + ([('Responses', c.get('responses'))] if has(c.get('responses')) else [])
+    grid = [('Sent', c.get('sent')), ('Staleness', c.get('staleness')), ('Days waiting', n)] + ([('Responses', c.get('responses'))] if has(c.get('responses')) else [])
+    return {'who': c.get('recipients'), 'subject': c.get('subject'), 'tags': tags(c), 'days': label, 'tone': tone, 'n': n,
+            'ask_label': 'You asked', 'ask': c.get('asked'), 'why': c.get('why'), 'line': line, 'grid': grid,
+            'updates': '', 'link': https_link(c.get('link'))}
 
 
-SCLASS = {key: sclass for key, _, sclass in SECTIONS}
+def view_of(key, c, as_of):
+    return waiting_view(c) if key == 'waiting' else inbound_view(c, as_of)
 
 
-def section(key, title, count, cards_html):
-    """A section head plus its cards, joined. cards_html is the list from build_cards."""
-    return fill('section-head', {'SCLASS': SCLASS.get(key, 'sh1'), 'TITLE': title, 'COUNT': count}) + ''.join(cards_html)
+def commit_view(r, kind):
+    who = text(r.get('who'))
+    return {'badge': initials(who) if who else '?', 'who': who, 'what': demark(r.get('what')), 'due': text(r.get('due')),
+            'status': text(r.get('status')), 'overdue': flag(r.get('overdue')), 'role': 'You owe' if kind == 'mine' else 'Owes you', 'kind': kind}
 
 
-def commitments(c):
-    def listing(label, rows, rclass, role):
-        if not rows:
-            return ''
-        body = ''.join(fill('commit-row', {
-            'RCLASS': rclass, 'BADGE': escape(initials(text(r.get('who')))) if text(r.get('who')) else '', 'WHO': esc(demark(r.get('who'))), 'ROLE': role,
-            'STATUS': esc(r.get('status')), 'OVERDUE': fragment('overdue-pill') if flag(r.get('overdue')) else '', 'WHAT': esc(demark(r.get('what'))), 'DUE': esc(r.get('due')),
-        }) for r in rows)
-        return fill('commit-list', {'LABEL': label, 'ROWS': body})
-    return listing('Mine', c['mine'], 'rk', 'You owe') + listing('Others owe me', c['others'], 'rw', 'Owes you')
+def meeting_views(m):
+    out = []
+    for pending, entries in ((False, m['entries']), (True, m['unsummarized'])):
+        for entry in entries:
+            first, *rest = text(entry).split('\n')
+            cut = first.rfind(', ')
+            title, when = (first, '') if cut == -1 else (first[:cut], first[cut + 2:])
+            out.append({'rank': len(out) + 1, 'title': demark(title), 'time': demark(when), 'notes': [demark(x) for x in rest if demark(x).strip()], 'pending': pending})
+    return out
 
 
-def meeting_card(entry, rank, unsummarized):
-    """One meeting: the first line is "title, time", the lines after it are the prep notes. The time is what follows the last comma."""
-    first, *rest = text(entry).split('\n')
-    cut = first.rfind(', ')
-    title, time = (first, '') if cut == -1 else (first[:cut], first[cut + 2:])
-    return fill('meeting-card', {
-        'RCLASS': 'rk', 'BADGE': rank, 'TITLE': escape(demark(title)), 'TIME': escape(demark(time)), 'PILL': pill('dpa', 'Not summarized') if unsummarized else '',
-        'NOTES_ROW': fill('meeting-notes', {'DETAILS': '<br>'.join(escape(demark(line)) for line in rest)}) if rest else '',
-    })
+def vip_pills(line):
+    return [s.strip() for s in text(line).split('|') if s.strip()]
 
 
-def meetings(m):
-    entries, unsummarized = m['entries'], m['unsummarized']
-    return [meeting_card(e, i + 1, False) for i, e in enumerate(entries)] + [meeting_card(u, len(entries) + i + 1, True) for i, u in enumerate(unsummarized)]
+# ---- KPI tiles ----------------------------------------------------------
+
+def kpis(data, lists):
+    """The four tiles under the title, computed here so the model never counts. Each tile has label, value, unit, tone and the
+    section key it points to. Morning and end-of-day have different sets."""
+    as_of = data.get('asOf')
+    must, wait = lists['must'], lists['waiting']
+    oldest = max([0] + [days_of(c, as_of) for c in must])
+    longest = max([0] + [number(c.get('daysWaiting')) for c in wait])
+    first = next((k for k, _, _ in SECTIONS if lists[k]), 'must')
+
+    def tile(label, value, tone, target, unit=''):
+        return {'label': label, 'value': value, 'unit': unit, 'tone': tone, 'target': target}
+    if data.get('mode') == 'end-of-day':
+        return [tile('Must do overdue', len(must), 'bad', 'must'), tile('Overdue sent asks', len(wait), 'warn', 'waiting'),
+                tile('Oldest overdue', oldest, 'bad', 'must', 'days'), tile('Longest wait', longest, 'blue', 'waiting', 'days')]
+    return [tile('Open items', sum(len(v) for v in lists.values()), 'blue', first), tile('Must do today', len(must), 'bad', 'must'),
+            tile('Waiting on others', len(wait), 'warn', 'waiting'), tile('Oldest overdue', oldest, 'bad', 'must', 'days')]
 
 
-def header(mode, as_of):
-    """The board title block, shared by both modes: the mode label and the as-of date."""
-    return f'<div class="brief-head"><span class="brief-mode">{escape(MODE_LABELS.get(mode, mode))}</span> <span class="brief-asof">{esc(as_of)}</span></div>'
-
-
-def summary_line(value):
-    return f'<p class="summary">{escape(value)}</p>'
-
+# ---- validation ---------------------------------------------------------
 
 def object_list(value, path):
     if value is None:

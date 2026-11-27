@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""The chat board page: the approved design (Glean palette, KPI tiles, compact cards, sticky toolbar, Ignored grid).
+
+page(ctx) returns the HTML. The buttons only send a chat message through GleanBridge.postMessage, see assets/chat.js.
+Every value that comes from the board is escaped here, nothing is written raw.
+"""
+import os
+import re
+
+import components as co
+
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
+NEW_REPLY = 'New reply since ignored.'
+NO_BRIDGE = 'The buttons need the Glean chat. Type Ignore N instead.'
+OUT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h7v7M13 3 5 11"/></svg>'
+DOT = {'bad': 'var(--bad)', 'warn': 'var(--warn)', 'teal': 'var(--teal)', 'blue': 'var(--accent)'}
+E = co.escape
+
+
+def asset(name):
+    with open(os.path.join(ASSETS, name), encoding='utf-8') as f:
+        return f.read()
+
+
+def why_html(value):
+    return E(value).replace(NEW_REPLY, f'<mark>{NEW_REPLY}</mark>')
+
+
+def pill(label, cls=''):
+    return f'<span class="pill{" " + cls if cls else ""}">{E(label)}</span>'
+
+
+def sec_head(key, title, count, tone, select=True):
+    dot = f'<span class="dot" style="background:{DOT[tone]}"></span>'
+    pick = f'<span class="grow"></span><button class="linkbtn" type="button" data-selsec="{key}">Select this section</button>' if select else ''
+    return f'<div class="sec" id="sec-{key}">{dot}<h2>{E(title)}</h2>{pill(count)}{pick}</div>'
+
+
+def card_html(n, key, v):
+    wait = ' wait' if key == 'waiting' else ''
+    tags = ''.join(pill(t, 'vip') for t in v['tags'])
+    line = ' '.join(f'<b>{E(k)}:</b> {why_html(val) if k == "Why" else co.esc(val)}' for k, val in v['line'] if co.has(val))
+    grid = ''.join(f'<div><span class="lab">{E(k)}</span><b>{co.esc(val)}</b></div>' for k, val in v['grid'])
+    upd = f'<div class="full"><span class="lab">Updates</span><span class="v">{E(v["updates"])}</span></div>' if v['updates'] else ''
+    link = (f'<a class="btn sm" href="{E(v["link"])}" target="_blank" rel="noopener noreferrer">Open in Outlook {OUT}</a>' if v['link'] else '')
+    return (f'<article class="card{wait}" data-n="{n}" data-sec="{key}"><div class="body"><div class="top">'
+            f'<span class="rank" title="Card {n}. You can also type: Ignore {n}">{n}</span>'
+            f'<div class="who"><b>{co.esc(v["who"])} {tags}</b><span>{co.esc(v["subject"])}</span></div>'
+            f'<span class="days {v["tone"]}">{E(v["days"])}</span></div>'
+            f'<div class="ask"><span class="lab">{E(v["ask_label"])}</span><p>{co.esc(v["ask"])}</p></div>'
+            f'<p class="line">{line}</p>'
+            f'<details class="more"><summary>Details</summary><div class="grid">{grid}{upd}</div></details></div>'
+            f'<div class="strip"><label class="chk"><input type="checkbox" class="pick" aria-label="Select card {n}"><span>Select</span></label>'
+            f'<span class="spacer"></span>{link}'
+            f'<button class="btn sm danger" type="button" data-act="ignore" data-n="{n}" data-subject="{E(v["subject"])}">Ignore</button></div></article>')
+
+
+def kpi_html(tiles):
+    out = []
+    for t in tiles:
+        unit = f'<small>{E(t["unit"])}</small>' if t['unit'] else ''
+        zero = ' zero' if not t['value'] else ''
+        out.append(f'<a class="kpi {t["tone"]}{zero}" href="#sec-{t["target"]}" data-jump="sec-{t["target"]}">'
+                   f'<span class="lab">{E(t["label"])}</span><b>{t["value"]}{unit}</b><i class="go" aria-hidden="true">&darr;</i></a>')
+    return '<nav class="kpis" aria-label="Summary">' + ''.join(out) + '</nav>'
+
+
+def commit_html(rows):
+    out = []
+    for kind, label in (('mine', 'Mine'), ('others', 'Others owe me')):
+        group = [r for r in rows if r['kind'] == kind]
+        if not group:
+            continue
+        out.append(f'<div class="group">{label}</div>')
+        for r in group:
+            st = (f'<span class="days ok">{E(r["status"])}</span>' if r['status'] else '') + ('<span class="days late">Overdue</span>' if r['overdue'] else '')
+            out.append(f'<div class="crow"><span class="badge {"mine" if kind == "mine" else "owes"}">{E(r["badge"])}</span>'
+                       f'<div class="main"><b>{co.esc(r["what"])}</b><div class="meta">{E(r["role"])} &middot; {co.esc(r["who"])} &middot; Due {co.esc(r["due"])}</div></div>'
+                       f'<div class="st">{st}</div></div>')
+    return ''.join(out)
+
+
+def meeting_html(ms):
+    out = []
+    for m in ms:
+        notes = ('<ul class="prep">' + ''.join(f'<li>{E(x)}</li>' for x in m['notes']) + '</ul>') if m['notes'] else ''
+        flagp = '<div class="st"><span class="days ok">Not summarized</span></div>' if m['pending'] else ''
+        out.append(f'<div class="crow"><span class="badge meet">{m["rank"]}</span><div class="main"><b>{co.esc(m["title"])}</b>'
+                   f'<div class="meta">{E(m["time"])}</div>{notes}</div>{flagp}</div>')
+    return ''.join(out)
+
+
+def ignored_html(rows):
+    if not rows:
+        return ''
+    tiles = []
+    for r in rows:
+        first = (r.get('cards') or [{}])[0].get('card') or {}
+        who = first.get('person') or first.get('recipients')
+        tiles.append(f'<div class="itile"><span class="inum">{E(r["n"])}</span><div class="itxt"><b>{co.esc(r["subject"])}</b><span>{E(who)}</span></div>'
+                     f'<button class="btn sm" type="button" data-act="undo" data-n="{E(r["n"])}" data-subject="{E(r["subject"])}">Undo</button></div>')
+    return (f'<section id="ign"><div class="sec"><span class="dot" style="background:var(--muted)"></span><h2>Ignored this session</h2>{pill(len(rows))}'
+            f'<span class="grow"></span>{pill("Undo puts the card back")}</div><div class="igrid" id="igrid">{"".join(tiles)}</div></section>')
+
+
+def page(c):
+    """c keys: mode, as_of, headline, vip, highlights, kpis, sections [(key, title, tone, [(n, view)])], commit, meet, notes, hidden, summary,
+    ignored, empty, empty_text."""
+    mode = co.MODE_LABELS[c['mode']]
+    body = []
+    if c['empty']:
+        body.append(f'<div class="crow"><div class="main"><b>{E(c["empty_text"])}</b></div></div>')
+    for key, title, tone, items in c['sections']:
+        if items:
+            body.append(sec_head(key, title, len(items), tone) + ''.join(card_html(n, key, v) for n, v in items))
+    if c['commit']:
+        body.append(sec_head('commit', 'Commitments', len(c['commit']), 'blue', False) + commit_html(c['commit']))
+    if c['meet']:
+        body.append(sec_head('meet', 'Meeting prep', len(c['meet']), 'blue', False) + meeting_html(c['meet']))
+    vips = ''.join(pill(x, 'vip') for x in c['vip'])
+    live = '' if c['empty'] else (f'<a class="btn primary" href="{E(co.LIVE_LINK)}" target="_blank" rel="noopener noreferrer">Open the live board in Glean {OUT}</a>')
+    toolbar = '' if c['empty'] else (
+        '<div class="toolbar" id="toolbar"><label class="chk selall"><input type="checkbox" id="all" aria-label="Select all cards"><span>Select all</span></label>'
+        f'<span class="count"><b id="cnt">0</b> of {c["total"]} selected</span><span class="spacer"></span>'
+        '<button class="btn danger" type="button" id="go" disabled>Ignore selected</button>'
+        '<span class="hint">Tick cards to ignore many at once. You approve one time for all of them.</span></div>')
+    hl = f'<div class="crow"><div class="main"><span class="lab">Highlights</span>{co.esc(c["highlights"])}</div></div>' if co.has(c['highlights']) else ''
+    notes = ''.join(f'<p class="line">{co.esc(x)}</p>' for x in c['notes']) + (f'<p class="line">Ignored items hidden: {c["hidden"]}</p>' if c['hidden'] else '')
+    foot = f'<div class="foot">{notes}{E(c["summary"])}</div>' if (notes or co.has(c['summary'])) else ''
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>{E(mode)} brief, {E(c["as_of"])}</title><style>{asset("chat.css")}</style></head><body><div class="wrap">'
+            f'<header class="hero"><div><h1>{E(mode)} <em>brief</em></h1><p class="sub">{E(c["as_of"])}. {E(c["headline"])}</p>'
+            f'<div class="vips">{vips}</div></div>{live}</header>{hl}{"" if c["empty"] else kpi_html(c["kpis"])}{toolbar}'
+            f'{"".join(body)}{ignored_html(c["ignored"])}{foot}'
+            f'<p id="nobridge" class="line" hidden>{NO_BRIDGE}</p></div><script>{asset("chat.js")}</script></body></html>')

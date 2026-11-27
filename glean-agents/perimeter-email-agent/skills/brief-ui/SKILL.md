@@ -38,13 +38,14 @@ Run this after the skill ignore-actions has marked or restored the emails and th
 - Never write, edit or shorten the HTML. Never add JavaScript, forms, iframes or external files. The email mode has no script, iframe, form or button.
 - Never number the cards, work out days or counts, or add a button. The script does it.
 - Escaping is done by the script. Put plain text values in the JSON. A missing value is written as "not given" by the script. Never put a secret in a value.
-- There is no weekly board and no KPI tiles. MODE is morning or end-of-day.
+- There is no weekly board. MODE is morning or end-of-day. The script writes the four KPI tiles and the title (Morning brief or End-of-day brief) itself, never write them.
 - The chat buttons only send the chat message Ignore N, Ignore N,N,N or Undo N. The command itself is handled by the skill ignore-actions, never by this skill.
 - Never use an em dash or a semicolon in any text.
 
 ## Resources
 
 - scripts/render.py: the renderer, with the modes email and chat.
-- scripts/components.py: the cards and sections both modes share.
-- assets/: the HTML fragments the script fills.
+- scripts/components.py: the logic both modes share, including the KPI numbers.
+- scripts/chat_ui.py and scripts/email_ui.py: the chat page and the email.
+- assets/: the stylesheets and the chat script.
 - references/data_schema.md: the JSON contract.
