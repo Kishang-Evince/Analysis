@@ -107,3 +107,16 @@ Sub-agents (brief-builder, draft-writer, style-profiler, notes-keeper, meeting-p
 ## 9. Rollback
 
 Each B-track edit is preceded by a named builder version. Track A is a branch; the old skills stay zipped until the cutover run passes.
+
+## 10. Track B result (2026-11-27, draft agent only, nothing published)
+
+Applied in the Glean builder on the draft of "Outlook Action Board V2":
+- Main text equals `specs/v2/stage-9.md` (hash 10e05f89, 198 lines, 964 characters left), checked after a reload.
+- Run form: MODE morning or end-of-day (default morning), DAYS 3, 7, 14 (default 7), INCLUDE_CALENDAR, CREATE_DRAFTS (default no), the four SHOW_ fields, DELIVERY. LOOKBACK_DAYS, READ_DAYS, AS_OF_DATE and FOCUS are removed. All Required, all defaults set again by hand and checked after a reload. SHOW_COMMITMENTS and SHOW_WAITING_ON_YOU have the new descriptions.
+- Skills: brief-ui, ignore-actions and triage-board uploaded from this repo (hashes matched), board-layout-v2 edited in place (weekly, FOCUS and board-widget text removed, now names brief-ui in chat mode), board-widget unlinked from the agent.
+- Sub-agent brief-builder: instruction edited (brief-ui, email mode, weekly removed). It has no skill list of its own, so it relies on the skill of the main agent. Not run, so this is unproven.
+- The published agent 0e07e22f839c4c4e9ccd7d8e0394b14a was not opened or changed. Nothing was published.
+
+B6 finding (hide the processing messages): the builder has no setting for it. The Model tab only has reasoning mode and LLM, the Triggers tab has the inputs and schedule, and the more-options menu has Edit details, Insights, Usage, Duplicate, Export, Import, Verified, Disable and Delete. The "Show reasoning" and "Show N steps" lines and the tool cards are drawn by the Glean chat itself. The only lever left is the main text: a rule that the agent writes nothing in the chat before the board would remove its own narration, but not the collapsed step lines. That rule is not added and not tested. Item 5 is therefore only partly possible in Auto mode, to be confirmed with Glean.
+
+Not run: a Preview run (the click was declined). The checklist in `redesign-24nov-test-checklist.md` section 2 onward is still open.
