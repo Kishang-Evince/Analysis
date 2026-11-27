@@ -141,13 +141,19 @@ def waiting_days(n):
     return plural(n, 'day'), 'dpr' if n >= 8 else 'dpa' if n >= 4 else 'dpn'
 
 
+def meta_row(c):
+    """The Original ask, Latest update, More asks and Also waiting on values folded into one line. Empty fields are left out."""
+    bits = [f'{label}: {escape(c.get(key))}' for label, key in
+            (('Original', 'original'), ('Latest', 'latest'), ('More', 'more'), ('Also', 'also')) if text(c.get(key)).strip()]
+    return fill('row-meta', {'TEXT': ' · '.join(bits)}) if bits else ''
+
+
 def inbound_card(c, rank, as_of):
     days, dclass = inbound_days(days_of(c, as_of))
     return fill('card-inbound', {
         'RANK': rank, 'PERSON': esc(c.get('person')), **pills(c), 'SUBJECT': esc(c.get('subject')), 'DCLASS': dclass, 'DAYS': days,
         'ASK': esc(c.get('ask')), 'ACTION': esc(c.get('action')), 'CONFIDENCE': esc(c.get('confidence')), 'OWNERSHIP': esc(c.get('ownership')),
-        'MESSAGES': esc(c.get('messages')), 'WHY': esc(c.get('why')), 'DUE': esc(c.get('due')), 'ORIGINAL': esc(c.get('original')),
-        'LATEST': esc(c.get('latest')), 'MORE_ROW': row_text('More asks', c.get('more')), 'ALSO_ROW': row_text('Also waiting on', c.get('also')),
+        'MESSAGES': esc(c.get('messages')), 'WHY': esc(c.get('why')), 'DUE': esc(c.get('due')), 'META_ROW': meta_row(c),
     })
 
 
