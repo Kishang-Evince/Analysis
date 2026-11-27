@@ -32,6 +32,11 @@ class Cutover(unittest.TestCase):
             hits += [f'{os.path.relpath(path, REPO)}: {name}' for name in OLD_NAMES if name in body]
         self.assertEqual(hits, [])
 
+    def test_batch_ignore_says_what_to_do_with_a_failed_number(self):
+        with open(os.path.join(SKILLS, 'ignore-actions', 'SKILL.md'), encoding='utf-8') as f:
+            body = f.read()
+        self.assertIn('give only the numbers that were marked', body)
+
     def test_old_sources_retired_and_zips_kept_for_rollback(self):
         for name in ('brief-render', 'board-widget'):
             self.assertFalse(os.path.exists(os.path.join(SKILLS, name)), f'{name} source should be retired')

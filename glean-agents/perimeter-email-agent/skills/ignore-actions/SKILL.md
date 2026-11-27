@@ -39,7 +39,7 @@ Ignore N means card N of the board on screen, and Ignore N,N,N means every liste
 
 ### Ignore
 
-When the message lists several cards (Ignore N,N,N), do the Find steps for every listed card, gather all the messages found across them, then mark them with one set of Update email message calls in the same step so the chat shows one approval. Re-render once with every listed number. The steps below describe one card, apply them to each.
+When the message lists several cards (Ignore N,N,N), do the Find steps for every listed card, gather all the messages found across them, then mark them with one set of Update email message calls in the same step so the chat shows one approval. Re-render once with every listed number. The steps below describe one card, apply them to each. When one listed number cannot be marked (no card has that number, the email is not found, or it is already ignored), say so in one line, go on with the other numbers, and give only the numbers that were marked to --ignore. A stop in the steps below ends only that card, never the whole command.
 
 1. Leave out every message that already has the category Brief: Ignored. When none is left, answer "Already ignored" and stop.
 2. When M is more than 1, say in one line how many emails you will mark, such as "2 emails match "<subject>" from <sender>. Marking all 2." Then call Update email message once for each remaining message, all in the same step, with categories set to every existing category of that message plus Brief: Ignored. The update replaces the whole list, so never drop an existing category. Wait for the approval.
