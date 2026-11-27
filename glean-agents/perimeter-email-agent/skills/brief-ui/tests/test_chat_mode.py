@@ -58,6 +58,12 @@ class ChatMode(unittest.TestCase):
         self.assertIn('app.glean.com/chat/agents/9953', html)
         self.assertNotIn('class="kpi"', html)
 
+    def test_summary_lists_the_card_numbers_for_ignore(self):
+        _, _, summary, _ = run_chat(board())
+        self.assertEqual(summary['numbers'], [{'n': 1, 'subject': 'Q3 numbers', 'section': 'must'},
+                                              {'n': 2, 'subject': 'Budget', 'section': 'must'},
+                                              {'n': 3, 'subject': 'Audit', 'section': 'must'}])
+
     def test_sections_use_shared_fragments_not_raw_markdown(self):
         _, html, _, _ = run_chat(board())
         self.assertIn('Ship the deck', html)

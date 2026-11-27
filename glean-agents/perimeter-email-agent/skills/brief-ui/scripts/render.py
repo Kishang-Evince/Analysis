@@ -345,7 +345,7 @@ def render_chat(data, mail=None):
     _, commit_rows, meet, notes = co.check(data)
     as_of = data.get('asOf')
     data, labeled, dropped = apply_marks(data, load_mail(mail_glob()) if mail is None else mail)
-    n, body = 0, []
+    n, body, numbers = 0, [], []
     for key, title, _ in co.SECTIONS:
         cards = local_items(data, key)
         if not cards:
@@ -354,6 +354,7 @@ def render_chat(data, mail=None):
         parts = []
         for idx, c in enumerate(cards):
             n += 1
+            numbers.append({'n': n, 'subject': co.text(c.get('subject')), 'section': key})
             inner = co.waiting_card(c) if key == 'waiting' else co.inbound_card(c, idx + 1, as_of)
             parts.append(chat_wrap(n, inner, c.get('subject'), c.get('link')))
         body.append(head + ''.join(parts))
@@ -383,7 +384,7 @@ def render_chat(data, mail=None):
             f'<p id="nobridge" class="note" hidden>{NO_BRIDGE}</p><script>{JS}</script></body></html>')
     summary = {'mode': data['mode'], 'cards': n, 'sections': {k: len(local_items(data, k)) for k, _, _ in co.SECTIONS},
                'ignored': count, 'hidden': hidden, 'labeled': labeled, 'dropped': dropped, 'buttons': n + count,
-               'bytes': len(html.encode('utf-8'))}
+               'numbers': numbers, 'bytes': len(html.encode('utf-8'))}
     return html, summary
 
 

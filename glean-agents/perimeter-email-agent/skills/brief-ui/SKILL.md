@@ -1,0 +1,50 @@
+---
+name: brief-ui
+description: Makes the Outlook action board as HTML from one JSON file with one script, for the Glean chat (interactive, with Ignore and Undo buttons) and for the emailed brief (email safe). Use it in a chat after the board is written (Step 9), before sending the brief by email, and whenever Ignore N or Undo N changes the board. Never write the board HTML by hand.
+---
+
+# Brief UI
+
+The script makes the HTML. You write only the JSON, once per run. The email and the chat board use the same cards and sections, so they look alike. The file board.json always holds the board that is on screen in chat.
+
+## Draw the board in chat (Step 9, chat only)
+
+1. Write the board as one JSON object to /home/user/output/board.json. The keys are in references/data_schema.md. Put the number of items that the filter of the skill ignore-actions left out in hidden. Write vipLine as plain text with no markdown marks and no semicolons. Put the conversationId of every card in cid.
+2. Run: python3 scripts/render.py /home/user/output/board.json /home/user/output/action-board.html --mode chat. It writes the page and prints one line of JSON: cards, sections, ignored, hidden, labeled, dropped, buttons, numbers (the number, subject and section of every card) and bytes. On a structural error it prints "error: PATH: MESSAGE" and exits with code 2.
+3. Compare the line with the JSON: cards equals the cards of must, waitingYou, waiting and review together. The numbers list is the numbering of the board for Ignore N and Undo N.
+4. Open the page with the tool Open File In Canvas and show it as the board. Do not copy or retype its HTML and do not write the markdown board in the reply.
+5. When the script exits with code 3 it printed the rows that the completeness gate refused and did not draw the page. Look at each listed row again, add its card to board.json or a valid reason (a code, a colon and the words) to classified.json, and run the same command again. Never write the markdown board to get around it. When the script exits with code 2 or the page cannot be opened, show the board in markdown as board-layout-v2 says, and say nothing about the script.
+
+## Build the email (brief-builder)
+
+1. Write the board as one JSON object to a file, for example board.json. The keys are in references/data_schema.md.
+2. Run: python3 scripts/render.py board.json brief.html --mode email. It writes brief.html and prints one summary line: mode, cards, sections, commitment_rows, meeting_cards and bytes. On a structural error it prints "error: PATH: MESSAGE" and exits with code 2.
+3. Compare the summary with the JSON: cards equals the cards of must, waitingYou, waiting and review together, and sections gives the same number per section.
+4. Use the content of brief.html unchanged as the email body, with is_html true.
+
+The script adds the button "Open the live board in Glean" to an email that has items. Never add, change or remove a link yourself.
+
+## After Ignore N, Ignore N,N,N or Undo N (chat only)
+
+Run this after the skill ignore-actions has marked or restored the emails and the approval is done. Use the numbers of the board on screen.
+
+- Ignore: python3 scripts/render.py /home/user/output/board.json /home/user/output/action-board.html --mode chat --ignore N. Give every number of the command, for example --ignore 3,5,7. Cards of one item with duplicates and cards of different items are both fine in one list.
+- Undo N: the same command with --undo N, where N is the number in the list "Ignored this session".
+- The script takes the cards out (or puts them back), renumbers the board, keeps the list "Ignored this session" and the note "Ignored items hidden: N", and rewrites board.json. Then open the page again with Open File In Canvas.
+- Never edit board.json by hand and never write the markdown board for these commands.
+
+## Rules
+
+- Never write, edit or shorten the HTML. Never add JavaScript, forms, iframes or external files. The email mode has no script, iframe, form or button.
+- Never number the cards, work out days or counts, or add a button. The script does it.
+- Escaping is done by the script. Put plain text values in the JSON. A missing value is written as "not given" by the script. Never put a secret in a value.
+- There is no weekly board and no KPI tiles. MODE is morning or end-of-day.
+- The chat buttons only send the chat message Ignore N, Ignore N,N,N or Undo N. The command itself is handled by the skill ignore-actions, never by this skill.
+- Never use an em dash or a semicolon in any text.
+
+## Resources
+
+- scripts/render.py: the renderer, with the modes email and chat.
+- scripts/components.py: the cards and sections both modes share.
+- assets/: the HTML fragments the script fills.
+- references/data_schema.md: the JSON contract.

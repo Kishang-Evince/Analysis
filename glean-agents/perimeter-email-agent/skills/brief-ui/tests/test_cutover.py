@@ -1,0 +1,42 @@
+import glob
+import os
+import subprocess
+import sys
+import unittest
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SKILLS = os.path.abspath(os.path.join(HERE, '..', '..'))
+REPO = os.path.abspath(os.path.join(SKILLS, '..'))
+OLD_NAMES = ('brief-render', 'board-widget', 'render_widget', 'render_brief')
+
+
+class Cutover(unittest.TestCase):
+    def test_zip_has_skill_md_at_root_and_no_tests(self):
+        proc = subprocess.run([sys.executable, '-I', os.path.join(SKILLS, 'build_zip.py'), 'brief-ui'], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with zipfile.ZipFile(os.path.join(SKILLS, 'brief-ui.zip')) as z:
+            names = z.namelist()
+        for need in ('SKILL.md', 'scripts/render.py', 'scripts/components.py', 'references/data_schema.md', 'assets/shell.html'):
+            self.assertIn(need, names)
+        self.assertFalse([n for n in names if n.startswith('tests/') or '__pycache__' in n])
+
+    def test_no_live_instruction_names_the_old_skills(self):
+        live = glob.glob(os.path.join(SKILLS, '*', 'SKILL.md')) + [os.path.join(SKILLS, 'brief-builder-rules.txt'),
+                                                                   os.path.join(REPO, 'specs', 'v2', 'stage-9.md'),
+                                                                   os.path.join(REPO, 'prompts', 'instruction.md')]
+        hits = []
+        for path in live:
+            with open(path, encoding='utf-8') as f:
+                body = f.read()
+            hits += [f'{os.path.relpath(path, REPO)}: {name}' for name in OLD_NAMES if name in body]
+        self.assertEqual(hits, [])
+
+    def test_old_sources_retired_and_zips_kept_for_rollback(self):
+        for name in ('brief-render', 'board-widget'):
+            self.assertFalse(os.path.exists(os.path.join(SKILLS, name)), f'{name} source should be retired')
+            self.assertTrue(os.path.exists(os.path.join(SKILLS, f'{name}.zip')), f'{name}.zip is kept until the Glean cutover run passes')
+
+
+if __name__ == '__main__':
+    unittest.main()

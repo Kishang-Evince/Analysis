@@ -2,6 +2,8 @@
 
 Version covered: the draft agent "Outlook Action Board V2" (state of 2026-11-19, after the full regression run). The published agent is older and does not have the run form, the live board, Ignore, the KPI tiles, the FOCUS choice or the completeness check. Where this guide says "V2", it means the draft.
 
+> **Pending changes from the 24-Nov-2026 redesign.** They take effect when the redesign is applied in Glean. Until then this guide describes the current draft. After it: MODE is morning or end-of-day (Auto and Weekly are removed). LOOKBACK_DAYS and READ_DAYS become one input, DAYS (3, 7 or 14, default 7). AS_OF_DATE and FOCUS are removed. SHOW_COMMITMENTS shows or hides promises you or others made, and SHOW_WAITING_ON_YOU shows or hides mail that needs your reply. The KPI tiles are gone. The chat board looks like the email, with an Ignore button on each card and a tick box to ignore several cards in one approval. Meeting prep and Commitments are laid out like the other sections. The full rewrite of this guide follows once the redesign is live.
+
 ---
 
 ## 1. Your first run, step by step

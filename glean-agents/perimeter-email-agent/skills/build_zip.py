@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Builds skills/<name>.zip with SKILL.md at the zip root, without tests or caches. Usage: build_zip.py [brief-render|board-widget|triage-board]"""
+"""Builds skills/<name>.zip with SKILL.md at the zip root, without tests or caches. Usage: build_zip.py [brief-ui|triage-board|ignore-actions]"""
 import sys
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-NAME = sys.argv[1] if len(sys.argv) > 1 else "brief-render"
+NAME = sys.argv[1] if len(sys.argv) > 1 else "brief-ui"
 SRC = ROOT / NAME
 OUT = ROOT / f"{NAME}.zip"
 
