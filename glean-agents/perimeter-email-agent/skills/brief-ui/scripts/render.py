@@ -17,6 +17,7 @@ import glob
 import json
 import os
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,6 +27,7 @@ NEW_REPLY = 'New reply since ignored.'
 IGNORED = 'Brief: Ignored'
 MAIL_GLOB = '/home/user/tool_output/OUTLOOK_LIST_MESSAGES_*/OUTLOOK_LIST_MESSAGES_*.json'
 NO_BRIDGE = 'Ignore buttons need the Glean chat, type Ignore N instead.'
+GATE = '/home/user/skills/triage-board/scripts/board_gate.py'
 
 OVERLAY_CSS = (
     '.brief-head{text-align:center;margin:8px 0 4px}'
@@ -98,6 +100,7 @@ def render_email(data):
     html = co.fill('shell', {
         'MODE': 'End-of-day' if eod else 'Morning', 'AS_OF': co.esc(as_of), 'HEADLINE': headline,
         'LIVE_ROW': '' if empty else co.live_link(),
+        'HIGHLIGHTS_ROW': co.fill('highlights-row', {'TEXT': co.esc(data['highlights'])}) if has(data.get('highlights')) else '',
         'BODY': ''.join(parts),
         'NOTES': ''.join(f'<p style="margin:0 0 6px 0">{co.escape(n)}</p>' for n in b['notes']),
         'SUMMARY': co.escape(data.get('summary')),
@@ -311,10 +314,15 @@ def chat_button(act, n, subject, label):
     return f'<button type="button" class="ig" data-act="{act}" data-n="{n}" data-subject="{co.escape(subject)}">{label}</button>'
 
 
-def chat_wrap(n, inner, subject):
+def chat_link(url):
+    u = co.text(url).strip()
+    return f'<a href="{co.escape(u)}" target="_blank" rel="noopener noreferrer">Open email</a>' if u.lower().startswith('https://') else ''
+
+
+def chat_wrap(n, inner, subject, url=None):
     return (f'<div class="cw" data-n="{n}"><div class="ctl">'
             f'<label class="sel"><input type="checkbox" class="cb" value="{n}"><span class="cn">{n}</span></label>'
-            f'{chat_button("ignore", n, subject, "Ignore")}</div>{inner}</div>')
+            f'{chat_button("ignore", n, subject, "Ignore")}{chat_link(url)}</div>{inner}</div>')
 
 
 def chat_live_link():
@@ -347,7 +355,7 @@ def render_chat(data, mail=None):
         for idx, c in enumerate(cards):
             n += 1
             inner = co.waiting_card(c) if key == 'waiting' else co.inbound_card(c, idx + 1, as_of)
-            parts.append(chat_wrap(n, inner, c.get('subject')))
+            parts.append(chat_wrap(n, inner, c.get('subject'), c.get('link')))
         body.append(head + ''.join(parts))
     commit = co.commitments(commit_rows)
     commit_count = len(commit_rows['mine']) + len(commit_rows['others'])
@@ -360,7 +368,9 @@ def render_chat(data, mail=None):
     empty_text = 'Inbox is clear.' if data['mode'] == 'morning' else 'All clear for the rest of today.'
     ignored_list, count = chat_ignored(data)
     hidden = hidden_count(data)
-    header = co.header(data['mode'], as_of)
+    vip = f'<p class="note">{co.esc(data["vipLine"])}</p>' if has(data.get('vipLine')) else ''
+    highlights = f'<p><b>Highlights:</b> {co.esc(data["highlights"])}</p>' if has(data.get('highlights')) else ''
+    header = vip + co.header(data['mode'], as_of) + highlights
     live = '' if empty else chat_live_link()
     selbar = '' if empty else '<div class="selbar"><button type="button" id="ignsel" class="ig">Ignore selected</button> <span class="mut">Tick cards, then Ignore selected.</span></div>'
     empty_html = f'<p>{empty_text}</p>' if empty else ''
@@ -387,6 +397,19 @@ def render(data, mode):
     raise co.StructuralError('mode-arg', f'unknown --mode {mode}')
 
 
+def gate_refusal(board_path):
+    """The text of the completeness gate when it refuses the board (exit code 1), else ''. A missing gate or any other result lets the board be drawn.
+    shortcut: the gate lives in another skill of the agent, when that skill is absent nothing is checked."""
+    gate = os.environ.get('BOARD_WIDGET_GATE', GATE)
+    if not os.path.isfile(gate):
+        return ''
+    try:
+        proc = subprocess.run([sys.executable, gate], capture_output=True, text=True, timeout=60, env=dict(os.environ, BOARD_GATE_BOARD=board_path))
+    except (OSError, subprocess.SubprocessError):
+        return ''
+    return proc.stdout.strip() if proc.returncode == 1 else ''
+
+
 def main(argv):
     args = argv[1:]
     mode = 'email'
@@ -411,6 +434,12 @@ def main(argv):
         print('usage: render.py <board.json> <out.html> --mode email|chat [--ignore N[,N] | --undo N]', file=sys.stderr)
         return 2
     source, target = positional
+    if mode == 'chat' and not op:
+        refusal = gate_refusal(source)
+        if refusal:
+            print(refusal)
+            print('The board was not drawn. Fix the rows above in board.json and classified.json, then run this command again.')
+            return 3
     try:
         with open(source, encoding='utf-8') as f:
             data = json.load(f)
