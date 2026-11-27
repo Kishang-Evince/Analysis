@@ -93,6 +93,12 @@ def flag(value):
     return bool(value)
 
 
+def demark(value):
+    """Plain text from light markdown: drop ** and __ emphasis marks and a leading list bullet (- * or bullet)."""
+    s = re.sub(r'\*\*|__', '', text(value))
+    return re.sub(r'^\s*[-*•]\s+', '', s)
+
+
 def pill(cls, label):
     return fill('pill', {'PCLASS': cls, 'TEXT': esc(label)})
 
@@ -188,8 +194,8 @@ def commitments(c):
         if not rows:
             return ''
         body = ''.join(fill('commit-row', {
-            'RCLASS': rclass, 'BADGE': escape(initials(text(r.get('who')))) if text(r.get('who')) else '', 'WHO': esc(r.get('who')), 'ROLE': role,
-            'STATUS': esc(r.get('status')), 'OVERDUE': fragment('overdue-pill') if flag(r.get('overdue')) else '', 'WHAT': esc(r.get('what')), 'DUE': esc(r.get('due')),
+            'RCLASS': rclass, 'BADGE': escape(initials(text(r.get('who')))) if text(r.get('who')) else '', 'WHO': esc(demark(r.get('who'))), 'ROLE': role,
+            'STATUS': esc(r.get('status')), 'OVERDUE': fragment('overdue-pill') if flag(r.get('overdue')) else '', 'WHAT': esc(demark(r.get('what'))), 'DUE': esc(r.get('due')),
         }) for r in rows)
         return fill('commit-list', {'LABEL': label, 'ROWS': body})
     return listing('Mine', c['mine'], 'rk', 'You owe') + listing('Others owe me', c['others'], 'rw', 'Owes you')
@@ -201,8 +207,8 @@ def meeting_card(entry, rank, unsummarized):
     cut = first.rfind(', ')
     title, time = (first, '') if cut == -1 else (first[:cut], first[cut + 2:])
     return fill('meeting-card', {
-        'RCLASS': 'rk', 'BADGE': rank, 'TITLE': escape(title), 'TIME': escape(time), 'PILL': pill('dpa', 'Not summarized') if unsummarized else '',
-        'NOTES_ROW': fill('meeting-notes', {'DETAILS': '<br>'.join(escape(line) for line in rest)}) if rest else '',
+        'RCLASS': 'rk', 'BADGE': rank, 'TITLE': escape(demark(title)), 'TIME': escape(demark(time)), 'PILL': pill('dpa', 'Not summarized') if unsummarized else '',
+        'NOTES_ROW': fill('meeting-notes', {'DETAILS': '<br>'.join(escape(demark(line)) for line in rest)}) if rest else '',
     })
 
 
