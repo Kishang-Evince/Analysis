@@ -53,8 +53,9 @@ class EmailPage(unittest.TestCase):
             self.assertNotIn(css, self.html)
 
     def test_title_is_the_brief_type(self):
-        self.assertIn('End-of-day brief', self.html)
-        self.assertIn('<title>End-of-day brief, Oct 23, 2026</title>', self.html)
+        self.assertIn('>End-of-day <span', self.html)
+        self.assertIn('>brief</span></h1>', self.html)
+        self.assertIn('<title>Email Brief: End-of-day, Oct 23, 2026</title>', self.html)
 
     def test_kpi_tiles_are_static_and_correct(self):
         for label, value in (('Must do overdue', 2), ('Overdue sent asks', 1), ('Oldest overdue', 7), ('Longest wait', 9)):
@@ -109,7 +110,8 @@ class LeftOut(unittest.TestCase):
 class Variants(unittest.TestCase):
     def test_morning_title_and_tiles(self):
         _, html, _ = run_email(board(mode='morning'))
-        self.assertIn('Morning brief', html)
+        self.assertIn('>Morning <span', html)
+        self.assertIn('>brief</span></h1>', html)
         for label in ('Open items', 'Must do today', 'Waiting on others', 'Oldest overdue'):
             self.assertIn(label, html)
 

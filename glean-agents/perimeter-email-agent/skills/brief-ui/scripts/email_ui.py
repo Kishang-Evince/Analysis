@@ -141,7 +141,7 @@ def page(c):
     notes = ''.join(f'<p style="margin:0 0 6px 0;font-size:13px;color:{MUTED}">{co.esc(x)}</p>' for x in c['notes'])
     foot = f'<div style="margin-top:28px;border-top:1px solid {LINE};padding-top:14px;font-size:13px;line-height:19px;color:{MUTED}">{notes}{E(c["summary"])}</div>' if (notes or co.has(c['summary'])) else ''
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<meta name="color-scheme" content="light"><meta name="x-apple-disable-message-reformatting"><title>{E(mode)} brief, {E(c["as_of"])}</title><style>{css()}</style></head>'
+            f'<meta name="color-scheme" content="light"><meta name="x-apple-disable-message-reformatting"><title>Email Brief: {E(mode)}, {E(c["as_of"])}</title><style>{css()}</style></head>'
             f'<body style="margin:0;padding:0;background:#FAFAFA"><table {TBL} width="100%" bgcolor="#FAFAFA" style="background:#FAFAFA"><tr><td class="wrapc" align="center" style="padding:24px 10px">'
             f'<table {TBL} width="640" style="width:100%;max-width:640px"><tr><td>'
             f'<table {TBL} width="100%" style="margin:0 0 16px 0"><tr><td valign="top"><h1 style="margin:0 0 6px 0;font-size:32px;line-height:38px;font-weight:bold;color:{INK}">{E(mode)} <span style="color:#343CED">brief</span></h1>'
