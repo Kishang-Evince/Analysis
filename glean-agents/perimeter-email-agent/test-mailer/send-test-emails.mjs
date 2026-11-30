@@ -1369,76 +1369,18 @@ export const ENH_05_THREAD_CARD_EMAILS = [
     "id": "E05-05-orig",
     "tests": ["E05-05"],
     "group": "E05",
-    "title": "Long thread 1 of 6: opening ask",
+    "title": "Long real thread: opening ask, then three of the user's own real Outlook replies in the same thread",
     "from": "alice",
     "recipients": "to",
     "subject": "Contract renewal terms",
-    "body": "Hi Kishan,\n\nCan you review the contract renewal terms and confirm the discount tier by Friday?\n\nAlice"
-  },
-  {
-    "id": "E05-05-r2",
-    "tests": ["E05-05"],
-    "group": "E05",
-    "title": "Long thread 2 of 6: sender follow-up after an ack-only reply",
-    "from": "alice",
-    "recipients": "to",
-    "subject": "Re: Contract renewal terms",
-    "replyTo": "E05-05-orig",
-    "body": "Any update on the discount tier? Legal is waiting on this.\n\nAlice",
+    "body": "Hi Kishan,\n\nCan you review the contract renewal terms and confirm the discount tier by Friday? Also, legal wants the auto-renew clause looked at.\n\nAlice",
     "manual": [
-      "Before sending this, reply from Outlook to the previous message with \"Got it, I'll take a look.\" and send, to simulate the user's acknowledgement-only reply."
+      "A scripted replyTo chain of several messages does not reliably share a conversationId here (confirmed live: a 6-message scripted chain split into two separate cards). Only a single scripted ask plus a real Outlook reply is proven to thread. Build the rest of this thread with real Outlook actions on this one message, in order, each one replying to your own previous message (not to this original):",
+      "1. Reply to this message with \"Got it, I'll take a look.\" and send.",
+      "2. Reply to your own reply above with \"Tier 2 works on our side. Still checking with finance on the payment schedule, will confirm that part separately.\" and send.",
+      "3. Reply to your own reply above with \"Payment schedule confirmed as net-30. Still need to check on the auto-renew clause with legal here.\" and send.",
+      "Expect one card, 4 messages, Ask/Why still reflecting the open auto-renew clause, Latest update on your own third reply. This no longer tests an inbound follow-up from the other side after your reply (alice and bob have no real mailbox to drive manually), only that one card survives several messages in a real thread with a still-open item."
     ]
-  },
-  {
-    "id": "E05-05-r3",
-    "tests": ["E05-05"],
-    "group": "E05",
-    "title": "Long thread 3 of 6: a third party joins, not the user, after a partial answer",
-    "from": "bob",
-    "recipients": "cc",
-    "subject": "Re: Contract renewal terms",
-    "replyTo": "E05-05-r2",
-    "body": "Looping in finance here for visibility.\n\nBob",
-    "manual": [
-      "Before sending this, reply from Outlook to the previous message with \"Tier 2 works on our side. Still checking with finance on the payment schedule, will confirm that part separately.\" and send, to simulate the user's partial answer."
-    ]
-  },
-  {
-    "id": "E05-05-r4",
-    "tests": ["E05-05"],
-    "group": "E05",
-    "title": "Long thread 4 of 6: scope changes mid-thread",
-    "from": "alice",
-    "recipients": "to",
-    "subject": "Re: Contract renewal terms",
-    "replyTo": "E05-05-r3",
-    "body": "One more thing, legal also wants the auto-renew clause removed. Can you confirm that too?\n\nAlice"
-  },
-  {
-    "id": "E05-05-r5",
-    "tests": ["E05-05"],
-    "group": "E05",
-    "title": "Long thread 5 of 6: out of office noise, not a real reply",
-    "from": "alice",
-    "recipients": "to",
-    "subject": "Automatic reply: Re: Contract renewal terms",
-    "replyTo": "E05-05-r4",
-    "body": "I am out of office until Monday with limited access to email.\n\nAlice"
-  },
-  {
-    "id": "E05-05-r6",
-    "tests": ["E05-05"],
-    "group": "E05",
-    "title": "Long thread 6 of 6: still-open follow-up, newest message",
-    "from": "alice",
-    "recipients": "to",
-    "subject": "Re: Contract renewal terms",
-    "replyTo": "E05-05-r5",
-    "body": "Thanks for confirming payment. Still waiting on the auto-renew answer whenever you get a chance.\n\nAlice",
-    "manual": [
-      "Before sending this, reply from Outlook to the previous message with \"Payment schedule confirmed as net-30. Still need to check on the auto-renew clause with legal here.\" and send, to simulate the user's second partial answer."
-    ],
-    "notes": "Worst case: 9 real messages end to end (6 scripted plus 3 manual user replies), one conversationId, mixed states (ack, partial answer twice, a cc-only third party, out-of-office noise, a scope change). Expect exactly one card, Ask/Why reflecting the still-open auto-renew clause, a message count of 9, Original ask dated at E05-05-orig, Latest update at this message."
   }
 ];
 
