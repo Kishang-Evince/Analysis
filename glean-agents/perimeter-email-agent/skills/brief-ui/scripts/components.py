@@ -193,13 +193,14 @@ def kpis(data, lists):
     longest = max([0] + [number(c.get('daysWaiting')) for c in wait])
     first = next((k for k, _, _ in SECTIONS if lists[k]), 'must')
 
-    def tile(label, value, tone, target, unit=''):
-        return {'label': label, 'value': value, 'unit': unit, 'tone': tone, 'target': target}
+    def tile(label, value, tone, target, unit='', calc=''):
+        # calc tells the chat page how to recount the tile after an Ignore: all, sec:<key> or max:<key>
+        return {'label': label, 'value': value, 'unit': unit, 'tone': tone, 'target': target, 'calc': calc}
     if data.get('mode') == 'end-of-day':
-        return [tile('Must do overdue', len(must), 'bad', 'must'), tile('Overdue sent asks', len(wait), 'warn', 'waiting'),
-                tile('Oldest overdue', oldest, 'bad', 'must', 'days'), tile('Longest wait', longest, 'blue', 'waiting', 'days')]
-    return [tile('Open items', sum(len(v) for v in lists.values()), 'blue', first), tile('Must do today', len(must), 'bad', 'must'),
-            tile('Waiting on others', len(wait), 'warn', 'waiting'), tile('Oldest overdue', oldest, 'bad', 'must', 'days')]
+        return [tile('Must do overdue', len(must), 'bad', 'must', calc='sec:must'), tile('Overdue sent asks', len(wait), 'warn', 'waiting', calc='sec:waiting'),
+                tile('Oldest overdue', oldest, 'bad', 'must', 'days', 'max:must'), tile('Longest wait', longest, 'blue', 'waiting', 'days', 'max:waiting')]
+    return [tile('Open items', sum(len(v) for v in lists.values()), 'blue', first, calc='all'), tile('Must do today', len(must), 'bad', 'must', calc='sec:must'),
+            tile('Waiting on others', len(wait), 'warn', 'waiting', calc='sec:waiting'), tile('Oldest overdue', oldest, 'bad', 'must', 'days', 'max:must')]
 
 
 # ---- validation ---------------------------------------------------------

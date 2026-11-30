@@ -59,7 +59,7 @@ class ChatPage(unittest.TestCase):
 
     def test_kpi_tiles_link_to_their_sections(self):
         for label, value in (('Must do overdue', 3), ('Overdue sent asks', 1), ('Oldest overdue', 7), ('Longest wait', 9)):
-            self.assertRegex(self.html, rf'<span class="lab">{label}</span><b>{value}')
+            self.assertRegex(self.html, rf'<span class="lab">{label}</span><b><span class="v"[^>]*>{value}')
         self.assertIn('href="#sec-must"', self.html)
         self.assertIn('href="#sec-waiting"', self.html)
         self.assertIn('id="sec-must"', self.html)
@@ -92,6 +92,15 @@ class ChatPage(unittest.TestCase):
         self.assertEqual(self.summary['cards'], 4)
         self.assertEqual(self.summary['kpis'][0], {'label': 'Must do overdue', 'value': 3})
 
+    def test_page_carries_what_the_script_needs_to_show_an_ignore_at_once(self):
+        self.assertIn('id="ign" hidden', self.html)
+        self.assertIn('id="igrid"', self.html)
+        self.assertIn('id="ign-n"', self.html)
+        self.assertIn('data-days="7"', self.html)
+        for calc in ('sec:must', 'sec:waiting', 'max:must', 'max:waiting'):
+            self.assertIn(f'data-calc="{calc}"', self.html)
+        self.assertIn('Pending approval', self.html)
+
     def test_js_sends_the_ignore_and_undo_messages_through_the_bridge(self):
         self.assertIn('GleanBridge', self.html)
         self.assertIn("'Ignore '+ns.join(',')", self.html)
@@ -103,7 +112,7 @@ class IgnoreUndo(unittest.TestCase):
         proc, html, summary, after = run_chat(board(), '--ignore', '2')
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(summary['cards'], 3)
-        self.assertRegex(html, r'<span class="lab">Must do overdue</span><b>2')
+        self.assertRegex(html, r'<span class="lab">Must do overdue</span><b><span class="v"[^>]*>2')
         self.assertIn('id="igrid"', html)
         self.assertIn('data-act="undo" data-n="1"', html)
         self.assertIn('Ignored this session', html)
@@ -114,8 +123,9 @@ class IgnoreUndo(unittest.TestCase):
         proc, html, summary, restored = run_chat(after, '--undo', '1')
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual((len(restored['must']), restored['hidden']), (3, 0))
-        self.assertNotIn('id="igrid"', html)
-        self.assertRegex(html, r'<span class="lab">Must do overdue</span><b>3')
+        self.assertIn('id="ign" hidden', html)
+        self.assertNotIn('class="itile"', html)
+        self.assertRegex(html, r'<span class="lab">Must do overdue</span><b><span class="v"[^>]*>3')
 
     def test_hidden_note_shows(self):
         _, html, _, _ = run_chat(board(), '--ignore', '2')

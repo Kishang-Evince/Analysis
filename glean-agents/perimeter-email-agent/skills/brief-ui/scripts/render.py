@@ -354,6 +354,7 @@ def main(argv):
     except co.StructuralError as e:
         print(f'error: {e}', file=sys.stderr)
         return 2
+    os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
     with open(target, 'w', encoding='utf-8', newline='') as f:
         f.write(html)
     if mode == 'chat' and (op or summary.get('labeled') or summary.get('dropped')):

@@ -43,7 +43,7 @@ def card_html(n, key, v):
     grid = ''.join(f'<div><span class="lab">{E(k)}</span><b>{co.esc(val)}</b></div>' for k, val in v['grid'])
     upd = f'<div class="full"><span class="lab">Updates</span><span class="v">{E(v["updates"])}</span></div>' if v['updates'] else ''
     link = (f'<a class="btn sm" href="{E(v["link"])}" target="_blank" rel="noopener noreferrer">Open in Outlook {OUT}</a>' if v['link'] else '')
-    return (f'<article class="card{wait}" data-n="{n}" data-sec="{key}"><div class="body"><div class="top">'
+    return (f'<article class="card{wait}" data-n="{n}" data-sec="{key}" data-days="{v["n"]}"><div class="body"><div class="top">'
             f'<span class="rank" title="Card {n}. You can also type: Ignore {n}">{n}</span>'
             f'<div class="who"><b>{co.esc(v["who"])} {tags}</b><span>{co.esc(v["subject"])}</span></div>'
             f'<span class="days {v["tone"]}">{E(v["days"])}</span></div>'
@@ -61,7 +61,7 @@ def kpi_html(tiles):
         unit = f'<small>{E(t["unit"])}</small>' if t['unit'] else ''
         zero = ' zero' if not t['value'] else ''
         out.append(f'<a class="kpi {t["tone"]}{zero}" href="#sec-{t["target"]}" data-jump="sec-{t["target"]}">'
-                   f'<span class="lab">{E(t["label"])}</span><b>{t["value"]}{unit}</b><i class="go" aria-hidden="true">&darr;</i></a>')
+                   f'<span class="lab">{E(t["label"])}</span><b><span class="v" data-calc="{E(t["calc"])}">{t["value"]}</span>{unit}</b><i class="go" aria-hidden="true">&darr;</i></a>')
     return '<nav class="kpis" aria-label="Summary">' + ''.join(out) + '</nav>'
 
 
@@ -91,15 +91,14 @@ def meeting_html(ms):
 
 
 def ignored_html(rows):
-    if not rows:
-        return ''
+    """Always in the page so an Ignore can show its tile at once. Hidden when there is nothing ignored."""
     tiles = []
     for r in rows:
         first = (r.get('cards') or [{}])[0].get('card') or {}
         who = first.get('person') or first.get('recipients')
         tiles.append(f'<div class="itile"><span class="inum">{E(r["n"])}</span><div class="itxt"><b>{co.esc(r["subject"])}</b><span>{E(who)}</span></div>'
                      f'<button class="btn sm" type="button" data-act="undo" data-n="{E(r["n"])}" data-subject="{E(r["subject"])}">Undo</button></div>')
-    return (f'<section id="ign"><div class="sec"><span class="dot" style="background:var(--muted)"></span><h2>Ignored this session</h2>{pill(len(rows))}'
+    return (f'<section id="ign"{"" if rows else " hidden"}><div class="sec"><span class="dot" style="background:var(--muted)"></span><h2>Ignored this session</h2><span class="pill" id="ign-n">{len(rows)}</span>'
             f'<span class="grow"></span>{pill("Undo puts the card back")}</div><div class="igrid" id="igrid">{"".join(tiles)}</div></section>')
 
 
@@ -121,7 +120,7 @@ def page(c):
     live = '' if c['empty'] else (f'<a class="btn primary" href="{E(co.LIVE_LINK)}" target="_blank" rel="noopener noreferrer">Open the live board in Glean {OUT}</a>')
     toolbar = '' if c['empty'] else (
         '<div class="toolbar" id="toolbar"><label class="chk selall"><input type="checkbox" id="all" aria-label="Select all cards"><span>Select all</span></label>'
-        f'<span class="count"><b id="cnt">0</b> of {c["total"]} selected</span><span class="spacer"></span>'
+        f'<span class="count"><b id="cnt">0</b> of <span id="tot">{c["total"]}</span> selected</span><span class="spacer"></span>'
         '<button class="btn danger" type="button" id="go" disabled>Ignore selected</button>'
         '<span class="hint">Tick cards to ignore many at once. You approve one time for all of them.</span></div>')
     hl = f'<div class="crow"><div class="main"><span class="lab">Highlights</span>{co.esc(c["highlights"])}</div></div>' if co.has(c['highlights']) else ''
