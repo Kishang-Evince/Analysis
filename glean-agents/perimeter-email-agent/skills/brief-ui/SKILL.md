@@ -9,7 +9,7 @@ The script makes the HTML. You write only the JSON, once per run. The email and 
 
 ## Draw the board in chat (Step 9, chat only)
 
-1. Write the board as one JSON object to /home/user/output/board.json. The keys are in references/data_schema.md. Put the number of items that the filter of the skill ignore-actions left out in hidden. Write vipLine as plain text with no markdown marks and no semicolons. Put the conversationId of every card in cid.
+1. Write the board as one JSON object to /home/user/output/board.json. The keys are in references/data_schema.md. Put the number of items that the filter of the skill ignore-actions left out in hidden. Write vipLine as plain text with no markdown marks and no semicolons. Put the conversationId of every card in cid. Put the key message's webLink (fetched in Step 1) in link, so the chat board can show its Open in Outlook button.
 2. Run: python3 scripts/render.py /home/user/output/board.json /home/user/output/action-board.html --mode chat. It writes the page and prints one line of JSON: cards, sections, ignored, hidden, labeled, dropped, buttons, numbers (the number, subject and section of every card) and bytes. On a structural error it prints "error: PATH: MESSAGE" and exits with code 2.
 3. Compare the line with the JSON: cards equals the cards of must, waitingYou, waiting and review together. The numbers list is the numbering of the board for Ignore N and Undo N.
 4. Open the page with the tool Open File In Canvas and show it as the board. Do not copy or retype its HTML and do not write the markdown board in the reply.

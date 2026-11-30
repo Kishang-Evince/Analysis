@@ -62,9 +62,14 @@ class EmailPage(unittest.TestCase):
             self.assertRegex(self.html, rf'{label}</span></td></tr><tr><td[^>]*>{value}')
         self.assertNotIn('href="#', self.html)
 
-    def test_the_email_has_no_per_card_outlook_link(self):
-        self.assertNotIn('Open in Outlook', self.html)
-        self.assertNotIn('outlook.office.com', self.html)
+    def test_the_email_has_a_per_card_outlook_link_when_the_card_has_one(self):
+        # only the first must-do card is given a link in board(); every other seeded card has none
+        self.assertIn('href="https://outlook.office.com/mail/a"', self.html)
+        self.assertEqual(self.html.count('Open in Outlook'), 1)
+
+    def test_no_outlook_link_on_a_card_without_one(self):
+        _, html, _ = run_email(board(must=[card(link='')]))
+        self.assertNotIn('Open in Outlook', html)
 
     def test_live_board_button_and_no_ignore_controls(self):
         self.assertEqual(self.html.count('Open in Glean Agent'), 1)
@@ -94,12 +99,14 @@ class EmailPage(unittest.TestCase):
 
 class LeftOut(unittest.TestCase):
     def test_the_left_out_list_is_shown_with_subjects_reasons_and_outlook_links(self):
-        proc, html, summary = run_email(board(excluded=[{'subject': 'Newsletter', 'from': 'news@x.com', 'code': 'INFO', 'reason': 'newsletter with no ask', 'link': 'https://o.example/news'},
+        proc, html, summary = run_email(board(must=[card(link='')], review=[], waiting=[],
+          excluded=[{'subject': 'Newsletter', 'from': 'news@x.com', 'code': 'INFO', 'reason': 'newsletter with no ask', 'link': 'https://o.example/news'},
           {'subject': 'Old ask', 'from': 'a@x.com', 'code': 'IGNORED', 'reason': 'Ignored earlier', 'link': ''}]))
         self.assertEqual(proc.returncode, 0, proc.stderr)
         for need in ('Left out of this brief', 'Newsletter', 'news@x.com', 'No ask', 'newsletter with no ask', 'Old ask', 'Ignored'):
             self.assertIn(need, html)
         self.assertIn('href="https://o.example/news"', html)
+        # the excluded list links the subject only, it never gets the per-card Open in Outlook button
         self.assertEqual(html.count('Open in Outlook'), 0)
         self.assertEqual(summary['excluded'], 2)
 

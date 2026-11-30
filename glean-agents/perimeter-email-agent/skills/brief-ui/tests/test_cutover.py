@@ -46,6 +46,14 @@ class Cutover(unittest.TestCase):
                 body = f.read()
             self.assertIn('never write the literal text "not given" yourself', body.lower(), path)
 
+    def test_model_is_told_to_put_weblink_in_the_card_link_field(self):
+        # Step 1 fetches webLink for every message, but nothing told the model to copy it into a card's
+        # link field, so chat's Open in Outlook button never appeared (seen live, every card, every run)
+        with open(os.path.join(SKILLS, 'brief-ui', 'SKILL.md'), encoding='utf-8') as f:
+            body = f.read()
+        self.assertIn('webLink', body)
+        self.assertIn('in link', body)
+
     def test_old_sources_and_zips_are_gone(self):
         # the cutover ran clean across many live sessions, so the rollback copies are no longer kept
         for name in ('brief-render', 'board-widget'):

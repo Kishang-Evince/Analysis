@@ -2,7 +2,8 @@
 """The emailed brief: the approved design as email-safe tables.
 
 No script, iframe, form, button or CSS variable, no flex or grid, so Outlook and Gmail draw it. The detail fields are always shown,
-the KPI tiles are static, and each card with a link has an Open in Outlook link. There is no Ignore control, the chat board has it.
+the KPI tiles are static, and each card with a link has an Open in Outlook button so the reader never has to go find the message.
+There is no Ignore control, the chat board has it.
 Every value that comes from the board is escaped here.
 """
 import os
@@ -55,7 +56,8 @@ def card_html(n, key, v):
     cells = ''.join(f'<td class="g4" width="25%" valign="top" style="padding:8px 10px"><span class="lab">{E(k)}</span><br><span style="font-size:14px;font-weight:bold;color:{INK}">{co.esc(val)}</span></td>' for k, val in v['grid'])
     upd = (f'<tr><td colspan="4" style="padding:8px 10px;border-top:1px solid {LINE}"><span class="lab">Updates</span><br>'
            f'<span style="font-size:13px;color:{INK}">{E(v["updates"])}</span></td></tr>') if v['updates'] else ''
-    strip = ''  # the email links only to the Glean agent, a card does not link to Outlook
+    strip = (f'<table {TBL} width="100%" style="margin:10px 0 0 0"><tr><td align="right">{button(v["link"], "Open in Outlook", False)}</td></tr></table>'
+             if v['link'] else '')
     return (f'<table {TBL} width="100%" style="margin:0 0 12px 0;background:{SURF};border:1px solid {LINE};border-radius:16px"><tr><td style="padding:14px 18px 12px 18px">'
             f'<table {TBL} width="100%"><tr><td width="46" valign="top"><table {TBL}><tr><td align="center" valign="middle" width="30" height="30" '
             f'style="width:30px;height:30px;border:2px solid {fg};border-radius:17px;background:{bg};color:{fg};font-size:14px;font-weight:bold">{n}</td></tr></table></td>'
@@ -65,7 +67,7 @@ def card_html(n, key, v):
             f'<span class="lab">{E(v["ask_label"])}</span><br><b style="font-size:17px;line-height:23px;color:{INK}">{co.esc(v["ask"])}</b></td></tr></table>'
             f'<p style="margin:0 0 10px 0;font-size:13.5px;line-height:20px;color:{MUTED}">{line}</p>'
             f'<table {TBL} width="100%" style="border:1px solid {LINE};border-radius:12px"><tr>{cells}</tr>{upd}</table>'
-            f'</td></tr>{strip}</table>')
+            f'{strip}</td></tr></table>')
 
 
 def kpi_html(tiles):
