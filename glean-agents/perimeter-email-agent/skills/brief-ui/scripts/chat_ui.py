@@ -90,6 +90,19 @@ def meeting_html(ms):
     return ''.join(out)
 
 
+def left_out_html(rows):
+    """A fold at the bottom: what the run saw and left out, one line each with the Outlook link on the subject."""
+    if not rows:
+        return ''
+    items = []
+    for r in rows:
+        subject = (f'<a href="{E(r["link"])}" target="_blank" rel="noopener noreferrer">{co.esc(r["subject"])}</a>' if r['link'] else co.esc(r['subject']))
+        items.append(f'<div class="crow"><div class="main"><b>{subject}</b><div class="meta">{co.esc(r["from"])} &middot; {E(r["reason"])}</div></div>'
+                     f'<div class="st"><span class="days ok">{E(r["label"])}</span></div></div>')
+    return (f'<details class="left"><summary><span class="dot" style="background:var(--muted)"></span>Left out of this brief {pill(len(rows))}</summary>'
+            f'{"".join(items)}</details>')
+
+
 def ignored_html(rows):
     """Always in the page so an Ignore can show its tile at once. Hidden when there is nothing ignored."""
     tiles = []
@@ -133,5 +146,5 @@ def page(c):
             f'<title>{E(mode)} brief, {E(c["as_of"])}</title><style>{asset("chat.css")}</style></head><body><div class="wrap">'
             f'<header class="hero"><div><h1>{E(mode)} <em>brief</em></h1><p class="sub">{E(c["as_of"])}. {E(c["headline"])}</p>'
             f'<div class="vips">{vips}</div></div>{live}</header>{hl}{"" if c["empty"] else kpi_html(c["kpis"])}{toolbar}'
-            f'{"".join(body)}{ignored_html(c["ignored"])}{foot}'
+            f'{"".join(body)}{left_out_html(c["excluded"])}{ignored_html(c["ignored"])}{foot}'
             f'<p id="nobridge" class="line" hidden>{NO_BRIDGE}</p></div><script>{asset("chat.js")}</script></body></html>')

@@ -112,6 +112,11 @@ def age_days(newest, today):
         return 0
 
 
+def https(value):
+    u = str(value or '').strip()
+    return u if u.lower().startswith('https://') else ''
+
+
 def triage(mail, today=None, read_days=7):
     me = owner(mail)
     mail = [m for m in mail if not own_brief(m, me)]
@@ -134,6 +139,7 @@ def triage(mail, today=None, read_days=7):
             'flag': (newest.get('flag') or {}).get('flagStatus') == 'flagged',
             'sentAfter': any(s > when(newest) for s in sent_times),
             'auto': is_automated(address(newest.get('from')), newest.get('subject')),
+            'link': https(newest.get('webLink')),
         })
         rows[-1]['ageDays'] = age_days(when(newest), today)
         rows[-1]['old'] = not rows[-1]['unread'] and rows[-1]['ageDays'] > read_days
@@ -152,6 +158,7 @@ def triage(mail, today=None, read_days=7):
             'cc': addresses(newest, 'ccRecipients'),
             'sent': when(newest),
             'repliesAfter': [{'from': address(m.get('from')), 'received': when(m)} for m in later],
+            'link': https(newest.get('webLink')),
         })
     awaiting.sort(key=lambda r: (r['sent'], r['cid']), reverse=True)
     return {'conversations': rows, 'awaiting': awaiting}

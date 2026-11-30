@@ -89,6 +89,19 @@ class Views(unittest.TestCase):
         self.assertEqual(co.vip_pills(''), [])
 
 
+class Excluded(unittest.TestCase):
+    def test_views_label_the_codes_and_keep_only_https_links(self):
+        rows = co.excluded_views({'excluded': [{'subject': 'Newsletter', 'from': 'news@x.com', 'code': 'INFO', 'reason': 'newsletter with no ask', 'link': 'https://o.example/news'},
+          {'subject': 'Old ask', 'from': 'a@x.com', 'code': 'IGNORED', 'reason': 'Ignored earlier', 'link': ''}] + [{'subject': 'Odd', 'code': 'DUP', 'reason': 'twin', 'link': 'javascript:x'}, 'junk']})
+        self.assertEqual([(r['subject'], r['label'], r['link']) for r in rows],
+                         [('Newsletter', 'No ask', 'https://o.example/news'), ('Old ask', 'Ignored', ''), ('Odd', 'Duplicate', '')])
+        self.assertEqual(rows[0]['reason'], 'newsletter with no ask')
+
+    def test_a_board_without_the_list_gives_nothing(self):
+        self.assertEqual(co.excluded_views({}), [])
+        self.assertEqual(co.excluded_views({'excluded': 'x'}), [])
+
+
 class Helpers(unittest.TestCase):
     def test_today_str_matches_the_board_date_form(self):
         d = datetime.date.today()

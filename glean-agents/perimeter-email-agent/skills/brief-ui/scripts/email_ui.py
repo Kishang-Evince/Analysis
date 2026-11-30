@@ -108,6 +108,18 @@ def meeting_html(ms):
     return ''.join(out)
 
 
+def left_out_html(rows):
+    if not rows:
+        return ''
+    items = []
+    for r in rows:
+        subject = (f'<a href="{E(r["link"])}" target="_blank" rel="noopener noreferrer" style="color:{INK};text-decoration:underline">{co.esc(r["subject"])}</a>' if r['link'] else co.esc(r['subject']))
+        items.append(f'<tr><td style="padding:8px 0;border-top:1px solid {LINE}"><b style="font-size:14px;color:{INK}">{subject}</b><br>'
+                     f'<span style="font-size:12.5px;color:{MUTED}">{co.esc(r["from"])} &middot; {E(r["reason"])}</span></td>'
+                     f'<td align="right" valign="top" style="padding:8px 0;border-top:1px solid {LINE}">{pill(r["label"])}</td></tr>')
+    return sec_head('Left out of this brief', len(rows), 'ok') + f'<table {TBL} width="100%">{"".join(items)}</table>'
+
+
 def page(c):
     """c is the context of render.build_ctx."""
     mode = co.MODE_LABELS[c['mode']]
@@ -135,5 +147,5 @@ def page(c):
             f'<table {TBL} width="100%" style="margin:0 0 16px 0"><tr><td valign="top"><h1 style="margin:0 0 6px 0;font-size:32px;line-height:38px;font-weight:bold;color:{INK}">{E(mode)} <span style="color:#343CED">brief</span></h1>'
             f'<p style="margin:0 0 10px 0;font-size:15px;line-height:22px;color:{MUTED}">{sub}</p><div>{vips}</div></td>'
             f'<td class="stackc" align="right" valign="top" style="padding-left:12px">{live}</td></tr></table>'
-            f'{hl}{"" if c["empty"] else kpi_html(c["kpis"])}{"".join(body)}{foot}'
+            f'{hl}{"" if c["empty"] else kpi_html(c["kpis"])}{"".join(body)}{left_out_html(c["excluded"])}{foot}'
             '</td></tr></table></td></tr></table></body></html>')

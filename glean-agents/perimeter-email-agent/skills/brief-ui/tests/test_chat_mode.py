@@ -111,6 +111,24 @@ class ChatPage(unittest.TestCase):
         self.assertIn("'Undo '", self.html)
 
 
+class LeftOut(unittest.TestCase):
+    def test_the_left_out_list_shows_subjects_reasons_and_outlook_links_in_a_fold(self):
+        proc, html, summary, _ = run_chat(board(excluded=[{'subject': 'Newsletter', 'from': 'news@x.com', 'code': 'INFO', 'reason': 'newsletter with no ask', 'link': 'https://o.example/news'},
+          {'subject': 'Old ask', 'from': 'a@x.com', 'code': 'IGNORED', 'reason': 'Ignored earlier', 'link': ''}]))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('Left out of this brief', html)
+        self.assertIn('<details class="left">', html)
+        self.assertIn('href="https://o.example/news"', html)
+        self.assertIn('>Newsletter</a>', html)
+        self.assertIn('Old ask', html)
+        self.assertIn('No ask', html)
+        self.assertIn('newsletter with no ask', html)
+        self.assertEqual(summary['excluded'], 2)
+
+    def test_no_list_when_nothing_was_left_out(self):
+        self.assertNotIn('Left out of this brief', run_chat(board())[1])
+
+
 class IgnoreUndo(unittest.TestCase):
     def test_ignore_recounts_tiles_and_fills_the_ignored_grid(self):
         proc, html, summary, after = run_chat(board(), '--ignore', '2')

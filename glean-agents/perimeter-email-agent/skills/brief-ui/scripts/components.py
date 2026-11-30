@@ -178,6 +178,19 @@ def meeting_views(m):
     return out
 
 
+EXCLUDED_LABELS = {'IGNORED': 'Ignored', 'AUTO': 'Automated', 'ACK': 'Acknowledged', 'INFO': 'No ask', 'DUP': 'Duplicate', 'REPLIED': 'Replied', 'LATER': 'Hidden by setting'}
+
+
+def excluded_views(data):
+    """The list "Left out of this brief": the mail the run saw and did not turn into a card. The gate writes it into board.json,
+    never the model. Each row has subject, sender, a label, the reason and the Outlook link (https only)."""
+    rows = data.get('excluded')
+    if not isinstance(rows, list):
+        return []
+    return [{'subject': text(r.get('subject')), 'from': text(r.get('from')), 'label': EXCLUDED_LABELS.get(text(r.get('code')).upper(), 'Left out'),
+             'reason': text(r.get('reason')), 'link': https_link(r.get('link'))} for r in rows if isinstance(r, dict)]
+
+
 def vip_pills(line):
     return [s.strip() for s in text(line).split('|') if s.strip()]
 

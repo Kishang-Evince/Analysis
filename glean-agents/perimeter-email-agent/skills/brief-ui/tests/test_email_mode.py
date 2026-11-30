@@ -91,6 +91,21 @@ class EmailPage(unittest.TestCase):
         self.assertEqual(self.summary['kpis'][0], {'label': 'Must do overdue', 'value': 2})
 
 
+class LeftOut(unittest.TestCase):
+    def test_the_left_out_list_is_shown_with_subjects_reasons_and_outlook_links(self):
+        proc, html, summary = run_email(board(excluded=[{'subject': 'Newsletter', 'from': 'news@x.com', 'code': 'INFO', 'reason': 'newsletter with no ask', 'link': 'https://o.example/news'},
+          {'subject': 'Old ask', 'from': 'a@x.com', 'code': 'IGNORED', 'reason': 'Ignored earlier', 'link': ''}]))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        for need in ('Left out of this brief', 'Newsletter', 'news@x.com', 'No ask', 'newsletter with no ask', 'Old ask', 'Ignored'):
+            self.assertIn(need, html)
+        self.assertIn('href="https://o.example/news"', html)
+        self.assertEqual(html.count('Open in Outlook'), 0)
+        self.assertEqual(summary['excluded'], 2)
+
+    def test_no_list_when_nothing_was_left_out(self):
+        self.assertNotIn('Left out of this brief', run_email(board())[1])
+
+
 class Variants(unittest.TestCase):
     def test_morning_title_and_tiles(self):
         _, html, _ = run_email(board(mode='morning'))

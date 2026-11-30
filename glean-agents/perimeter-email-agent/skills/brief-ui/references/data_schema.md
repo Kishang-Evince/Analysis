@@ -15,6 +15,7 @@ notes        [text], optional. Note lines such as "Mailbox window truncated, old
 hidden       whole number, optional. How many cards the ignore filter left out. Shown as the note "Ignored items hidden: N" above the summary (chat only)
 partial      true, optional. Write it only when the board leaves sections out on purpose: a SHOW_ setting of no (end-of-day needs no flag). The gate then accepts the reason code LATER for the rows left out
 summary      text, the last line of the board
+excluded     list, optional. Written into board.json by the completeness gate (board_gate.py), never by you. One row per mail the run saw and left out: subject, from, code, reason, link. Both pages show it as "Left out of this brief" with the subject linking to Outlook.
 ignored      [{ n, subject, cards }], optional. The items ignored in this chat, n from 1 in the order ignored.
              The script writes it for --ignore and --undo (with the removed cards in cards). Do not write it yourself
 

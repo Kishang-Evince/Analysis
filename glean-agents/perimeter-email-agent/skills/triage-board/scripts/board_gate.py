@@ -122,6 +122,32 @@ def automated_cards(result, cids):
     return [(label, row['subject']) for label, row in labelled(result) if row.get('auto') and row['cid'] in cids]
 
 
+def excluded(result, cids, classified):
+    """The rows that have no card, for the list "Left out of this brief": subject, sender (the recipients for a sent row), a code, the reason and the Outlook link.
+    The reason is the written one from classified.json without its code. Ignored mail and automated mail need no written reason."""
+    out = []
+    for label, row in labelled(result):
+        if row['cid'] in cids:
+            continue
+        if IGNORED in (row.get('categories') or []):
+            code, reason = 'IGNORED', 'Ignored earlier'
+        elif row.get('auto'):
+            code, reason = 'AUTO', 'Automated mail'
+        else:
+            raw = str(classified.get(label) or '').strip()
+            code = code_of(raw) or ''
+            reason = raw.split(':', 1)[1].strip() if ':' in raw else (raw or 'Left out')
+        who = row.get('from') if 'from' in row else ', '.join(row.get('to') or [])
+        out.append({'subject': row['subject'], 'from': who or '', 'code': code, 'reason': reason, 'link': row.get('link') or ''})
+    return out
+
+
+def write_excluded(path, board, rows):
+    board['excluded'] = rows
+    with open(path, 'w', encoding='utf-8', newline='') as fh:
+        json.dump(board, fh, ensure_ascii=False)
+
+
 def load_json(path):
     try:
         with open(path, encoding='utf-8') as fh:
@@ -153,6 +179,7 @@ def main():
         print('Take these cards out of board.json (an automated row needs no card and no reason), then run the gate again.')
         return 1
     if not gaps:
+        write_excluded(os.environ.get('BOARD_GATE_BOARD', BOARD), board, excluded(result, cids, classified))
         print(f'ok {total} of {total} rows accounted')
         return 0
     print(f'missing {len(gaps)} of {total} rows')

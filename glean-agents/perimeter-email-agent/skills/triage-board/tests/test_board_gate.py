@@ -222,5 +222,52 @@ class CliTests(unittest.TestCase):
         self.assertEqual(proc.stdout.strip(), 'ok no saved mail')
 
 
+class ExcludedTests(unittest.TestCase):
+    def msg(self, cid, when, subject, link=None, **kw):
+        m = inbound(cid, when, subject=subject, **kw)
+        if link:
+            m['webLink'] = link
+        return m
+
+    def rows(self):
+        return t.triage([self.msg('A', '2026-11-04T10:00:00Z', 'Audit evidence', 'https://o.example/a'),
+                         self.msg('B', '2026-11-04T09:00:00Z', 'Newsletter', 'https://o.example/b', sender='news@x.com')])
+
+    def test_a_row_without_a_card_lists_subject_sender_reason_and_link(self):
+        out = g.excluded(self.rows(), {'A'}, {'I2': 'INFO: newsletter, no ask here'})
+        self.assertEqual(out, [{'subject': 'Newsletter', 'from': 'news@x.com', 'code': 'INFO', 'reason': 'newsletter, no ask here', 'link': 'https://o.example/b'}])
+
+    def test_rows_with_a_card_are_not_listed(self):
+        self.assertEqual(g.excluded(self.rows(), {'A', 'B'}, {}), [])
+
+    def test_ignored_mail_is_listed_as_ignored_earlier(self):
+        res = t.triage([self.msg('A', '2026-11-04T10:00:00Z', 'Old ask', cats=['Brief: Ignored'])])
+        out = g.excluded(res, set(), {})
+        self.assertEqual((out[0]['code'], out[0]['reason']), ('IGNORED', 'Ignored earlier'))
+
+    def test_automated_mail_needs_no_written_reason(self):
+        res = t.triage([self.msg('A', '2026-11-04T10:00:00Z', 'Build failed', sender='no-reply@x.com')])
+        out = g.excluded(res, set(), {})
+        self.assertEqual((out[0]['code'], out[0]['reason']), ('AUTO', 'Automated mail'))
+
+    def test_a_sent_row_without_a_card_is_listed_with_its_recipients(self):
+        res = t.triage([sent('S', '2026-11-04T10:00:00Z', to=('b@x.com', 'c@x.com'), subject='Quote')])
+        out = g.excluded(res, set(), {'W1': 'REPLIED: answered on the phone already'})
+        self.assertEqual((out[0]['subject'], out[0]['from'], out[0]['code']), ('Quote', 'b@x.com, c@x.com', 'REPLIED'))
+
+    def test_a_link_that_is_not_https_is_dropped(self):
+        res = t.triage([self.msg('A', '2026-11-04T10:00:00Z', 'Odd', 'javascript:alert(1)')])
+        self.assertEqual(g.excluded(res, set(), {'I1': 'INFO: nothing to do about it'})[0]['link'], '')
+
+    def test_gate_writes_the_list_into_board_json_when_it_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            proc = CliTests().run_cli(d, board={'must': [{'cid': 'A'}]}, classified={'I2': 'INFO: newsletter, no ask here'})
+            with open(os.path.join(d, 'board.json')) as fh:
+                board = json.load(fh)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual([x['subject'] for x in board['excluded']], ['Newsletter'])
+        self.assertEqual(board['must'], [{'cid': 'A'}])
+
+
 if __name__ == '__main__':
     unittest.main()
