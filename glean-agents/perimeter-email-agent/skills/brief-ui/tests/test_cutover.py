@@ -37,6 +37,15 @@ class Cutover(unittest.TestCase):
             body = f.read()
         self.assertIn('give only the numbers that were marked', body)
 
+    def test_model_is_told_never_to_write_not_given_itself(self):
+        # a model that reads "a missing value is written as not given" can misread it as its own job and
+        # type the literal string into the JSON, which the script then prints as real content (seen live)
+        for path in (os.path.join(SKILLS, 'brief-ui', 'references', 'data_schema.md'),
+                     os.path.join(SKILLS, 'brief-ui', 'SKILL.md')):
+            with open(path, encoding='utf-8') as f:
+                body = f.read()
+            self.assertIn('never write the literal text "not given" yourself', body.lower(), path)
+
     def test_old_sources_and_zips_are_gone(self):
         # the cutover ran clean across many live sessions, so the rollback copies are no longer kept
         for name in ('brief-render', 'board-widget'):

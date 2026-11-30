@@ -37,7 +37,7 @@ Run this after the skill ignore-actions has marked or restored the emails. Use t
 
 - Never write, edit or shorten the HTML. Never add JavaScript, forms, iframes or external files. The email mode has no script, iframe, form or button.
 - Never number the cards, work out days or counts, or add a button. The script does it.
-- Escaping is done by the script. Put plain text values in the JSON. A missing value is written as "not given" by the script. Never put a secret in a value.
+- Escaping is done by the script. Put plain text values in the JSON. A missing value is written as "not given" by the script, never by you: when you do not have a value, omit the key or leave it empty, never write the literal text "not given" yourself. Never put a secret in a value.
 - There is no weekly board. MODE is morning or end-of-day. The script writes the four KPI tiles and the title (Morning brief or End-of-day brief) itself, never write them.
 - The chat buttons only send the chat message Ignore N, Ignore N,N,N or Undo N. The command itself is handled by the skill ignore-actions, never by this skill.
 - Never use an em dash or a semicolon in any text.

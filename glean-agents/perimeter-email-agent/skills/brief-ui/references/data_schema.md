@@ -1,6 +1,6 @@
 # JSON contract
 
-One JSON object for both modes. Values are plain text, the script escapes them. A missing or empty value is written as "not given", except the optional values listed as optional, which are left out.
+One JSON object for both modes. Values are plain text, the script escapes them. The script, never you, writes "not given" for a missing or empty value. Never write the literal text "not given" yourself: when you do not have a value, omit the key or leave it empty, except the optional values listed as optional, which are left out the same way.
 
 ```
 mode        "morning" or "end-of-day" (weekly is refused)
