@@ -10,7 +10,8 @@ highlights  text, optional. Shown under the title in chat and in a row of the em
 must, waitingYou, review   lists of card
 waiting                    list of waitingCard
 commitments  { mine: [row], others: [row] }, optional
-meetings     { entries: [text], unsummarized: [text] }, optional
+meetings     { entries: [text], unsummarized: [text] }, optional. entries holds each meeting Step 8F actually summarized, its returned text unchanged, newlines kept.
+             unsummarized holds only the meetings past Step 8F's cap of 5, as "title, time" with no summary. A summarized meeting never goes in unsummarized.
 notes        [text], optional. Note lines such as "Mailbox window truncated, older items may be missing.", shown above the summary
 hidden       whole number, optional. How many cards the ignore filter left out. Shown as the note "Ignored items hidden: N" above the summary (chat only)
 partial      true, optional. Write it only when the board leaves sections out on purpose: a SHOW_ setting of no (end-of-day needs no flag). The gate then accepts the reason code LATER for the rows left out

@@ -54,6 +54,15 @@ class Cutover(unittest.TestCase):
         self.assertIn('webLink', body)
         self.assertIn('in link', body)
 
+    def test_model_is_told_which_meetings_go_in_unsummarized(self):
+        # data_schema.md gave only the {entries, unsummarized} shape, no rule for which meeting goes where,
+        # so the model defaulted every meeting to unsummarized in chat while board-layout-v2's markdown
+        # path (used for the emailed brief) kept its own explicit rule and split them correctly (seen live:
+        # same run, chat showed all 5 "not summarized", the email showed 5 summarized plus the real overflow)
+        with open(os.path.join(SKILLS, 'brief-ui', 'references', 'data_schema.md'), encoding='utf-8') as f:
+            body = f.read()
+        self.assertIn('A summarized meeting never goes in unsummarized', body)
+
     def test_old_sources_and_zips_are_gone(self):
         # the cutover ran clean across many live sessions, so the rollback copies are no longer kept
         for name in ('brief-render', 'board-widget'):
