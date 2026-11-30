@@ -1364,6 +1364,81 @@ export const ENH_05_THREAD_CARD_EMAILS = [
     "subject": "Fwd: Vendor pricing comparison",
     "body": "Kishan, forwarding this from procurement. Can you check the numbers?\n\n---------- Forwarded message ----------\nSubject: Vendor pricing comparison",
     "threadWith": null
+  },
+  {
+    "id": "E05-05-orig",
+    "tests": ["E05-05"],
+    "group": "E05",
+    "title": "Long thread 1 of 6: opening ask",
+    "from": "alice",
+    "recipients": "to",
+    "subject": "Contract renewal terms",
+    "body": "Hi Kishan,\n\nCan you review the contract renewal terms and confirm the discount tier by Friday?\n\nAlice"
+  },
+  {
+    "id": "E05-05-r2",
+    "tests": ["E05-05"],
+    "group": "E05",
+    "title": "Long thread 2 of 6: sender follow-up after an ack-only reply",
+    "from": "alice",
+    "recipients": "to",
+    "subject": "Re: Contract renewal terms",
+    "replyTo": "E05-05-orig",
+    "body": "Any update on the discount tier? Legal is waiting on this.\n\nAlice",
+    "manual": [
+      "Before sending this, reply from Outlook to the previous message with \"Got it, I'll take a look.\" and send, to simulate the user's acknowledgement-only reply."
+    ]
+  },
+  {
+    "id": "E05-05-r3",
+    "tests": ["E05-05"],
+    "group": "E05",
+    "title": "Long thread 3 of 6: a third party joins, not the user, after a partial answer",
+    "from": "bob",
+    "recipients": "cc",
+    "subject": "Re: Contract renewal terms",
+    "replyTo": "E05-05-r2",
+    "body": "Looping in finance here for visibility.\n\nBob",
+    "manual": [
+      "Before sending this, reply from Outlook to the previous message with \"Tier 2 works on our side. Still checking with finance on the payment schedule, will confirm that part separately.\" and send, to simulate the user's partial answer."
+    ]
+  },
+  {
+    "id": "E05-05-r4",
+    "tests": ["E05-05"],
+    "group": "E05",
+    "title": "Long thread 4 of 6: scope changes mid-thread",
+    "from": "alice",
+    "recipients": "to",
+    "subject": "Re: Contract renewal terms",
+    "replyTo": "E05-05-r3",
+    "body": "One more thing, legal also wants the auto-renew clause removed. Can you confirm that too?\n\nAlice"
+  },
+  {
+    "id": "E05-05-r5",
+    "tests": ["E05-05"],
+    "group": "E05",
+    "title": "Long thread 5 of 6: out of office noise, not a real reply",
+    "from": "alice",
+    "recipients": "to",
+    "subject": "Automatic reply: Re: Contract renewal terms",
+    "replyTo": "E05-05-r4",
+    "body": "I am out of office until Monday with limited access to email.\n\nAlice"
+  },
+  {
+    "id": "E05-05-r6",
+    "tests": ["E05-05"],
+    "group": "E05",
+    "title": "Long thread 6 of 6: still-open follow-up, newest message",
+    "from": "alice",
+    "recipients": "to",
+    "subject": "Re: Contract renewal terms",
+    "replyTo": "E05-05-r5",
+    "body": "Thanks for confirming payment. Still waiting on the auto-renew answer whenever you get a chance.\n\nAlice",
+    "manual": [
+      "Before sending this, reply from Outlook to the previous message with \"Payment schedule confirmed as net-30. Still need to check on the auto-renew clause with legal here.\" and send, to simulate the user's second partial answer."
+    ],
+    "notes": "Worst case: 9 real messages end to end (6 scripted plus 3 manual user replies), one conversationId, mixed states (ack, partial answer twice, a cc-only third party, out-of-office noise, a scope change). Expect exactly one card, Ask/Why reflecting the still-open auto-renew clause, a message count of 9, Original ask dated at E05-05-orig, Latest update at this message."
   }
 ];
 
@@ -3120,6 +3195,34 @@ export const ENH_27_MEETING_PREP_EMAILS = [
     "subject": "Meeting room repaint",
     "body": "FYI the meeting room on floor 3 will be repainted this week.\nBob",
     "threadWith": null
+  },
+  {
+    "id": "E27-21",
+    "tests": ["E27-21"],
+    "group": "E27",
+    "title": "Worst case: 6 meetings in one day, cap overflow",
+    "from": "alice",
+    "recipients": "to",
+    "subject": "Standup notes",
+    "body": "Kishan, here are today's standup notes, nothing needed from you.\nAlice",
+    "threadWith": null,
+    "manual": [
+      "Create 6 calendar events for tomorrow, titles \"Standup\", \"Design review\", \"1:1 with Alice\", \"Vendor call\", \"Sprint planning\", \"Retro\", none cancelled or declined, spread across the day with no overlaps (INCLUDE_CALENDAR must be yes). Step 8F takes at most 5 in start-time order and lists the 6th by title and time only, no summary: confirm the 6th meeting is listed, not summarized, and not dropped silently."
+    ]
+  },
+  {
+    "id": "E27-22",
+    "tests": ["E27-22"],
+    "group": "E27",
+    "title": "Worst case: two overlapping meetings at the same time",
+    "from": "bob",
+    "recipients": "to",
+    "subject": "Double-booked heads up",
+    "body": "Kishan, looks like you might be double booked tomorrow afternoon, flagging in case you missed it.\nBob",
+    "threadWith": null,
+    "manual": [
+      "Create two calendar events for tomorrow at the exact same start and end time, titles \"Client call\" and \"Internal sync\", both not cancelled (INCLUDE_CALENDAR must be yes). Confirm Step 8F lists both (start-time order is a tie, either order is fine) and Step 3E, if a mail says \"before our client call\", matches \"Client call\" by its unique title and not the other event."
+    ]
   }
 ];
 
