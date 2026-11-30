@@ -37,10 +37,11 @@ class Cutover(unittest.TestCase):
             body = f.read()
         self.assertIn('give only the numbers that were marked', body)
 
-    def test_old_sources_retired_and_zips_kept_for_rollback(self):
+    def test_old_sources_and_zips_are_gone(self):
+        # the cutover ran clean across many live sessions, so the rollback copies are no longer kept
         for name in ('brief-render', 'board-widget'):
             self.assertFalse(os.path.exists(os.path.join(SKILLS, name)), f'{name} source should be retired')
-            self.assertTrue(os.path.exists(os.path.join(SKILLS, f'{name}.zip')), f'{name}.zip is kept until the Glean cutover run passes')
+            self.assertFalse(os.path.exists(os.path.join(SKILLS, f'{name}.zip')), f'{name}.zip should be removed, cutover is final')
 
 
 if __name__ == '__main__':

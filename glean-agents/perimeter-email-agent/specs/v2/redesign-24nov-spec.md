@@ -106,7 +106,7 @@ Sub-agents (brief-builder, draft-writer, style-profiler, notes-keeper, meeting-p
 
 ## 9. Rollback
 
-Each B-track edit is preceded by a named builder version. Track A is a branch; the old skills stay zipped until the cutover run passes.
+Each B-track edit is preceded by a named builder version. Track A is a branch. The cutover ran clean across many live chat and email tests, so `brief-render.zip` and `board-widget.zip` are removed from the repo on 2026-11-30. git history still holds them if a rollback is ever needed.
 
 ## 10. Track B result (2026-11-27, draft agent only, nothing published)
 
