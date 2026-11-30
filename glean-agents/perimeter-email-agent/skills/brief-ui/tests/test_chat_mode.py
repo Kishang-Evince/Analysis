@@ -65,10 +65,11 @@ class ChatPage(unittest.TestCase):
         self.assertIn('id="sec-must"', self.html)
 
     def test_toolbar_checkboxes_and_buttons(self):
-        for needle in ('id="toolbar"', 'id="all"', 'id="go"', 'Select this section', 'aria-label="Select card 1"', 'aria-label="Select card 4"',
-                       'data-act="ignore" data-n="1"', 'data-act="ignore" data-n="4"'):
+        for needle in ('id="toolbar"', 'id="all"', 'id="go"', 'Select this section', 'aria-label="Select card 1"', 'aria-label="Select card 4"'):
             self.assertIn(needle, self.html)
         self.assertEqual(self.html.count('class="pick"'), 4)
+        self.assertNotIn('data-act="ignore"', self.html)
+        self.assertNotIn('approve', self.html.lower())
 
     def test_open_in_outlook_only_when_the_card_has_an_https_link(self):
         self.assertEqual(self.html.count('Open in Outlook'), 2)
@@ -99,7 +100,8 @@ class ChatPage(unittest.TestCase):
         self.assertIn('data-days="7"', self.html)
         for calc in ('sec:must', 'sec:waiting', 'max:must', 'max:waiting'):
             self.assertIn(f'data-calc="{calc}"', self.html)
-        self.assertIn('Pending approval', self.html)
+        self.assertIn('Ignoring', self.html)
+        self.assertNotIn('Pending approval', self.html)
 
     def test_js_sends_the_ignore_and_undo_messages_through_the_bridge(self):
         self.assertIn('GleanBridge', self.html)

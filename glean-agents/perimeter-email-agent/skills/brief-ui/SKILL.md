@@ -26,7 +26,7 @@ The script adds the button "Open the live board in Glean" to an email that has i
 
 ## After Ignore N, Ignore N,N,N or Undo N (chat only)
 
-Run this after the skill ignore-actions has marked or restored the emails and the approval is done. Use the numbers of the board on screen.
+Run this after the skill ignore-actions has marked or restored the emails. Use the numbers of the board on screen.
 
 - Ignore: python3 scripts/render.py /home/user/output/board.json /home/user/output/action-board.html --mode chat --ignore N. Give every number of the command, for example --ignore 3,5,7. Cards of one item with duplicates and cards of different items are both fine in one list.
 - Undo N: the same command with --undo N, where N is the number in the list "Ignored this session".

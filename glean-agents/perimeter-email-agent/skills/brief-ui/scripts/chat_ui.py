@@ -52,7 +52,7 @@ def card_html(n, key, v):
             f'<details class="more"><summary>Details</summary><div class="grid">{grid}{upd}</div></details></div>'
             f'<div class="strip"><label class="chk"><input type="checkbox" class="pick" aria-label="Select card {n}"><span>Select</span></label>'
             f'<span class="spacer"></span>{link}'
-            f'<button class="btn sm danger" type="button" data-act="ignore" data-n="{n}" data-subject="{E(v["subject"])}">Ignore</button></div></article>')
+            '</div></article>')
 
 
 def kpi_html(tiles):
@@ -122,7 +122,7 @@ def page(c):
         '<div class="toolbar" id="toolbar"><label class="chk selall"><input type="checkbox" id="all" aria-label="Select all cards"><span>Select all</span></label>'
         f'<span class="count"><b id="cnt">0</b> of <span id="tot">{c["total"]}</span> selected</span><span class="spacer"></span>'
         '<button class="btn danger" type="button" id="go" disabled>Ignore selected</button>'
-        '<span class="hint">Tick cards to ignore many at once. You approve one time for all of them.</span></div>')
+        '<span class="hint">Tick the cards you do not need, then press Ignore selected.</span></div>')
     hl = f'<div class="crow"><div class="main"><span class="lab">Highlights</span>{co.esc(c["highlights"])}</div></div>' if co.has(c['highlights']) else ''
     notes = ''.join(f'<p class="line">{co.esc(x)}</p>' for x in c['notes']) + (f'<p class="line">Ignored items hidden: {c["hidden"]}</p>' if c['hidden'] else '')
     foot = f'<div class="foot">{notes}{E(c["summary"])}</div>' if (notes or co.has(c['summary'])) else ''

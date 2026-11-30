@@ -18,11 +18,11 @@
       e.textContent=v;var t=e.closest('.kpi');if(t)t.classList.toggle('zero',!v);});
     KEYS.forEach(function(k){var h=document.getElementById('sec-'+k);if(!h)return;var n=by(k).length;h.hidden=!n;var p=$('.pill',h);if(p)p.textContent=n;});
   }
-  // The card goes into the Ignored grid at once and the tiles recount. The tile says Pending approval until the agent draws the board again.
+  // The card goes into the Ignored grid at once and the tiles recount. The tile says Ignoring until the agent draws the board again.
   function optimistic(ns){
     var g=$('#igrid');if(!g)return;
     ns.forEach(function(n){var c=$('.card[data-n="'+n+'"]');if(!c)return;var t=document.createElement('div');t.className='itile pending';
-      t.innerHTML='<span class="inum">\u2026</span><div class="itxt"><b></b><span></span></div><span class="days ok">Pending approval</span>';
+      t.innerHTML='<span class="inum">\u2026</span><div class="itxt"><b></b><span></span></div><span class="days ok">Ignoring\u2026</span>';
       $('b',t).textContent=$('.who span',c).textContent;$('.itxt span',t).textContent=$('.who b',c).textContent;g.appendChild(t);c.parentNode.removeChild(c);});
     picks=$$('.pick');$('#ign').hidden=false;$('#ign-n').textContent=g.children.length;recount();refresh();
   }
