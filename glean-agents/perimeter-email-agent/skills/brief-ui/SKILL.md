@@ -29,7 +29,7 @@ The script adds the button "Open the live board in Glean" to an email that has i
 Run this after the skill ignore-actions has marked or restored the emails. Use the numbers of the board on screen.
 
 - Ignore: python3 scripts/render.py /home/user/output/board.json /home/user/output/action-board.html --mode chat --ignore N. Give every number of the command, for example --ignore 3,5,7. Cards of one item with duplicates and cards of different items are both fine in one list.
-- Undo N: the same command with --undo N, where N is the number in the list "Ignored this session".
+- Undo: the same command with --undo N or --undo N,N (several at once), where each N is a number in the grid "Ignored this session".
 - The script takes the cards out (or puts them back), renumbers the board, keeps the list "Ignored this session" and the note "Ignored items hidden: N", and rewrites board.json. Then open the page again with Open File In Canvas.
 - Never edit board.json by hand and never write the markdown board for these commands.
 

@@ -96,10 +96,13 @@ def ignored_html(rows):
     for r in rows:
         first = (r.get('cards') or [{}])[0].get('card') or {}
         who = first.get('person') or first.get('recipients')
-        tiles.append(f'<div class="itile"><span class="inum">{E(r["n"])}</span><div class="itxt"><b>{co.esc(r["subject"])}</b><span>{E(who)}</span></div>'
-                     f'<button class="btn sm" type="button" data-act="undo" data-n="{E(r["n"])}" data-subject="{E(r["subject"])}">Undo</button></div>')
+        tiles.append(f'<div class="itile"><label class="chk"><input type="checkbox" class="ipick" value="{E(r["n"])}" aria-label="Select ignored item {E(r["n"])}"></label><span class="inum">{E(r["n"])}</span><div class="itxt"><b>{co.esc(r["subject"])}</b><span>{E(who)}</span></div>'
+                     f'</div>')
     return (f'<section id="ign"{"" if rows else " hidden"}><div class="sec"><span class="dot" style="background:var(--muted)"></span><h2>Ignored this session</h2><span class="pill" id="ign-n">{len(rows)}</span>'
-            f'<span class="grow"></span>{pill("Undo puts the card back")}</div><div class="igrid" id="igrid">{"".join(tiles)}</div></section>')
+            f'<span class="grow"></span>{pill("Tick the cards to bring back")}</div>'
+            '<div class="itool"><label class="chk"><input type="checkbox" id="iall" aria-label="Select all ignored"><span>Select all</span></label>'
+            '<span class="count"><b id="icnt">0</b> selected</span><span class="spacer"></span><button class="btn" type="button" id="undo-go" disabled>Undo selected</button></div>'
+            f'<div class="igrid" id="igrid">{"".join(tiles)}</div></section>')
 
 
 def page(c):

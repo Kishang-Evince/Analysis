@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Message ids for the cards of the board on screen, so Ignore needs no mailbox search.
 
-Usage: python3 resolve.py N[,N...]
+Usage: python3 resolve.py N[,N...]        (Ignore: N is a card number)
+       python3 resolve.py --undo N[,N...] (Undo: N is a row number of "Ignored this session", the ids come with the ignore category taken out of their categories)
 Reads /home/user/output/board.json and the List messages results that the run saved, and prints one line of JSON:
 {"items": [{"n", "subject", "found", "already", "messages": [{"id", "categories"}]}], "files": N}
 N is the card number of the board (order must, waitingYou, waiting, review, the same as the board script prints).
@@ -65,7 +66,44 @@ def resolve(board, mail, ns):
     return items
 
 
+def group_of(card, by_cid, by_subject):
+    """The key message of a card and the twins of the same ask, or None when the saved mail does not hold the conversation."""
+    msgs = conversation(card, by_cid, by_subject)
+    if not msgs:
+        return None
+    key = max(msgs, key=f.when)
+    twin = (str(key.get('subject') or '').strip().lower(), f.address(key), f.when(key)[:10])
+    return [key] + [m for ms in by_cid.values() for m in [max(ms, key=f.when)]
+                    if m is not key and (str(m.get('subject') or '').strip().lower(), f.address(m), f.when(m)[:10]) == twin]
+
+
+def resolve_undo(board, mail, ns):
+    by_cid, by_subject = {}, {}
+    for m in mail:
+        cid = str(m.get('conversationId'))
+        by_cid.setdefault(cid, []).append(m)
+        by_subject.setdefault(norm(m.get('subject')), set()).add(cid)
+    rows = {str(r.get('n')): r for r in board.get('ignored') or [] if isinstance(r, dict)}
+    items = []
+    for n in ns:
+        row = rows.get(str(n))
+        item = {'n': n, 'subject': str((row or {}).get('subject') or ''), 'found': False, 'already': False, 'messages': []}
+        seen = set()
+        for saved in (row or {}).get('cards') or []:
+            group = group_of(saved.get('card') or {}, by_cid, by_subject)
+            for m in group or []:
+                if str(m.get('id')) not in seen:
+                    seen.add(str(m.get('id')))
+                    item['messages'].append({'id': str(m.get('id')), 'categories': [c for c in (m.get('categories') or []) if c != f.IGNORED]})
+        item['found'] = bool(item['messages'])
+        items.append(item)
+    return items
+
+
 def main(argv):
+    undo = len(argv) > 1 and argv[1] == '--undo'
+    if undo:
+        argv = argv[:1] + argv[2:]
     try:
         ns = sorted({int(x) for x in (argv[1] if len(argv) > 1 else '').split(',')})
     except ValueError:
@@ -80,7 +118,8 @@ def main(argv):
     except (OSError, ValueError) as e:
         print(f'error: board.json: {e}', file=sys.stderr)
         return 2
-    out = {'items': resolve(board, f.load_mail(pattern), ns), 'files': len(glob.glob(pattern))}
+    mail = f.load_mail(pattern)
+    out = {'items': (resolve_undo if undo else resolve)(board, mail, ns), 'files': len(glob.glob(pattern))}
     print(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
     return 0
 

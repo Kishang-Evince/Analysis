@@ -101,6 +101,7 @@ class ChatPage(unittest.TestCase):
         for calc in ('sec:must', 'sec:waiting', 'max:must', 'max:waiting'):
             self.assertIn(f'data-calc="{calc}"', self.html)
         self.assertIn('Ignoring', self.html)
+        self.assertIn("'Undo '+ns.join(',')", self.html)
         self.assertNotIn('Pending approval', self.html)
 
     def test_js_sends_the_ignore_and_undo_messages_through_the_bridge(self):
@@ -116,7 +117,10 @@ class IgnoreUndo(unittest.TestCase):
         self.assertEqual(summary['cards'], 3)
         self.assertRegex(html, r'<span class="lab">Must do overdue</span><b><span class="v"[^>]*>2')
         self.assertIn('id="igrid"', html)
-        self.assertIn('data-act="undo" data-n="1"', html)
+        self.assertIn('class="ipick" value="1"', html)
+        self.assertIn('id="undo-go"', html)
+        self.assertIn('id="iall"', html)
+        self.assertNotIn('data-act="undo"', html)
         self.assertIn('Ignored this session', html)
         self.assertEqual((len(after['must']), after['hidden'], len(after['ignored'])), (2, 1, 1))
 

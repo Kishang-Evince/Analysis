@@ -71,5 +71,26 @@ class Resolve(unittest.TestCase):
         self.assertEqual(proc.returncode, 2)
 
 
+class ResolveUndo(unittest.TestCase):
+    def board(self):
+        b = dict(BOARD)
+        b['ignored'] = [dict(n=1, subject='Board slides', cards=[dict(section='must', index=0, card=dict(subject='Board slides', cid='C1'))]),
+                        dict(n=2, subject='Hotfix', cards=[dict(section='must', index=1, card=dict(subject='Hotfix', cid='C2'))])]
+        return b
+
+    def test_undo_returns_the_key_message_with_the_ignore_category_taken_out(self):
+        mail = [msg('m1', 'C1', '2026-10-01T08:00:00Z', 'Board slides', cats=['Blue', IGN]), msg('m3', 'C2', '2026-10-01T07:00:00Z', 'Hotfix')]
+        proc, out = run(self.board(), mail, ['--undo', '1,2'])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        by = {i['n']: i for i in out['items']}
+        self.assertEqual(by[1]['messages'], [{'id': 'm1', 'categories': ['Blue']}])
+        self.assertEqual(by[2]['messages'], [{'id': 'm3', 'categories': []}])
+        self.assertTrue(by[1]['found'] and by[2]['found'])
+
+    def test_undo_of_an_unknown_row_is_not_found(self):
+        _, out = run(self.board(), [], ['--undo', '5'])
+        self.assertFalse(out['items'][0]['found'])
+
+
 if __name__ == '__main__':
     unittest.main()

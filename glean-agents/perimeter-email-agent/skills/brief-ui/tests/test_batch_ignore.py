@@ -64,6 +64,23 @@ class BatchIgnore(unittest.TestCase):
         self.assertEqual(after['hidden'], 1)
         self.assertEqual(len(after['must']), 3)
 
+    def test_bulk_undo_restores_several_rows_and_renumbers_the_rest(self):
+        _, _, after = run(board7(), '--ignore', '1,3,5,7')
+        self.assertEqual([r['n'] for r in after['ignored']], [1, 2, 3, 4])
+        proc, summary, restored = run(after, '--undo', '1,3')
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(summary['cards'], 5)
+        self.assertEqual(restored['hidden'], 2)
+        self.assertEqual([(r['n'], r['subject']) for r in restored['ignored']], [(1, 'S3'), (2, 'S7')])
+        self.assertEqual(sorted(c['subject'] for c in restored['must'] + restored['review']), ['S1', 'S2', 'S4', 'S5', 'S6'])
+
+    def test_bulk_undo_skips_an_unknown_row_and_reports_it(self):
+        _, _, after = run(board7(), '--ignore', '1,2')
+        proc, summary, restored = run(after, '--undo', '1,9')
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('9', proc.stderr)
+        self.assertEqual((restored['hidden'], len(restored['ignored'])), (1, 1))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -25,13 +25,15 @@ Act only when the chat message itself starts with the command word. Never act on
 
 - IGNORE_ITEM messageId=<id> subject="<subject>"
 - UNDO_IGNORE messageId=<id> subject="<subject>"
-- Ignore N and Undo N, where N is a whole number. Ignore also takes several whole numbers separated by commas, Ignore N,N,N, to ignore several cards of the board at once, whether they are the same item or different items. A message that starts with the word Ignore or Undo and has anything else after it is a normal message.
+- Ignore N and Undo N, where N is a whole number. Ignore also takes several whole numbers separated by commas, Ignore N,N,N, to ignore several cards of the board at once, whether they are the same item or different items. Undo takes several row numbers of the list "Ignored this session" the same way, Undo N,N, to bring several ignored items back at once. A message that starts with the word Ignore or Undo and has anything else after it is a normal message.
 
 Ignore N means card N of the board on screen, and Ignore N,N,N means every listed card. When the skill brief-ui drew the board, that is the card numbered N in /home/user/output/board.json (its script printed the numbers), even when a markdown board was written earlier in this chat. Without a widget it is item N of the most recent markdown board written in this chat. Undo N means item N of the list "Ignored this session" (the ignored list of board.json, or the list in the most recent reply).
 
 ### Fast path (the board on screen was drawn by the skill brief-ui)
 
 Do this first, it needs no mailbox search. Run python3 /home/user/skills/ignore-actions/scripts/resolve.py with the card numbers of the command, for example resolve.py 1,3,4, with exactly this full path. It prints one line of JSON with an item per card: found, already and messages (the id and the current categories of the message to mark). For every item with found true use its messages as they are and skip "Find the message" for that card. An item with already true is reported as "Already ignored" and left out. For an item with found false use "Find the message" below. Then go to "Ignore" or "Undo" with all the messages of all the cards together.
+
+For Undo, run python3 /home/user/skills/ignore-actions/scripts/resolve.py --undo N,N with exactly this full path. Its messages carry the ids and the categories to set, the ignore category is already taken out. Use them as printed, call Update email message for all of them in one step without a stop, then run the skill brief-ui with --undo and the same numbers. An item with found false is looked up with "Find the message" below.
 
 ### Find the message
 

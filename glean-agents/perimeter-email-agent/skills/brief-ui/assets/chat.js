@@ -9,7 +9,13 @@
     if(tb)tb.classList.toggle('has',n>0);
     if(all){all.checked=picks.length>0&&n===picks.length;all.indeterminate=n>0&&n<picks.length;}
   }
-  function lock(){$$('[data-act]').forEach(function(x){x.disabled=true;});if(go)go.disabled=true;if(all)all.disabled=true;picks.forEach(function(p){p.disabled=true;});}
+  var iall=$('#iall'),ugo=$('#undo-go'),icnt=$('#icnt');
+  function ipicks(){return $$('.ipick');}
+  function irefresh(){var ps=ipicks(),n=ps.filter(function(p){return p.checked;}).length;
+    if(icnt)icnt.textContent=n;if(ugo){ugo.disabled=n===0||!bridge;ugo.textContent=n>0?'Undo '+n+' selected':'Undo selected';}
+    if(iall){iall.checked=ps.length>0&&n===ps.length;iall.indeterminate=n>0&&n<ps.length;}}
+  function lock(){$$('[data-act]').forEach(function(x){x.disabled=true;});if(go)go.disabled=true;if(all)all.disabled=true;picks.forEach(function(p){p.disabled=true;});
+    if(ugo)ugo.disabled=true;if(iall)iall.disabled=true;ipicks().forEach(function(p){p.disabled=true;});}
   var KEYS=['must','waitingYou','waiting','review'];
   function recount(){
     var cards=$$('.card'),by=function(k){return cards.filter(function(c){return c.dataset.sec===k;});};
@@ -40,6 +46,10 @@
   $$('[data-jump]').forEach(function(a){a.addEventListener('click',function(e){
     var t=document.getElementById(a.dataset.jump);e.preventDefault();if(!t)return;
     t.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});t.classList.remove('flash');void t.offsetWidth;t.classList.add('flash');});});
+  $$('.ipick').forEach(function(p){p.addEventListener('change',irefresh);});
+  if(iall)iall.addEventListener('change',function(){ipicks().forEach(function(p){p.checked=iall.checked;});irefresh();});
+  if(ugo)ugo.addEventListener('click',function(){if(!bridge)return;var ns=ipicks().filter(function(p){return p.checked;}).map(function(p){return p.value;});
+    if(ns.length)send('Undo '+ns.join(','),'Restore '+ns.length+' selected',null);});
   if(!bridge){lock();var nb=$('#nobridge');if(nb)nb.hidden=false;}
   refresh();
 })();

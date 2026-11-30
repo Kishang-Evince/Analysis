@@ -140,3 +140,4 @@ details.more[open] summary::after{content:"\2212"}
 @media (max-width:620px){.kpis{grid-template-columns:1fr 1fr}}
 @media (prefers-reduced-motion:reduce){.kpi,.btn{transition:none}.sec.flash,.card.flash{animation:none}}
 .itile.pending{opacity:.8;border-style:dotted}
+.itool{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 10px}.itile .chk span{display:none}

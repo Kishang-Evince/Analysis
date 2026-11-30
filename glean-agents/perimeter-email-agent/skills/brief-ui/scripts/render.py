@@ -101,22 +101,29 @@ def apply_ignore(data, ns):
     return data, missing
 
 
-def apply_undo(data, n):
+def apply_undo(data, ns):
+    """Put the ignored rows numbered ns back in their places, renumber the rows that stay, lower hidden by the cards restored.
+    A number with no row is skipped and returned in missing."""
     data = copy.deepcopy(data)
     rows = ignored_rows(data)
-    pos = next((k for k, x in enumerate(rows) if co.text(x.get('n')) == str(n)), None)
-    if pos is None:
-        raise co.StructuralError('undo', f'no ignored item {n}')
-    saved = rows.pop(pos).get('cards') or []
-    if not saved:
-        raise co.StructuralError('undo', f'ignored item {n} has no saved cards')
+    wanted = {str(n) for n in ns}
+    restore = [x for x in rows if co.text(x.get('n')) in wanted]
+    missing = sorted(n for n in set(ns) if str(n) not in {co.text(x.get('n')) for x in rows})
+    if not restore:
+        raise co.StructuralError('undo', 'no ignored item ' + ', '.join(str(n) for n in missing))
+    saved = []
+    for x in restore:
+        if not x.get('cards'):
+            raise co.StructuralError('undo', f'ignored item {x.get("n")} has no saved cards')
+        saved += x['cards']
+    rows[:] = [x for x in rows if co.text(x.get('n')) not in wanted]
     for r in sorted(saved, key=lambda r: r['index']):
         lst = data.setdefault(r['section'], [])
         lst.insert(min(r['index'], len(lst)), r['card'])
     for k, x in enumerate(rows, start=1):
         x['n'] = k
     data['hidden'] = max(0, hidden_count(data) - len(saved))
-    return data
+    return data, missing
 
 
 def parse_numbers(value, label, single=False):
@@ -341,7 +348,9 @@ def main(argv):
                 if missing:
                     print('note: no card ' + ', '.join(str(n) for n in missing), file=sys.stderr)
             elif op == 'undo':
-                data = apply_undo(data, parse_numbers(opval, 'undo', single=True)[0])
+                data, missing = apply_undo(data, parse_numbers(opval, 'undo'))
+                if missing:
+                    print('note: no ignored item ' + ', '.join(str(n) for n in missing), file=sys.stderr)
             html, summary = render_chat(data, mail=[])
             summary['labeled'], summary['dropped'] = labeled, dropped
         elif mode == 'email':
