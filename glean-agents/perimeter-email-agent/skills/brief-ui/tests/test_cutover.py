@@ -63,6 +63,14 @@ class Cutover(unittest.TestCase):
             body = f.read()
         self.assertIn('A summarized meeting never goes in unsummarized', body)
 
+    def test_zero_kpi_tile_is_not_clickable(self):
+        # a tile's jump target (id="sec-<key>") only exists when that section has cards, so a tile at 0
+        # pointed at a dead link: it looked hoverable and clickable but silently did nothing on click
+        css_path = os.path.join(SKILLS, 'brief-ui', 'assets', 'chat.css')
+        with open(css_path, encoding='utf-8') as f:
+            body = f.read()
+        self.assertIn('.kpi.zero{pointer-events:none', body)
+
     def test_old_sources_and_zips_are_gone(self):
         # the cutover ran clean across many live sessions, so the rollback copies are no longer kept
         for name in ('brief-render', 'board-widget'):

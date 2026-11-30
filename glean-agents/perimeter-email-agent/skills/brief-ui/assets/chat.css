@@ -130,7 +130,9 @@ details.more[open] summary::after{content:"\2212"}
 .kpi b small{font:600 12px var(--sans);color:var(--muted);margin-left:5px;letter-spacing:0}
 .kpi .go{position:absolute;right:12px;top:10px;font-style:normal;color:var(--muted);font-weight:700;opacity:0;transition:opacity .15s}
 .kpi:hover .go{opacity:1}
+.kpi.zero{pointer-events:none;cursor:default}
 .kpi.zero b{color:var(--muted)}
+.kpi.zero .go{display:none}
 .igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .itile{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:8px 10px}
 .inum{flex:none;width:24px;height:24px;border-radius:50%;background:var(--sunken);color:var(--muted);display:grid;place-items:center;font:700 12px var(--sans)}
