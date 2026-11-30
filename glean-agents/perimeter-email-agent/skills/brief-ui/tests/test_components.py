@@ -88,6 +88,13 @@ class Views(unittest.TestCase):
         self.assertEqual(co.vip_pills('VIP: dana | VIP: alice'), ['VIP: dana', 'VIP: alice'])
         self.assertEqual(co.vip_pills(''), [])
 
+    def test_vip_pills_split_without_bar_separators(self):
+        # the agent sometimes writes the entries run together with no " | " between them
+        self.assertEqual(co.vip_pills('VIP: dana VIP: alice TOPIC: pricing sheet TOPIC: Expense'),
+                          ['VIP: dana', 'VIP: alice', 'TOPIC: pricing sheet', 'TOPIC: Expense'])
+        self.assertEqual(co.vip_pills('VIP: dana | TOPIC: Expense'), ['VIP: dana', 'TOPIC: Expense'])
+        self.assertEqual(co.vip_pills('VIP: dana'), ['VIP: dana'])
+
 
 class Excluded(unittest.TestCase):
     def test_views_label_the_codes_and_keep_only_https_links(self):

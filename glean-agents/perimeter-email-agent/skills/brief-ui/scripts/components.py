@@ -192,7 +192,10 @@ def excluded_views(data):
 
 
 def vip_pills(line):
-    return [s.strip() for s in text(line).split('|') if s.strip()]
+    """Split the agent-written VIP and topics line into pills. Splits on "|" and, defensively, at each new
+    VIP: or TOPIC: entry even when the model wrote them run together with no separator."""
+    parts = re.split(r'\s*\|\s*|\s+(?=(?:VIP|TOPIC):)', text(line).strip())
+    return [s.strip() for s in parts if s.strip()]
 
 
 # ---- KPI tiles ----------------------------------------------------------

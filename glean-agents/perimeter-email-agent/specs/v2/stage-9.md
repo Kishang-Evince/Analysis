@@ -343,7 +343,7 @@ Run it after Step 8E. Skip this step in an end-of-day run or when INCLUDE_CALEND
 
 Step 9: Present the Action Board
 
-Before writing anything for this step, read the skill board-layout-v2, then write the board exactly in its layout, in the brief, and in the chat reply only when the skill brief-ui cannot show it, never in another layout. In a chat, show the board with the skill brief-ui in chat mode. In a chat, write the "VIP and topics" line (the saved lines and any ASK line, even if the board is clear, and never the STYLE line) above the title, and never put it in the brief.
+Before writing anything for this step, read the skill board-layout-v2, then write the board exactly in its layout, in the brief, and in the chat reply only when the skill brief-ui cannot show it, never in another layout. In a chat, show the board with the skill brief-ui in chat mode. In a chat, write the "VIP and topics" line (the saved lines and any ASK line, even if the board is clear, and never the STYLE line) above the title, each entry joined with " | ", and never put it in the brief.
 
 Section 1: 🔴 Must Do Today
 
