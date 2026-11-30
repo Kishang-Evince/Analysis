@@ -20,7 +20,7 @@ Success: the chat board and the email use one renderer and look the same (chat a
 | 5 | Chat: hide the agent's processing messages | Glean main-text or setting (Task B6, pending spike) |
 
 Extra asks from the same review:
-- Remove the KPI tiles. The canonical design is the current email template, which has no tiles.
+- Remove the KPI tiles. The canonical design is the current email template, which has no tiles. **Decision reversed on 2026-11-30:** the tiles work correctly and stay in both modes, see section 10.
 - Design Meeting prep and Commitments (both are raw in chat today) (Task A4).
 - Input-field changes (Track B).
 - A manual test checklist the user runs.
@@ -36,15 +36,15 @@ render.py board.json out.html --mode email|chat
 - Shared layer: the card, the section, the summary line, the section titles, the "Open the live board in Glean" link. One set of HTML fragments and one CSS. This is the one place the look is defined, so the two outputs cannot drift. This drift is what the client is reporting.
 - `email` mode: table layout, inline CSS, email safe. No JavaScript, no iframe, no form, no button. The live-board link is a plain anchor.
 - `chat` mode: the same card and section HTML, plus the Ignore and Undo buttons, the multi-select, and the live-board link. Opened with Open File In Canvas. Buttons only send the chat message `Ignore N` or `Undo N`, exactly as board-widget does today.
-- No tiles in either mode.
-- The canonical visual is the current `brief-render` email output. Chat is made to match it.
+- KPI tiles stay in both modes (decision reversed 2026-11-30, see section 10), computed by the script, never written by the model.
+- The canonical visual is the current `brief-render` email output, with its tiles kept. Chat is made to match it.
 
 ### Schema
 
 The contract is today's board-widget schema (it is already a superset of brief-render's), minus the parts removed here:
 
 - Drop `weekly` (mode removed, see Track B). `mode` is `morning` or `end-of-day` only.
-- Drop the tile logic. The script no longer writes a tile row.
+- Keep the tile logic (decision reversed 2026-11-30). The script still writes the tile row in both modes.
 - Keep `cid`, `ignored`, `hidden`, `partial`, and the per-card `email`/`received`/`preview`/`link`/`draft`.
 - `email` mode ignores the chat-only keys (`ignored`, buttons, the live-removal cid logic); `cid` is not required for email.
 
@@ -120,3 +120,7 @@ Applied in the Glean builder on the draft of "Outlook Action Board V2":
 B6 finding (hide the processing messages): the builder has no setting for it. The Model tab only has reasoning mode and LLM, the Triggers tab has the inputs and schedule, and the more-options menu has Edit details, Insights, Usage, Duplicate, Export, Import, Verified, Disable and Delete. The "Show reasoning" and "Show N steps" lines and the tool cards are drawn by the Glean chat itself. The only lever left is the main text: a rule that the agent writes nothing in the chat before the board would remove its own narration, but not the collapsed step lines. That rule is not added and not tested. Item 5 is therefore only partly possible in Auto mode, to be confirmed with Glean.
 
 Not run: a Preview run (the click was declined). The checklist in `redesign-24nov-test-checklist.md` section 2 onward is still open.
+
+## 11. KPI tiles kept (2026-11-30)
+
+Section 2 and 3 of this spec decided to remove the KPI tiles, but the build never dropped them: `components.py`'s `kpis()`, both renderers' tile markup, and `data_schema.md`'s tile documentation stayed in place through every redesign task, and the tiles have been live and working in both chat and email across this session's testing. Client reviewed the working agent and chose to keep them rather than remove now-working, already-tested code. Sections 2, 3 and the schema note above are corrected to say so. No further change needed.

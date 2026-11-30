@@ -30,7 +30,7 @@ Mark each line Pass or Fail and write what you saw next to a Fail.
 Run once with DELIVERY chat and email, MODE morning. Open the chat board and the email next to each other.
 
 - [ ] The chat board has the same cards, section headings and colours as the email.
-- [ ] There are no KPI tiles in the chat board and none in the email.
+- [ ] The same KPI tiles show in the chat board and in the email (kept by decision 2026-11-30, see redesign-24nov-spec.md section 11).
 - [ ] The chat board has the link "Open the live board in Glean" and it opens the agent.
 - [ ] The email has the button "Open the live board in Glean" and it opens the agent.
 - [ ] The chat board adds only: an Ignore button and a tick box on each card, the Ignore selected button, and an Open email link on a card that has one.
