@@ -61,12 +61,13 @@ class EmailPage(unittest.TestCase):
             self.assertRegex(self.html, rf'{label}</span></td></tr><tr><td[^>]*>{value}')
         self.assertNotIn('href="#', self.html)
 
-    def test_open_in_outlook_only_for_cards_with_a_link(self):
-        self.assertEqual(self.html.count('Open in Outlook'), 1)
-        self.assertIn('href="https://outlook.office.com/mail/a"', self.html)
+    def test_the_email_has_no_per_card_outlook_link(self):
+        self.assertNotIn('Open in Outlook', self.html)
+        self.assertNotIn('outlook.office.com', self.html)
 
     def test_live_board_button_and_no_ignore_controls(self):
-        self.assertIn('Open the live board in Glean', self.html)
+        self.assertEqual(self.html.count('Open in Glean Agent'), 1)
+        self.assertEqual(self.html.count('app.glean.com'), 1)
         for gone in ('>Ignore<', 'Select all', 'Select this section', 'Ignored this session', 'type="checkbox"'):
             self.assertNotIn(gone, self.html)
 
@@ -110,7 +111,7 @@ class Variants(unittest.TestCase):
         proc, html, _ = run_email(empty)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn('All clear for the rest of today.', html)
-        for gone in ('Must do overdue', 'Open the live board in Glean'):
+        for gone in ('Must do overdue', 'Open in Glean Agent'):
             self.assertNotIn(gone, html)
 
     def test_weekly_is_rejected(self):

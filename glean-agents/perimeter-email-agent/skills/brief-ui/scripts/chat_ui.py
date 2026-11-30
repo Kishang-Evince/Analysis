@@ -120,7 +120,7 @@ def page(c):
     if c['meet']:
         body.append(sec_head('meet', 'Meeting prep', len(c['meet']), 'blue', False) + meeting_html(c['meet']))
     vips = ''.join(pill(x, 'vip') for x in c['vip'])
-    live = '' if c['empty'] else (f'<a class="btn primary" href="{E(co.LIVE_LINK)}" target="_blank" rel="noopener noreferrer">Open the live board in Glean {OUT}</a>')
+    live = ''  # the chat board is already in Glean, so there is no link to it, the cards link to Outlook instead
     toolbar = '' if c['empty'] else (
         '<div class="toolbar" id="toolbar"><label class="chk selall"><input type="checkbox" id="all" aria-label="Select all cards"><span>Select all</span></label>'
         f'<span class="count"><b id="cnt">0</b> of <span id="tot">{c["total"]}</span> selected</span><span class="spacer"></span>'

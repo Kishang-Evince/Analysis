@@ -77,7 +77,8 @@ class ChatPage(unittest.TestCase):
         self.assertIn('rel="noopener noreferrer"', self.html)
 
     def test_live_board_button_and_detail_fold(self):
-        self.assertIn('Open the live board in Glean', self.html)
+        self.assertNotIn('live board', self.html.lower())
+        self.assertNotIn('Glean Agent', self.html)
         self.assertIn('<details class="more">', self.html)
         self.assertIn('Original: O1 · Latest: L1', self.html)
 

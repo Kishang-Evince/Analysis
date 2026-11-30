@@ -55,7 +55,7 @@ def card_html(n, key, v):
     cells = ''.join(f'<td class="g4" width="25%" valign="top" style="padding:8px 10px"><span class="lab">{E(k)}</span><br><span style="font-size:14px;font-weight:bold;color:{INK}">{co.esc(val)}</span></td>' for k, val in v['grid'])
     upd = (f'<tr><td colspan="4" style="padding:8px 10px;border-top:1px solid {LINE}"><span class="lab">Updates</span><br>'
            f'<span style="font-size:13px;color:{INK}">{E(v["updates"])}</span></td></tr>') if v['updates'] else ''
-    strip = (f'<tr><td style="padding:10px 18px;border-top:1px solid {LINE};background:#FAFAFA" align="right">{button(v["link"], "Open in Outlook", False)}</td></tr>') if v['link'] else ''
+    strip = ''  # the email links only to the Glean agent, a card does not link to Outlook
     return (f'<table {TBL} width="100%" style="margin:0 0 12px 0;background:{SURF};border:1px solid {LINE};border-radius:16px"><tr><td style="padding:14px 18px 12px 18px">'
             f'<table {TBL} width="100%"><tr><td width="46" valign="top"><table {TBL}><tr><td align="center" valign="middle" width="30" height="30" '
             f'style="width:30px;height:30px;border:2px solid {fg};border-radius:17px;background:{bg};color:{fg};font-size:14px;font-weight:bold">{n}</td></tr></table></td>'
@@ -122,7 +122,7 @@ def page(c):
     if c['meet']:
         body.append(sec_head('Meeting prep', len(c['meet']), 'blue') + meeting_html(c['meet']))
     vips = ''.join(vip(x) for x in c['vip'])
-    live = '' if c['empty'] else button(co.LIVE_LINK, 'Open the live board in Glean', True)
+    live = '' if c['empty'] else button(co.LIVE_LINK, 'Open in Glean Agent', True)
     sub = f'{E(c["as_of"])}. {E(c["headline"])}'.strip()
     hl = (f'<table {TBL} width="100%" style="margin:0 0 14px 0;background:{SURF};border:1px solid {LINE};border-radius:14px"><tr><td style="padding:12px 16px;font-size:14px;color:{INK}">'
           f'<span class="lab">Highlights</span><br>{co.esc(c["highlights"])}</td></tr></table>') if co.has(c['highlights']) else ''
