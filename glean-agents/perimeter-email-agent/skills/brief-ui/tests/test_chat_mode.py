@@ -64,12 +64,12 @@ class ChatPage(unittest.TestCase):
         self.assertIn('href="#sec-waiting"', self.html)
         self.assertIn('id="sec-must"', self.html)
 
-    def test_morning_board_has_a_due_today_tile_the_ignore_recount_can_follow(self):
-        _, html, _, _ = run_chat(board(mode='morning', must=[card(due='Oct 23, 2026 (Fri)'), card(subject='Late')]))
-        self.assertRegex(html, r'<span class="lab">Due today</span><b><span class="v" data-calc="due:today"[^>]*>1')
-        self.assertIn('data-due="today"', html)
-        self.assertIn('data-due="overdue"', html)
-        self.assertIn("k[0]==='due'", html)
+    def test_morning_board_has_a_vip_tile_the_ignore_recount_can_follow(self):
+        _, html, _, _ = run_chat(board(mode='morning', must=[card(vip=True), card(subject='Late')]))
+        self.assertRegex(html, r'<span class="lab">VIP and topic items</span><b><span class="v" data-calc="vip:1"[^>]*>1')
+        self.assertIn('data-vip="1"', html)
+        self.assertIn('data-vip="0"', html)
+        self.assertIn("k[0]==='vip'", html)
 
     def test_toolbar_checkboxes_and_buttons(self):
         for needle in ('id="toolbar"', 'id="all"', 'id="go"', 'data-selsec="must"', 'aria-label="Select card 1"', 'aria-label="Select card 4"'):

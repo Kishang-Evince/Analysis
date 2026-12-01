@@ -49,7 +49,7 @@ def card_html(n, key, v):
     upd = (f'<div class="full"><span class="lab">Updates</span><div class="upd">'
            + ''.join(f'<div><b>{E(k)}</b><span>{co.esc(val)}</span></div>' for k, val in v['updates']) + '</div></div>') if v['updates'] else ''
     link = (f'<a class="btn sm" href="{E(v["link"])}" target="_blank" rel="noopener noreferrer">Open in Outlook {OUT}</a>' if v['link'] else '')
-    return (f'<article class="card" data-n="{n}" data-sec="{key}" data-days="{v["n"]}" data-due="{v["due_state"]}" data-tone="{SEC_TONE[key]}"><div class="body"><div class="top">'
+    return (f'<article class="card" data-n="{n}" data-sec="{key}" data-days="{v["n"]}" data-due="{v["due_state"]}" data-vip="{1 if v["tags"] else 0}" data-tone="{SEC_TONE[key]}"><div class="body"><div class="top">'
             f'<span class="rank" title="Card {n}. You can also type: Ignore {n}">{n}</span>'
             f'<div class="who"><b>{co.esc(v["who"])} {tags}</b><span>{co.esc(v["subject"])}</span></div>'
             f'<span class="days {v["tone"]}">{E(v["days"])}</span></div>'

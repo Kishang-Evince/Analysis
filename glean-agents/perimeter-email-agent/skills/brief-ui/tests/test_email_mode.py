@@ -189,7 +189,7 @@ class Variants(unittest.TestCase):
         _, html, _ = run_email(board(mode='morning'))
         self.assertIn('>Morning <span', html)
         self.assertIn('>brief</span></h1>', html)
-        for label in ('Must do today', 'Due today', 'Waiting on others', 'Oldest overdue'):
+        for label in ('Must do today', 'VIP and topic items', 'Waiting on others', 'Oldest overdue'):
             self.assertIn(label, html)
         self.assertNotIn('Open items', html)
 
