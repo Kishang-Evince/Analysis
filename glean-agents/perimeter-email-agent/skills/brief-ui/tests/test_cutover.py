@@ -69,7 +69,7 @@ class Cutover(unittest.TestCase):
         css_path = os.path.join(SKILLS, 'brief-ui', 'assets', 'chat.css')
         with open(css_path, encoding='utf-8') as f:
             body = f.read()
-        self.assertIn('.kpi.zero{pointer-events:none', body)
+        self.assertIn('.kpi.zero,.kpi.nolink{pointer-events:none', body)
 
     def test_old_sources_and_zips_are_gone(self):
         # the cutover ran clean across many live sessions, so the rollback copies are no longer kept

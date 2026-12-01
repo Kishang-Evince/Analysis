@@ -33,12 +33,30 @@ class Kpis(unittest.TestCase):
         self.assertEqual(list(kv(tiles)), ['Must do overdue', 'Overdue sent asks', 'Oldest overdue', 'Longest wait'])
         self.assertEqual(kv(tiles), {'Must do overdue': 2, 'Overdue sent asks': 2, 'Oldest overdue': 7, 'Longest wait': 9})
 
-    def test_morning_tiles_have_open_items(self):
-        l = lists(must=[card()], waitingYou=[card()], waiting=[dict(daysWaiting='1')], review=[card()])
+    def test_morning_tiles_are_must_do_due_today_waiting_and_oldest(self):
+        today = 'Oct 23, 2026 (Fri)'
+        l = lists(must=[card(), card(due=today)], waitingYou=[card(due=today)], waiting=[dict(daysWaiting='1')],
+                  review=[card(due='Oct 25, 2026 (Sun)')])
         tiles = co.kpis({'mode': 'morning', 'asOf': 'Oct 23, 2026'}, l)
-        self.assertEqual(list(kv(tiles)), ['Open items', 'Must do today', 'Waiting on others', 'Oldest overdue'])
-        self.assertEqual(kv(tiles)['Open items'], 4)
-        self.assertEqual(kv(tiles)['Must do today'], 1)
+        self.assertEqual(list(kv(tiles)), ['Must do today', 'Due today', 'Waiting on others', 'Oldest overdue'])
+        self.assertEqual(kv(tiles), {'Must do today': 2, 'Due today': 2, 'Waiting on others': 1, 'Oldest overdue': 7})
+        by = {t['label']: t for t in tiles}
+        self.assertEqual((by['Due today']['calc'], by['Due today']['target']), ('due:today', 'must'))
+
+    def test_due_today_tile_points_at_the_first_section_that_holds_a_due_today_card(self):
+        meta = {'mode': 'morning', 'asOf': 'Oct 23, 2026'}
+        by = {t['label']: t for t in co.kpis(meta, lists(waitingYou=[card(due='Oct 23, 2026 (Fri)')]))}
+        self.assertEqual(by['Due today']['target'], 'waitingYou')
+        by = {t['label']: t for t in co.kpis(meta, lists(must=[card(due='Oct 23, 2026 (Fri)')], review=[card(due='Oct 23, 2026 (Fri)')]))}
+        self.assertEqual(by['Due today']['target'], 'must')
+        by = {t['label']: t for t in co.kpis(meta, lists())}
+        self.assertEqual(by['Due today']['target'], 'must')
+
+    def test_due_state_names_when_an_ask_is_due(self):
+        for due, state in (('Oct 23, 2026 (Fri)', 'today'), ('Oct 16, 2026 (Fri), passed', 'overdue'), ('Oct 25, 2026 (Sun)', 'dated'),
+                           ('No due date', 'none'), ('No due date (urgent)', 'none'), ('No due date (tied to: before launch)', 'none'),
+                           ('Calendar off', 'none'), ('', 'none'), (None, 'none')):
+            self.assertEqual(co.due_state(due, 'Oct 23, 2026'), state, due)
 
     def test_units_tones_and_targets(self):
         tiles = co.kpis({'mode': 'end-of-day', 'asOf': 'Oct 23, 2026'}, lists(must=[card()]))

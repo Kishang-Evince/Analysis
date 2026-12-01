@@ -12,6 +12,7 @@ import components as co
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 E = co.escape
+SEC_TONE = {k: tone for k, _, tone in co.SECTIONS}
 INK, MUTED, LINE, SUNK, SURF = '#1B1B1B', '#727272', '#E5E5E5', '#F0F0F0', '#FFFFFF'
 TONE = {'bad': ('#B3261E', '#FFE7DE'), 'warn': ('#84440B', '#FFEFB4'), 'teal': ('#0A5C8A', '#D4EFFF'), 'blue': ('#343CED', '#ECEDFE'),
         'late': ('#B3261E', '#FFE7DE'), 'mid': ('#84440B', '#FFEFB4'), 'ok': (MUTED, SUNK)}
@@ -28,8 +29,8 @@ def pill(label, tone='ok'):
     return f'<span style="display:inline-block;background:{bg};color:{fg};font-size:11px;line-height:16px;font-weight:bold;padding:2px 10px;border-radius:99px;white-space:nowrap">{E(label)}</span>'
 
 
-def vip(label):
-    return f'<span style="display:inline-block;background:#FFEFB4;color:#84440B;font-size:11px;line-height:16px;font-weight:bold;padding:2px 10px;border-radius:99px;margin:0 6px 4px 0">{E(label)}</span>'
+def vip(label, fg='#84440B', bg='#FFEFB4'):
+    return f'<span style="display:inline-block;background:{bg};color:{fg};font-size:11px;line-height:16px;font-weight:bold;padding:2px 10px;border-radius:99px;margin:0 6px 4px 0">{E(label)}</span>'
 
 
 def button(url, label, primary):
@@ -42,8 +43,8 @@ def button(url, label, primary):
 
 def sec_head(title, count, tone):
     fg, bg = TONE[tone]
-    label = f'<span style="display:inline-block;background:{bg};color:{fg};font-size:13px;font-weight:bold;letter-spacing:.04em;' \
-            f'text-transform:uppercase;padding:6px 16px;border-radius:99px;white-space:nowrap">{E(title)} &middot; {count}</span>'
+    label = f'<span style="display:inline-block;background:{bg};color:{fg};font-size:15px;font-weight:bold;letter-spacing:.04em;' \
+            f'text-transform:uppercase;padding:7px 18px;border-radius:99px;white-space:nowrap">{E(title)} &middot; {count}</span>'
     line = (f'valign="middle"><table {TBL} width="100%"><tr>'
             f'<td style="border-top:2px solid {fg};font-size:1px;line-height:1px">&nbsp;</td></tr></table></td>')
     return (f'<table {TBL} width="100%" style="margin:26px 0 12px 0"><tr><td width="20" {line}'
@@ -51,10 +52,8 @@ def sec_head(title, count, tone):
 
 
 def card_html(n, key, v):
-    wait = key == 'waiting'
-    tone = 'teal' if wait else 'blue'
-    fg, bg = TONE[tone]
-    tags = ''.join(' ' + vip(t) for t in v['tags'])
+    fg, bg = TONE[SEC_TONE[key]]
+    tags = ''.join(' ' + vip(t, fg, bg) for t in v['tags'])
     line = ' &middot; '.join(f'<b style="color:{INK}">{E(k)}:</b> {co.esc(val)}' for k, val in v['line'] if co.has(val))
     cells = ''.join(f'<td class="g4" width="25%" valign="top" style="padding:8px 10px"><span class="lab">{E(k)}</span><br>'
                      f'<span style="font-size:14px;font-weight:bold;color:{INK}">{co.esc(val)}</span></td>' for k, val in v['grid'])
@@ -64,7 +63,7 @@ def card_html(n, key, v):
              if v['link'] else '')
     return (f'<table {TBL} width="100%" style="margin:0 0 12px 0;background:{SURF};border:1px solid {LINE};border-radius:16px"><tr><td style="padding:14px 18px 12px 18px">'
             f'<table {TBL} width="100%"><tr><td width="46" valign="top"><table {TBL}><tr><td align="center" valign="middle" width="30" height="30" '
-            f'style="width:30px;height:30px;border:2px solid {fg};border-radius:8px;background:{bg};color:{fg};font-size:14px;font-weight:bold">{n}</td></tr></table></td>'
+            f'style="width:30px;height:30px;border:2px solid {fg};border-radius:10px;background:{bg};color:{fg};font-size:14px;font-weight:bold">{n}</td></tr></table></td>'
             f'<td valign="top"><b style="font-size:17px;line-height:22px;color:{INK}">{co.esc(v["who"])}</b>{tags}<br><span style="font-size:13.5px;color:{MUTED}">{co.esc(v["subject"])}</span></td>'
             f'<td align="right" valign="top">{pill(v["days"], v["tone"])}</td></tr></table>'
             f'<table {TBL} width="100%" style="margin:12px 0 8px 0"><tr><td style="background:{SUNK};border-left:4px solid {fg};border-radius:14px;padding:9px 14px">'

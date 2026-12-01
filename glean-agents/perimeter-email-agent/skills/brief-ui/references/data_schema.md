@@ -30,7 +30,7 @@ row          who, what, due, status, overdue (true)
 
 Accepted and not shown: draft, email, received and preview are still allowed on a card and are ignored by the script.
 
-One design, two skins: the email and the chat board show the same title, KPI tiles, cards, Commitments and Meeting prep in the same order. Chat adds the sticky toolbar (Select all, Ignore selected), a Select box and an Ignore button on every card, tiles that jump to a section, and the Ignored grid with Undo. The email shows the detail fields always and has no controls. Links: the chat board shows Open in Outlook on a card that has a link and no link to Glean. The email shows one Open in Glean Agent button at the top, and also Open in Outlook on every card that has a link, so the reader never has to go find the message themselves.
+One design, two skins: the email and the chat board show the same title, KPI tiles, cards, Commitments and Meeting prep in the same order. Chat adds the sticky toolbar (Select all, Ignore selected), a Select box and an Ignore button on every card, tiles that jump to a section, and the Ignored grid with Undo. The email shows the detail fields always and has no controls. Links: the chat board shows Open in Outlook on a card that has a link and no link to Glean. The email shows one Glean Agent button at the top, and also an Outlook button on every card that has a link, so the reader never has to go find the message themselves.
 
 KPI tiles: computed by the script, never written. Morning: Open items, Must do today, Waiting on others, Oldest overdue (days). End-of-day: Must do overdue, Overdue sent asks, Oldest overdue (days), Longest wait (days). In chat they recount after Ignore and Undo.
 

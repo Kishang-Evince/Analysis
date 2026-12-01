@@ -64,6 +64,13 @@ class ChatPage(unittest.TestCase):
         self.assertIn('href="#sec-waiting"', self.html)
         self.assertIn('id="sec-must"', self.html)
 
+    def test_morning_board_has_a_due_today_tile_the_ignore_recount_can_follow(self):
+        _, html, _, _ = run_chat(board(mode='morning', must=[card(due='Oct 23, 2026 (Fri)'), card(subject='Late')]))
+        self.assertRegex(html, r'<span class="lab">Due today</span><b><span class="v" data-calc="due:today"[^>]*>1')
+        self.assertIn('data-due="today"', html)
+        self.assertIn('data-due="overdue"', html)
+        self.assertIn("k[0]==='due'", html)
+
     def test_toolbar_checkboxes_and_buttons(self):
         for needle in ('id="toolbar"', 'id="all"', 'id="go"', 'data-selsec="must"', 'aria-label="Select card 1"', 'aria-label="Select card 4"'):
             self.assertIn(needle, self.html)
@@ -77,11 +84,53 @@ class ChatPage(unittest.TestCase):
         self.assertIn('rel="noopener noreferrer"', self.html)
 
     def test_kpi_tone_bar_is_a_left_border_that_follows_the_radius(self):
-        self.assertIn('.kpi.bad,.kpi.bad:hover{border-left-color:var(--bad)}', self.html)
+        self.assertIn('.kpi.bad{--kc:var(--bad)}', self.html)
+        self.assertIn('.kpi.warn{--kc:var(--warn)}', self.html)
+        self.assertIn('.kpi.blue{--kc:var(--accent)}', self.html)
+        self.assertIn('border-left:4px solid var(--kc)', self.html)
         self.assertNotIn('.kpi::before', self.html)
 
-    def test_card_number_is_a_square_with_an_8px_radius(self):
-        self.assertIn('.rank{flex:none;width:34px;height:34px;border-radius:8px;', self.html)
+    def test_kpi_hover_shows_the_tiles_own_colour_border(self):
+        self.assertIn('.kpi:hover{transform:translateY(-2px);border-color:var(--kc);', self.html)
+        self.assertNotIn('.kpi.bad,.kpi.bad:hover', self.html)
+
+    def test_vip_and_topic_pills_on_a_card_follow_the_section_colour_but_the_header_ones_stay_yellow(self):
+        self.assertIn('.card .pill.vip{background:var(--tcs);color:var(--tc)}', self.html)
+        self.assertIn('.pill.vip{background:var(--warn-soft);border-color:transparent;color:var(--warn)}', self.html)
+
+    def test_the_select_box_on_a_card_says_select_to_ignore(self):
+        self.assertEqual(self.html.count('<span>Select to Ignore</span>'), 4)
+        self.assertNotIn('<span>Select</span>', self.html)
+
+    def test_a_tile_with_nowhere_to_jump_loses_its_hover(self):
+        self.assertIn('.kpi.zero,.kpi.nolink{pointer-events:none;cursor:default}', self.html)
+        self.assertIn('.kpi.zero .go,.kpi.nolink .go{display:none}', self.html)
+        self.assertIn("classList.toggle('nolink'", self.html)
+
+    def test_section_headers_are_larger(self):
+        self.assertIn('padding:7px 18px;font:700 15px var(--sans)', self.html)
+
+    def test_the_select_box_on_a_card_follows_the_section_colour(self):
+        for rule in ('.card .chk input{border-color:var(--tc)}',
+                     '.card .chk input:checked{background:var(--tc);border-color:var(--tc)}',
+                     '.card .chk input:focus-visible{outline-color:color-mix(in srgb,var(--tc) 45%,transparent)}'):
+            self.assertIn(rule, self.html)
+        self.assertIn('.chk input:checked{background:var(--accent);border-color:var(--accent)}', self.html)
+
+    def test_card_number_is_a_square_with_a_10px_radius(self):
+        self.assertIn('.rank{flex:none;width:34px;height:34px;border-radius:10px;', self.html)
+
+    def test_every_card_item_follows_its_section_colour(self):
+        _, html, _, _ = run_chat(board(waitingYou=[card(subject='Reply')], review=[card(subject='Glance')]))
+        for key, tone in (('must', 'bad'), ('waitingYou', 'warn'), ('waiting', 'teal'), ('review', 'blue')):
+            self.assertRegex(html, rf'<article class="card" data-n="\d+" data-sec="{key}"[^>]*data-tone="{tone}"')
+            self.assertIn(f'.card[data-tone="{tone}"]{{--tc:var(--{"accent" if tone == "blue" else tone});--tcs:var(--{"accent" if tone == "blue" else tone}-soft)}}', html)
+        self.assertIn('.rank{flex:none;width:34px;height:34px;border-radius:10px;border:2px solid var(--tc);background:var(--tcs);color:var(--tc);', html)
+        self.assertIn('border-left:4px solid var(--tc)', html)
+        self.assertIn('details.more summary{cursor:pointer;color:var(--tc);', html)
+        self.assertIn('.card:hover{border-color:var(--tc);', html)
+        self.assertIn('.card.sel{border-color:var(--tc);', html)
+        self.assertNotIn('.wait ', html)
 
     def test_why_and_due_are_joined_by_a_middle_dot(self):
         self.assertIn('Why:</b> Direct ask. &middot; <b>Due:</b> Oct 16, 2026 (Fri), passed', self.html)

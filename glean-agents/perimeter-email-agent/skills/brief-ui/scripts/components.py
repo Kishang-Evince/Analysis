@@ -108,6 +108,16 @@ def days_from_due(due, as_of):
     return max(0, end - start)
 
 
+def due_state(due, as_of):
+    """overdue, today, dated or none, from the due text of a card. No date in the text means none."""
+    if re.search(r'passed\s*\Z', text(due)):
+        return 'overdue'
+    day, today = date_of(due), date_of(as_of)
+    if day is None or today is None:
+        return 'none'
+    return 'today' if day == today else 'dated' if day > today else 'overdue'
+
+
 def days_of(c, as_of):
     return days_from_due(c.get('due'), as_of) if c.get('days') is None else number(c['days'])
 
@@ -144,7 +154,7 @@ def inbound_view(c, as_of):
             'ask_label': 'Ask', 'ask': c.get('ask'), 'why': c.get('why'),
             'line': [('Why', c.get('why')), ('Due', c.get('due'))],
             'grid': [('Action', c.get('action')), ('Confidence', c.get('confidence')), ('Ownership', c.get('ownership')), ('Messages', c.get('messages'))],
-            'updates': updates_text(c), 'link': https_link(c.get('link'))}
+            'updates': updates_text(c), 'link': https_link(c.get('link')), 'due_state': due_state(c.get('due'), as_of)}
 
 
 def waiting_view(c):
@@ -154,7 +164,7 @@ def waiting_view(c):
     grid = [('Sent', c.get('sent')), ('Staleness', c.get('staleness')), ('Days waiting', n)] + ([('Responses', c.get('responses'))] if has(c.get('responses')) else [])
     return {'who': c.get('recipients'), 'subject': c.get('subject'), 'tags': tags(c), 'days': label, 'tone': tone, 'n': n,
             'ask_label': 'You asked', 'ask': c.get('asked'), 'why': c.get('why'), 'line': line, 'grid': grid,
-            'updates': '', 'link': https_link(c.get('link'))}
+            'updates': '', 'link': https_link(c.get('link')), 'due_state': 'none'}
 
 
 def view_of(key, c, as_of):
@@ -212,15 +222,16 @@ def kpis(data, lists):
     must, wait = lists['must'], lists['waiting']
     oldest = max([0] + [days_of(c, as_of) for c in must])
     longest = max([0] + [number(c.get('daysWaiting')) for c in wait])
-    first = next((k for k, _, _ in SECTIONS if lists[k]), 'must')
+    due_in = [k for k in ('must', 'waitingYou', 'review') if any(due_state(c.get('due'), as_of) == 'today' for c in lists[k])]
+    due_today = sum(1 for k in ('must', 'waitingYou', 'review') for c in lists[k] if due_state(c.get('due'), as_of) == 'today')
 
     def tile(label, value, tone, target, unit='', calc=''):
-        # calc tells the chat page how to recount the tile after an Ignore: all, sec:<key> or max:<key>
+        # calc tells the chat page how to recount the tile after an Ignore: sec:<key>, max:<key> or due:<state>
         return {'label': label, 'value': value, 'unit': unit, 'tone': tone, 'target': target, 'calc': calc}
     if data.get('mode') == 'end-of-day':
         return [tile('Must do overdue', len(must), 'bad', 'must', calc='sec:must'), tile('Overdue sent asks', len(wait), 'warn', 'waiting', calc='sec:waiting'),
                 tile('Oldest overdue', oldest, 'bad', 'must', 'days', 'max:must'), tile('Longest wait', longest, 'blue', 'waiting', 'days', 'max:waiting')]
-    return [tile('Open items', sum(len(v) for v in lists.values()), 'blue', first, calc='all'), tile('Must do today', len(must), 'bad', 'must', calc='sec:must'),
+    return [tile('Must do today', len(must), 'bad', 'must', calc='sec:must'), tile('Due today', due_today, 'blue', due_in[0] if due_in else 'must', calc='due:today'),
             tile('Waiting on others', len(wait), 'warn', 'waiting', calc='sec:waiting'), tile('Oldest overdue', oldest, 'bad', 'must', 'days', 'max:must')]
 
 

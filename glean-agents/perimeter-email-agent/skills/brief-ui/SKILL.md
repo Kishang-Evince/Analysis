@@ -22,7 +22,7 @@ The script makes the HTML. You write only the JSON, once per run. The email and 
 3. Compare the summary with the JSON: cards equals the cards of must, waitingYou, waiting and review together, and sections gives the same number per section.
 4. Use the content of brief.html unchanged as the email body, with is_html true.
 
-The script adds the one button "Open in Glean Agent" to an email that has items. The email has no Open in Outlook links and the chat board has no Glean link. Never add, change or remove a link yourself.
+The script adds the one button "Glean Agent" to an email that has items, and an "Outlook" button on every email card that has a link. The chat board shows "Open in Outlook" on a card that has a link and has no Glean link. Never add, change or remove a link yourself.
 
 ## After Ignore N, Ignore N,N,N or Undo N (chat only)
 

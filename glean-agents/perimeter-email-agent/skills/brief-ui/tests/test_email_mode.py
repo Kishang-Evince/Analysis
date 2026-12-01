@@ -74,8 +74,26 @@ class EmailPage(unittest.TestCase):
         self.assertIn('<td width="20" valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td style="border-top:2px solid #B3261E', self.html)
         self.assertNotIn('<td width="50%"', self.html)
 
-    def test_card_number_is_a_square_with_an_8px_radius(self):
-        self.assertIn('border:2px solid #343CED;border-radius:8px;background:#ECEDFE;color:#343CED;font-size:14px', self.html)
+    def test_card_number_is_a_square_with_a_10px_radius(self):
+        self.assertIn('border:2px solid #B3261E;border-radius:10px;background:#FFE7DE;color:#B3261E;font-size:14px', self.html)
+
+    def test_vip_and_topic_pills_on_a_card_follow_the_section_colour_but_the_header_ones_stay_yellow(self):
+        pill = 'font-size:11px;line-height:16px;font-weight:bold;padding:2px 10px;border-radius:99px;margin:0 6px 4px 0">'
+        _, html, _ = run_email(board(vipLine='VIP: dana', highlights='Three things matter', must=[card(vip=True, topic='renewal')],
+                                     waitingYou=[card(subject='Reply', vip=True)]))
+        self.assertIn(f'background:#FFE7DE;color:#B3261E;{pill}VIP</span>', html)
+        self.assertIn(f'background:#FFE7DE;color:#B3261E;{pill}Topic: renewal</span>', html)
+        self.assertIn(f'background:#FFEFB4;color:#84440B;{pill}VIP: dana</span>', html)
+        self.assertIn(f'background:#FFEFB4;color:#84440B;{pill}Three things matter</span>', html)
+
+    def test_section_headers_are_larger(self):
+        self.assertIn('font-size:15px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;padding:7px 18px;border-radius:99px', self.html)
+
+    def test_number_badge_and_ask_bar_follow_each_section_colour(self):
+        _, html, _ = run_email(board(waitingYou=[card(subject='Reply')]))
+        for fg, bg in (('#B3261E', '#FFE7DE'), ('#84440B', '#FFEFB4'), ('#0A5C8A', '#D4EFFF'), ('#343CED', '#ECEDFE')):
+            self.assertIn(f'border:2px solid {fg};border-radius:10px;background:{bg};color:{fg};font-size:14px', html)
+            self.assertIn(f'border-left:4px solid {fg};border-radius:14px', html)
 
     def test_kpi_tiles_match_the_card_radius_and_keep_labels_on_one_line(self):
         self.assertEqual(self.html.count('border-left:4px solid #B3261E;border-radius:16px'), 2)
@@ -150,8 +168,9 @@ class Variants(unittest.TestCase):
         _, html, _ = run_email(board(mode='morning'))
         self.assertIn('>Morning <span', html)
         self.assertIn('>brief</span></h1>', html)
-        for label in ('Open items', 'Must do today', 'Waiting on others', 'Oldest overdue'):
+        for label in ('Must do today', 'Due today', 'Waiting on others', 'Oldest overdue'):
             self.assertIn(label, html)
+        self.assertNotIn('Open items', html)
 
     def test_highlights_and_vip_pills_only_when_given(self):
         _, html, _ = run_email(board(highlights='Three things matter', vipLine='VIP: dana | VIP: alice'))

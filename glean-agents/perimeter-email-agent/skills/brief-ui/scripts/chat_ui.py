@@ -16,6 +16,7 @@ OUT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="
 DOT = {'bad': 'var(--bad)', 'warn': 'var(--warn)', 'teal': 'var(--teal)', 'blue': 'var(--accent)'}
 TONE_SOFT = {'bad': 'var(--bad-soft)', 'warn': 'var(--warn-soft)', 'teal': 'var(--teal-soft)', 'blue': 'var(--accent-soft)'}
 E = co.escape
+SEC_TONE = {k: tone for k, _, tone in co.SECTIONS}
 
 
 def asset(name):
@@ -42,20 +43,19 @@ def sec_head(key, title, count, tone, select=True):
 
 
 def card_html(n, key, v):
-    wait = ' wait' if key == 'waiting' else ''
     tags = ''.join(pill(t, 'vip') for t in v['tags'])
     line = ' &middot; '.join(f'<b>{E(k)}:</b> {why_html(val) if k == "Why" else co.esc(val)}' for k, val in v['line'] if co.has(val))
     grid = ''.join(f'<div><span class="lab">{E(k)}</span><b>{co.esc(val)}</b></div>' for k, val in v['grid'])
     upd = f'<div class="full"><span class="lab">Updates</span><span class="v">{E(v["updates"])}</span></div>' if v['updates'] else ''
     link = (f'<a class="btn sm" href="{E(v["link"])}" target="_blank" rel="noopener noreferrer">Open in Outlook {OUT}</a>' if v['link'] else '')
-    return (f'<article class="card{wait}" data-n="{n}" data-sec="{key}" data-days="{v["n"]}"><div class="body"><div class="top">'
+    return (f'<article class="card" data-n="{n}" data-sec="{key}" data-days="{v["n"]}" data-due="{v["due_state"]}" data-tone="{SEC_TONE[key]}"><div class="body"><div class="top">'
             f'<span class="rank" title="Card {n}. You can also type: Ignore {n}">{n}</span>'
             f'<div class="who"><b>{co.esc(v["who"])} {tags}</b><span>{co.esc(v["subject"])}</span></div>'
             f'<span class="days {v["tone"]}">{E(v["days"])}</span></div>'
             f'<div class="ask"><span class="lab">{E(v["ask_label"])}</span><p>{co.esc(v["ask"])}</p></div>'
             f'<p class="line">{line}</p>'
             f'<details class="more"><summary>Details</summary><div class="grid">{grid}{upd}</div></details></div>'
-            f'<div class="strip"><label class="chk"><input type="checkbox" class="pick" aria-label="Select card {n}"><span>Select</span></label>'
+            f'<div class="strip"><label class="chk"><input type="checkbox" class="pick" aria-label="Select card {n}"><span>Select to Ignore</span></label>'
             f'<span class="spacer"></span>{link}'
             '</div></article>')
 
