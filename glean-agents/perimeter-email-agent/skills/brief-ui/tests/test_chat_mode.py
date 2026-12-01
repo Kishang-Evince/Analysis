@@ -65,7 +65,7 @@ class ChatPage(unittest.TestCase):
         self.assertIn('id="sec-must"', self.html)
 
     def test_toolbar_checkboxes_and_buttons(self):
-        for needle in ('id="toolbar"', 'id="all"', 'id="go"', 'Select this section', 'aria-label="Select card 1"', 'aria-label="Select card 4"'):
+        for needle in ('id="toolbar"', 'id="all"', 'id="go"', 'data-selsec="must"', 'aria-label="Select card 1"', 'aria-label="Select card 4"'):
             self.assertIn(needle, self.html)
         self.assertEqual(self.html.count('class="pick"'), 4)
         self.assertNotIn('data-act="ignore"', self.html)
@@ -75,6 +75,16 @@ class ChatPage(unittest.TestCase):
         self.assertEqual(self.html.count('Open in Outlook'), 2)
         self.assertIn('href="https://outlook.office.com/mail/a"', self.html)
         self.assertIn('rel="noopener noreferrer"', self.html)
+
+    def test_kpi_tone_bar_is_a_left_border_that_follows_the_radius(self):
+        self.assertIn('.kpi.bad,.kpi.bad:hover{border-left-color:var(--bad)}', self.html)
+        self.assertNotIn('.kpi::before', self.html)
+
+    def test_card_number_is_a_square_with_an_8px_radius(self):
+        self.assertIn('.rank{flex:none;width:34px;height:34px;border-radius:8px;', self.html)
+
+    def test_why_and_due_are_joined_by_a_middle_dot(self):
+        self.assertIn('Why:</b> Direct ask. &middot; <b>Due:</b> Oct 16, 2026 (Fri), passed', self.html)
 
     def test_live_board_button_and_detail_fold(self):
         self.assertNotIn('live board', self.html.lower())

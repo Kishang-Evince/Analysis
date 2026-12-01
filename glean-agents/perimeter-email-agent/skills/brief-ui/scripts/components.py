@@ -191,6 +191,11 @@ def excluded_views(data):
              'reason': text(r.get('reason')), 'link': https_link(r.get('link'))} for r in rows if isinstance(r, dict)]
 
 
+def highlight_pills(line):
+    """Split the Highlights sentence into one tag per clause, for the same pill style as the VIP and topic tags."""
+    return [s.strip().rstrip('.') for s in text(line).split('. ') if s.strip()]
+
+
 def vip_pills(line):
     """Split the agent-written VIP and topics line into pills. Splits on "|" and, defensively, at each new
     VIP: or TOPIC: entry even when the model wrote them run together with no separator."""

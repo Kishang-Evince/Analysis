@@ -131,6 +131,32 @@ class Marks(unittest.TestCase):
         self.assertEqual(after['must'][0]['why'], 'Still open. ' + NEW_REPLY)
 
 
+class LinkBackfill(unittest.TestCase):
+    """The model sometimes leaves link out of a card. The saved mail has the webLink, so the script fills it in by conversation id."""
+
+    def test_a_card_without_a_link_gets_the_newest_message_weblink_in_chat_and_in_the_saved_board(self):
+        mail = [msg('C1', '2026-10-20T08:00:00Z', [], webLink='https://outlook.office.com/old'),
+                msg('C1', '2026-10-22T08:00:00Z', [], webLink='https://outlook.office.com/new')]
+        proc, html, after, _ = run(board(must=[card(cid='C1')]), mail=mail)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('href="https://outlook.office.com/new"', html)
+        self.assertEqual(after['must'][0]['link'], 'https://outlook.office.com/new')
+
+    def test_a_link_the_model_wrote_is_never_replaced(self):
+        mail = [msg('C1', '2026-10-22T08:00:00Z', [], webLink='https://outlook.office.com/saved')]
+        _, html, after, _ = run(board(must=[card(cid='C1', link='https://outlook.office.com/mine')]), mail=mail)
+        self.assertIn('href="https://outlook.office.com/mine"', html)
+        self.assertNotIn('outlook.office.com/saved', html)
+        self.assertEqual(after['must'][0]['link'], 'https://outlook.office.com/mine')
+
+    def test_a_non_https_weblink_is_not_used_and_a_card_with_no_mail_stays_without_a_link(self):
+        mail = [msg('C1', '2026-10-22T08:00:00Z', [], webLink='http://insecure.example/x')]
+        _, html, after, _ = run(board(must=[card(cid='C1'), card(cid='C9', subject='Other')]), mail=mail)
+        self.assertNotIn('Open in Outlook', html)
+        self.assertNotIn('link', after['must'][0])
+        self.assertNotIn('link', after['must'][1])
+
+
 class HeaderExtras(unittest.TestCase):
     def test_email_shows_highlights_only_when_given(self):
         _, html, _, _ = run(board(highlights='Three things matter today'), mode='email')

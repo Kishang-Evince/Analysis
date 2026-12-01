@@ -37,14 +37,17 @@ def button(url, label, primary):
     pad = '10px 20px' if primary else '6px 14px'
     size = 14 if primary else 13
     return (f'<a href="{E(url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:{bg};color:{fg};border:1px solid {bd};'
-            f'border-radius:999px;padding:{pad};font-size:{size}px;line-height:18px;font-weight:bold;text-decoration:none">{E(label)} &#8599;</a>')
+            f'border-radius:999px;padding:{pad};font-size:{size}px;line-height:18px;font-weight:bold;text-decoration:none;white-space:nowrap">{E(label)} &#8599;</a>')
 
 
 def sec_head(title, count, tone):
-    dot = f'<span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:{TONE[tone][0]}"></span>'
-    return (f'<table {TBL} width="100%" style="margin:26px 0 12px 0"><tr><td width="20" valign="middle">{dot}</td>'
-            f'<td valign="middle" style="font-size:20px;line-height:26px;font-weight:bold;color:{INK}">{E(title)}</td>'
-            f'<td align="right" valign="middle">{pill(count)}</td></tr></table>')
+    fg, bg = TONE[tone]
+    label = f'<span style="display:inline-block;background:{bg};color:{fg};font-size:13px;font-weight:bold;letter-spacing:.04em;' \
+            f'text-transform:uppercase;padding:6px 16px;border-radius:99px;white-space:nowrap">{E(title)} &middot; {count}</span>'
+    line = (f'valign="middle"><table {TBL} width="100%"><tr>'
+            f'<td style="border-top:2px solid {fg};font-size:1px;line-height:1px">&nbsp;</td></tr></table></td>')
+    return (f'<table {TBL} width="100%" style="margin:26px 0 12px 0"><tr><td width="20" {line}'
+            f'<td width="1%" style="padding:0 10px" valign="middle">{label}</td><td {line}</tr></table>')
 
 
 def card_html(n, key, v):
@@ -52,18 +55,19 @@ def card_html(n, key, v):
     tone = 'teal' if wait else 'blue'
     fg, bg = TONE[tone]
     tags = ''.join(' ' + vip(t) for t in v['tags'])
-    line = ' '.join(f'<b style="color:{INK}">{E(k)}:</b> {co.esc(val)}' for k, val in v['line'] if co.has(val))
-    cells = ''.join(f'<td class="g4" width="25%" valign="top" style="padding:8px 10px"><span class="lab">{E(k)}</span><br><span style="font-size:14px;font-weight:bold;color:{INK}">{co.esc(val)}</span></td>' for k, val in v['grid'])
+    line = ' &middot; '.join(f'<b style="color:{INK}">{E(k)}:</b> {co.esc(val)}' for k, val in v['line'] if co.has(val))
+    cells = ''.join(f'<td class="g4" width="25%" valign="top" style="padding:8px 10px"><span class="lab">{E(k)}</span><br>'
+                     f'<span style="font-size:14px;font-weight:bold;color:{INK}">{co.esc(val)}</span></td>' for k, val in v['grid'])
     upd = (f'<tr><td colspan="4" style="padding:8px 10px;border-top:1px solid {LINE}"><span class="lab">Updates</span><br>'
            f'<span style="font-size:13px;color:{INK}">{E(v["updates"])}</span></td></tr>') if v['updates'] else ''
-    strip = (f'<table {TBL} width="100%" style="margin:10px 0 0 0"><tr><td align="right">{button(v["link"], "Open in Outlook", False)}</td></tr></table>'
+    strip = (f'<table {TBL} width="100%" style="margin:10px 0 0 0"><tr><td align="right">{button(v["link"], "Outlook", False)}</td></tr></table>'
              if v['link'] else '')
     return (f'<table {TBL} width="100%" style="margin:0 0 12px 0;background:{SURF};border:1px solid {LINE};border-radius:16px"><tr><td style="padding:14px 18px 12px 18px">'
             f'<table {TBL} width="100%"><tr><td width="46" valign="top"><table {TBL}><tr><td align="center" valign="middle" width="30" height="30" '
-            f'style="width:30px;height:30px;border:2px solid {fg};border-radius:17px;background:{bg};color:{fg};font-size:14px;font-weight:bold">{n}</td></tr></table></td>'
+            f'style="width:30px;height:30px;border:2px solid {fg};border-radius:8px;background:{bg};color:{fg};font-size:14px;font-weight:bold">{n}</td></tr></table></td>'
             f'<td valign="top"><b style="font-size:17px;line-height:22px;color:{INK}">{co.esc(v["who"])}</b>{tags}<br><span style="font-size:13.5px;color:{MUTED}">{co.esc(v["subject"])}</span></td>'
             f'<td align="right" valign="top">{pill(v["days"], v["tone"])}</td></tr></table>'
-            f'<table {TBL} width="100%" style="margin:12px 0 8px 0"><tr><td style="background:{SUNK};border-left:4px solid {fg};padding:9px 14px">'
+            f'<table {TBL} width="100%" style="margin:12px 0 8px 0"><tr><td style="background:{SUNK};border-left:4px solid {fg};border-radius:14px;padding:9px 14px">'
             f'<span class="lab">{E(v["ask_label"])}</span><br><b style="font-size:17px;line-height:23px;color:{INK}">{co.esc(v["ask"])}</b></td></tr></table>'
             f'<p style="margin:0 0 10px 0;font-size:13.5px;line-height:20px;color:{MUTED}">{line}</p>'
             f'<table {TBL} width="100%" style="border:1px solid {LINE};border-radius:12px"><tr>{cells}</tr>{upd}</table>'
@@ -73,11 +77,12 @@ def card_html(n, key, v):
 def kpi_html(tiles):
     cells = []
     for t in tiles:
-        fg = TONE[t['tone']][0] if t['value'] else MUTED
+        fg = TONE[t['tone']][0]
+        num = INK if t['value'] else MUTED
         unit = f' <span style="font-size:12px;font-weight:bold;color:{MUTED}">{E(t["unit"])}</span>' if t['unit'] else ''
-        cells.append(f'<td class="kpi-td" width="25%" valign="top" style="padding:0 8px 0 0"><table {TBL} width="100%" style="background:{SURF};border:1px solid {LINE};border-left:4px solid {fg};border-radius:12px">'
-                     f'<tr><td style="padding:10px 12px 0 12px"><span class="lab">{E(t["label"])}</span></td></tr>'
-                     f'<tr><td style="padding:0 12px 10px 12px;font-size:28px;line-height:34px;font-weight:bold;color:{INK}">{t["value"]}{unit}</td></tr></table></td>')
+        cells.append(f'<td class="kpi-td" width="25%" valign="top" style="padding:0 8px 0 0"><table {TBL} width="100%" style="background:{SURF};border:1px solid {LINE};border-left:4px solid {fg};border-radius:16px">'
+                     f'<tr><td style="padding:10px 12px 0 12px"><span class="lab" style="letter-spacing:.5px;white-space:nowrap">{E(t["label"])}</span></td></tr>'
+                     f'<tr><td style="padding:0 12px 10px 12px;font-size:28px;line-height:34px;font-weight:bold;color:{num}">{t["value"]}{unit}</td></tr></table></td>')
     return f'<table {TBL} width="100%" style="margin:0 0 6px 0"><tr>{"".join(cells)}</tr></table>'
 
 
@@ -136,10 +141,10 @@ def page(c):
     if c['meet']:
         body.append(sec_head('Meeting prep', len(c['meet']), 'blue') + meeting_html(c['meet']))
     vips = ''.join(vip(x) for x in c['vip'])
-    live = '' if c['empty'] else button(co.LIVE_LINK, 'Open in Glean Agent', True)
+    live = '' if c['empty'] else button(co.LIVE_LINK, 'Glean Agent', True)
     sub = f'{E(c["as_of"])}. {E(c["headline"])}'.strip()
-    hl = (f'<table {TBL} width="100%" style="margin:0 0 14px 0;background:{SURF};border:1px solid {LINE};border-radius:14px"><tr><td style="padding:12px 16px;font-size:14px;color:{INK}">'
-          f'<span class="lab">Highlights</span><br>{co.esc(c["highlights"])}</td></tr></table>') if co.has(c['highlights']) else ''
+    hl = (f'<table {TBL} width="100%" style="margin:0 0 14px 0;background:{SURF};border:1px solid {LINE};border-radius:14px"><tr><td style="padding:12px 16px">'
+          f'<span class="lab">Highlights</span><br>{"".join(vip(p) for p in co.highlight_pills(c["highlights"]))}</td></tr></table>') if co.has(c['highlights']) else ''
     notes = ''.join(f'<p style="margin:0 0 6px 0;font-size:13px;color:{MUTED}">{co.esc(x)}</p>' for x in c['notes'])
     foot = f'<div style="margin-top:28px;border-top:1px solid {LINE};padding-top:14px;font-size:13px;line-height:19px;color:{MUTED}">{notes}{E(c["summary"])}</div>' if (notes or co.has(c['summary'])) else ''
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'

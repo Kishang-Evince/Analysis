@@ -62,17 +62,41 @@ class EmailPage(unittest.TestCase):
             self.assertRegex(self.html, rf'{label}</span></td></tr><tr><td[^>]*>{value}')
         self.assertNotIn('href="#', self.html)
 
+    def test_buttons_never_wrap(self):
+        self.assertRegex(self.html, r'<a [^>]*white-space:nowrap[^>]*>Glean Agent &#8599;</a>')
+
+    def test_divider_lines_sit_in_the_vertical_middle_of_the_pill(self):
+        line = ('valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>'
+                '<td style="border-top:2px solid #B3261E;font-size:1px;line-height:1px">&nbsp;</td></tr></table></td>')
+        self.assertEqual(self.html.count(line), 2)
+
+    def test_divider_pill_sits_left_after_a_short_line_like_the_board(self):
+        self.assertIn('<td width="20" valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td style="border-top:2px solid #B3261E', self.html)
+        self.assertNotIn('<td width="50%"', self.html)
+
+    def test_card_number_is_a_square_with_an_8px_radius(self):
+        self.assertIn('border:2px solid #343CED;border-radius:8px;background:#ECEDFE;color:#343CED;font-size:14px', self.html)
+
+    def test_kpi_tiles_match_the_card_radius_and_keep_labels_on_one_line(self):
+        self.assertEqual(self.html.count('border-left:4px solid #B3261E;border-radius:16px'), 2)
+        self.assertIn('<span class="lab" style="letter-spacing:.5px;white-space:nowrap">Must do overdue</span>', self.html)
+
+    def test_a_zero_kpi_tile_keeps_its_tone_bar_and_greys_only_the_number(self):
+        _, html, _ = run_email(board(waiting=[]))
+        self.assertIn('border-left:4px solid #84440B;border-radius:16px', html)
+        self.assertRegex(html, r'Overdue sent asks</span></td></tr><tr><td[^>]*color:#727272">0<')
+
     def test_the_email_has_a_per_card_outlook_link_when_the_card_has_one(self):
         # only the first must-do card is given a link in board(); every other seeded card has none
         self.assertIn('href="https://outlook.office.com/mail/a"', self.html)
-        self.assertEqual(self.html.count('Open in Outlook'), 1)
+        self.assertEqual(self.html.count('>Outlook &#8599;</a>'), 1)
 
     def test_no_outlook_link_on_a_card_without_one(self):
         _, html, _ = run_email(board(must=[card(link='')]))
-        self.assertNotIn('Open in Outlook', html)
+        self.assertNotIn('>Outlook &#8599;</a>', html)
 
     def test_live_board_button_and_no_ignore_controls(self):
-        self.assertEqual(self.html.count('Open in Glean Agent'), 1)
+        self.assertEqual(self.html.count('>Glean Agent'), 1)
         self.assertEqual(self.html.count('app.glean.com'), 1)
         for gone in ('>Ignore<', 'Select all', 'Select this section', 'Ignored this session', 'type="checkbox"'):
             self.assertNotIn(gone, self.html)
@@ -82,6 +106,13 @@ class EmailPage(unittest.TestCase):
             self.assertIn(label, self.html)
         self.assertIn('Original: O1 · Latest: L1', self.html)
         self.assertIn('Follow-up', self.html)
+
+    def test_why_and_due_stay_one_line_joined_by_a_bullet(self):
+        self.assertIn('Why:</b> Direct ask. &middot; <b style="color:#1B1B1B">Due:</b> Oct 16, 2026 (Fri), passed</p>', self.html)
+
+    def test_outlook_button_sits_in_the_bottom_strip_not_the_header(self):
+        self.assertRegex(self.html, r'<span style="display:inline-block;background:#FFE7DE[^>]*>7 days</span></td></tr></table>')
+        self.assertRegex(self.html, r'</table><table[^>]*><tr><td align="right"><a href="https://outlook\.office\.com/mail/a"')
 
     def test_sections_commitments_meeting_notes(self):
         for t in ('Must do today', 'Waiting on others', 'Review quickly', 'Commitments', 'Meeting prep', 'Ship the deck', 'Weekly sync', 'A note.'):
@@ -135,7 +166,7 @@ class Variants(unittest.TestCase):
         proc, html, _ = run_email(empty)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn('All clear for the rest of today.', html)
-        for gone in ('Must do overdue', 'Open in Glean Agent'):
+        for gone in ('Must do overdue', '>Glean Agent'):
             self.assertNotIn(gone, html)
 
     def test_weekly_is_rejected(self):

@@ -88,6 +88,12 @@ class Views(unittest.TestCase):
         self.assertEqual(co.vip_pills('VIP: dana | VIP: alice'), ['VIP: dana', 'VIP: alice'])
         self.assertEqual(co.vip_pills(''), [])
 
+    def test_highlight_pills_split_on_sentences(self):
+        self.assertEqual(co.highlight_pills('VIP: Dana Whitfield, 2 items. Topic renewal: 1 item.'),
+                          ['VIP: Dana Whitfield, 2 items', 'Topic renewal: 1 item'])
+        self.assertEqual(co.highlight_pills(''), [])
+        self.assertEqual(co.highlight_pills('One highlight only.'), ['One highlight only'])
+
     def test_vip_pills_split_without_bar_separators(self):
         # the agent sometimes writes the entries run together with no " | " between them
         self.assertEqual(co.vip_pills('VIP: dana VIP: alice TOPIC: pricing sheet TOPIC: Expense'),

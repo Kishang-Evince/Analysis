@@ -218,6 +218,8 @@ def apply_marks(data, mail):
                 if any(is_marked(m) for m in msgs if m is not newest) and NEW_REPLY not in co.text(c.get('why')):
                     c['why'] = (co.text(c.get('why')).rstrip() + ' ' if has(c.get('why')) else '') + NEW_REPLY
                     labeled += 1
+                if not co.https_link(c.get('link')) and co.https_link(newest.get('webLink')):
+                    c['link'] = co.https_link(newest.get('webLink'))
             kept.append(c)
         if key in data:
             data[key] = kept
@@ -335,6 +337,7 @@ def main(argv):
             print(refusal)
             print('The board was not drawn. Fix the rows above in board.json and classified.json, then run this command again.')
             return 3
+    filled = False
     try:
         with open(source, encoding='utf-8') as f:
             data = json.load(f)
@@ -342,7 +345,9 @@ def main(argv):
             data['asOf'] = co.today_str()
         if mode == 'chat':
             mail = load_mail(mail_glob())
+            before = copy.deepcopy(data)
             data, labeled, dropped = apply_marks(data, mail)
+            filled = data != before
             if op == 'ignore':
                 data, missing = apply_ignore(data, parse_numbers(opval, 'ignore'))
                 if missing:
@@ -366,7 +371,7 @@ def main(argv):
     os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
     with open(target, 'w', encoding='utf-8', newline='') as f:
         f.write(html)
-    if mode == 'chat' and (op or summary.get('labeled') or summary.get('dropped')):
+    if mode == 'chat' and (op or filled or summary.get('labeled') or summary.get('dropped')):
         with open(source, 'w', encoding='utf-8', newline='') as f:
             json.dump(data, f, ensure_ascii=False)
     print(json.dumps(summary, ensure_ascii=False, separators=(',', ':')))

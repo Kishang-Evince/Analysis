@@ -14,6 +14,7 @@ NEW_REPLY = 'New reply since ignored.'
 NO_BRIDGE = 'The buttons need the Glean chat. Type Ignore N instead.'
 OUT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h7v7M13 3 5 11"/></svg>'
 DOT = {'bad': 'var(--bad)', 'warn': 'var(--warn)', 'teal': 'var(--teal)', 'blue': 'var(--accent)'}
+TONE_SOFT = {'bad': 'var(--bad-soft)', 'warn': 'var(--warn-soft)', 'teal': 'var(--teal-soft)', 'blue': 'var(--accent-soft)'}
 E = co.escape
 
 
@@ -31,15 +32,19 @@ def pill(label, cls=''):
 
 
 def sec_head(key, title, count, tone, select=True):
-    dot = f'<span class="dot" style="background:{DOT[tone]}"></span>'
-    pick = f'<span class="grow"></span><button class="linkbtn" type="button" data-selsec="{key}">Select this section</button>' if select else ''
-    return f'<div class="sec" id="sec-{key}">{dot}<h2>{E(title)}</h2>{pill(count)}{pick}</div>'
+    lead = f'<span class="secline lead" style="border-top:2px solid {DOT[tone]}"></span>'
+    tail = f'<span class="secline" style="border-top:2px solid {DOT[tone]}"></span>'
+    style = f'background:{TONE_SOFT[tone]};color:{DOT[tone]}'
+    label = f'{E(title)} &middot; {count}'
+    badge = (f'<button class="secpill" type="button" data-selsec="{key}" style="{style}" title="Select every card in this section to ignore">{label}</button>'
+             if select else f'<span class="secpill" style="{style}">{label}</span>')
+    return f'<div class="sec" id="sec-{key}">{lead}{badge}{tail}</div>'
 
 
 def card_html(n, key, v):
     wait = ' wait' if key == 'waiting' else ''
     tags = ''.join(pill(t, 'vip') for t in v['tags'])
-    line = ' '.join(f'<b>{E(k)}:</b> {why_html(val) if k == "Why" else co.esc(val)}' for k, val in v['line'] if co.has(val))
+    line = ' &middot; '.join(f'<b>{E(k)}:</b> {why_html(val) if k == "Why" else co.esc(val)}' for k, val in v['line'] if co.has(val))
     grid = ''.join(f'<div><span class="lab">{E(k)}</span><b>{co.esc(val)}</b></div>' for k, val in v['grid'])
     upd = f'<div class="full"><span class="lab">Updates</span><span class="v">{E(v["updates"])}</span></div>' if v['updates'] else ''
     link = (f'<a class="btn sm" href="{E(v["link"])}" target="_blank" rel="noopener noreferrer">Open in Outlook {OUT}</a>' if v['link'] else '')
@@ -139,7 +144,8 @@ def page(c):
         f'<span class="count"><b id="cnt">0</b> of <span id="tot">{c["total"]}</span> selected</span><span class="spacer"></span>'
         '<button class="btn danger" type="button" id="go" disabled>Ignore selected</button>'
         '<span class="hint">Tick the cards you do not need, then press Ignore selected.</span></div>')
-    hl = f'<div class="crow"><div class="main"><span class="lab">Highlights</span>{co.esc(c["highlights"])}</div></div>' if co.has(c['highlights']) else ''
+    hl = (f'<div class="crow"><div class="main"><span class="lab">Highlights</span>'
+          f'{"".join(pill(p, "vip") for p in co.highlight_pills(c["highlights"]))}</div></div>') if co.has(c['highlights']) else ''
     notes = ''.join(f'<p class="line">{co.esc(x)}</p>' for x in c['notes']) + (f'<p class="line">Ignored items hidden: {c["hidden"]}</p>' if c['hidden'] else '')
     foot = f'<div class="foot">{notes}{E(c["summary"])}</div>' if (notes or co.has(c['summary'])) else ''
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
