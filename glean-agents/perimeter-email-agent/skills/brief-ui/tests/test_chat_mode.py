@@ -122,9 +122,9 @@ class ChatPage(unittest.TestCase):
 
     def test_every_card_item_follows_its_section_colour(self):
         _, html, _, _ = run_chat(board(waitingYou=[card(subject='Reply')], review=[card(subject='Glance')]))
-        for key, tone in (('must', 'bad'), ('waitingYou', 'warn'), ('waiting', 'teal'), ('review', 'blue')):
+        for key, tone in (('must', 'bad'), ('waitingYou', 'warn'), ('waiting', 'teal'), ('review', 'green')):
             self.assertRegex(html, rf'<article class="card" data-n="\d+" data-sec="{key}"[^>]*data-tone="{tone}"')
-            self.assertIn(f'.card[data-tone="{tone}"]{{--tc:var(--{"accent" if tone == "blue" else tone});--tcs:var(--{"accent" if tone == "blue" else tone}-soft)}}', html)
+            self.assertIn(f'.card[data-tone="{tone}"]{{--tc:var(--{tone});--tcs:var(--{tone}-soft)}}', html)
         self.assertIn('.rank{flex:none;width:34px;height:34px;border-radius:10px;border:2px solid var(--tc);background:var(--tcs);color:var(--tc);', html)
         self.assertIn('border-left:4px solid var(--tc)', html)
         self.assertIn('details.more summary{cursor:pointer;color:var(--tc);', html)
@@ -139,7 +139,7 @@ class ChatPage(unittest.TestCase):
         self.assertNotIn('live board', self.html.lower())
         self.assertNotIn('Glean Agent', self.html)
         self.assertIn('<details class="more">', self.html)
-        self.assertIn('Original: O1 · Latest: L1', self.html)
+        self.assertIn('<div class="upd"><div><b>Original</b><span>O1</span></div><div><b>Latest</b><span>L1</span></div></div>', self.html)
 
     def test_commitments_and_meeting_prep_are_cards_not_markdown(self):
         self.assertIn('Ship the deck', self.html)
@@ -168,6 +168,49 @@ class ChatPage(unittest.TestCase):
         self.assertIn('GleanBridge', self.html)
         self.assertIn("'Ignore '+ns.join(',')", self.html)
         self.assertIn("'Undo '", self.html)
+
+
+class MeetingColour(unittest.TestCase):
+    def test_meeting_cards_follow_the_pink_section_colour(self):
+        _, html, _, _ = run_chat(board(meetings=dict(entries=['Weekly sync, 10am\n- open point'], unsummarized=[])))
+        self.assertIn('<div class="crow meetrow"><span class="badge meet">1</span>', html)
+        self.assertIn('.badge.meet{background:var(--pink-soft);color:var(--pink);border:2px solid var(--pink);border-radius:10px}', html)
+        self.assertIn('.meetrow:hover{border-color:var(--pink)}', html)
+
+
+class MeetingLink(unittest.TestCase):
+    def test_a_meeting_with_a_thread_link_is_one_click_to_the_email(self):
+        _, html, _, _ = run_chat(board(meetings=dict(entries=['Weekly sync, 10am\n- open point\nLink: https://outlook.office.com/mail/t1',
+                                                              'Standup, 9am'], unsummarized=[])))
+        self.assertIn('<a class="stretch" href="https://outlook.office.com/mail/t1" target="_blank" rel="noopener noreferrer">Weekly sync</a>', html)
+        self.assertEqual(html.count('class="stretch"'), 1)
+        self.assertNotIn('Link: https', html)
+        self.assertIn('.meetrow{position:relative}', html)
+        self.assertIn('.stretch::after{content:"";position:absolute;inset:0}', html)
+
+
+class SectionHeader(unittest.TestCase):
+    def test_header_reads_count_then_title_and_the_recount_targets_the_count(self):
+        _, html, _, _ = run_chat(board())
+        self.assertIn('<span class="n">3</span> &middot; Must do today</button>', html)
+        self.assertNotIn('Must do today &middot;', html)
+        with open(os.path.join(HERE, '..', 'assets', 'chat.js'), encoding='utf-8') as f:
+            js = f.read()
+        self.assertIn("$('.n',h)", js)
+        self.assertNotIn("$('.pill',h)", js)
+
+
+class Highlights(unittest.TestCase):
+    def block(self, text):
+        _, html, _, _ = run_chat(board(highlights=text))
+        return html.split('Highlights')[1].split('</div></div>')[0]
+
+    def test_every_point_is_a_bullet_even_a_single_one(self):
+        for text, n in (('One thing matters.', 1), ('Dana needs the deck. Bob needs a quote.', 2),
+                        ('Dana needs the deck. Bob needs a quote. Carol waits.', 3)):
+            b = self.block(text)
+            self.assertEqual(b.count('<li'), n)
+            self.assertNotIn('class="pill', b)
 
 
 class LeftOut(unittest.TestCase):

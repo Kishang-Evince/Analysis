@@ -22,7 +22,7 @@
     var max=function(l){return l.reduce(function(m,c){return Math.max(m,+c.dataset.days||0);},0);};
     $$('[data-calc]').forEach(function(e){var k=e.dataset.calc.split(':'),v=k[0]==='due'?cards.filter(function(c){return c.dataset.due===k[1];}).length:k[0]==='sec'?by(k[1]).length:max(by(k[1]));
       e.textContent=v;var t=e.closest('.kpi');if(t)t.classList.toggle('zero',!v);});
-    KEYS.forEach(function(k){var h=document.getElementById('sec-'+k);if(!h)return;var n=by(k).length;h.hidden=!n;var p=$('.pill',h);if(p)p.textContent=n;});
+    KEYS.forEach(function(k){var h=document.getElementById('sec-'+k);if(!h)return;var n=by(k).length;h.hidden=!n;var p=$('.n',h);if(p)p.textContent=n;});
     $$('.kpi').forEach(function(a){var t=document.getElementById(a.dataset.jump);a.classList.toggle('nolink',!t||t.hidden);});
   }
   // The card goes into the Ignored grid at once and the tiles recount. The tile says Ignoring until the agent draws the board again.

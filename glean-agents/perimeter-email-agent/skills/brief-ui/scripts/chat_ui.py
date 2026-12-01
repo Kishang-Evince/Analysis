@@ -13,8 +13,8 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets'
 NEW_REPLY = 'New reply since ignored.'
 NO_BRIDGE = 'The buttons need the Glean chat. Type Ignore N instead.'
 OUT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h7v7M13 3 5 11"/></svg>'
-DOT = {'bad': 'var(--bad)', 'warn': 'var(--warn)', 'teal': 'var(--teal)', 'blue': 'var(--accent)'}
-TONE_SOFT = {'bad': 'var(--bad-soft)', 'warn': 'var(--warn-soft)', 'teal': 'var(--teal-soft)', 'blue': 'var(--accent-soft)'}
+DOT = {'bad': 'var(--bad)', 'warn': 'var(--warn)', 'teal': 'var(--teal)', 'blue': 'var(--accent)', 'green': 'var(--green)', 'plum': 'var(--plum)', 'pink': 'var(--pink)'}
+TONE_SOFT = {'bad': 'var(--bad-soft)', 'warn': 'var(--warn-soft)', 'teal': 'var(--teal-soft)', 'blue': 'var(--accent-soft)', 'green': 'var(--green-soft)', 'plum': 'var(--plum-soft)', 'pink': 'var(--pink-soft)'}
 E = co.escape
 SEC_TONE = {k: tone for k, _, tone in co.SECTIONS}
 
@@ -36,7 +36,7 @@ def sec_head(key, title, count, tone, select=True):
     lead = f'<span class="secline lead" style="border-top:2px solid {DOT[tone]}"></span>'
     tail = f'<span class="secline" style="border-top:2px solid {DOT[tone]}"></span>'
     style = f'background:{TONE_SOFT[tone]};color:{DOT[tone]}'
-    label = f'{E(title)} &middot; {count}'
+    label = f'<span class="n">{count}</span> &middot; {E(title)}'
     badge = (f'<button class="secpill" type="button" data-selsec="{key}" style="{style}" title="Select every card in this section to ignore">{label}</button>'
              if select else f'<span class="secpill" style="{style}">{label}</span>')
     return f'<div class="sec" id="sec-{key}">{lead}{badge}{tail}</div>'
@@ -46,7 +46,8 @@ def card_html(n, key, v):
     tags = ''.join(pill(t, 'vip') for t in v['tags'])
     line = ' &middot; '.join(f'<b>{E(k)}:</b> {why_html(val) if k == "Why" else co.esc(val)}' for k, val in v['line'] if co.has(val))
     grid = ''.join(f'<div><span class="lab">{E(k)}</span><b>{co.esc(val)}</b></div>' for k, val in v['grid'])
-    upd = f'<div class="full"><span class="lab">Updates</span><span class="v">{E(v["updates"])}</span></div>' if v['updates'] else ''
+    upd = (f'<div class="full"><span class="lab">Updates</span><div class="upd">'
+           + ''.join(f'<div><b>{E(k)}</b><span>{co.esc(val)}</span></div>' for k, val in v['updates']) + '</div></div>') if v['updates'] else ''
     link = (f'<a class="btn sm" href="{E(v["link"])}" target="_blank" rel="noopener noreferrer">Open in Outlook {OUT}</a>' if v['link'] else '')
     return (f'<article class="card" data-n="{n}" data-sec="{key}" data-days="{v["n"]}" data-due="{v["due_state"]}" data-tone="{SEC_TONE[key]}"><div class="body"><div class="top">'
             f'<span class="rank" title="Card {n}. You can also type: Ignore {n}">{n}</span>'
@@ -90,7 +91,8 @@ def meeting_html(ms):
     for m in ms:
         notes = ('<ul class="prep">' + ''.join(f'<li>{E(x)}</li>' for x in m['notes']) + '</ul>') if m['notes'] else ''
         flagp = '<div class="st"><span class="days ok">Not summarized</span></div>' if m['pending'] else ''
-        out.append(f'<div class="crow"><span class="badge meet">{m["rank"]}</span><div class="main"><b>{co.esc(m["title"])}</b>'
+        title = (f'<a class="stretch" href="{E(m["link"])}" target="_blank" rel="noopener noreferrer">{co.esc(m["title"])}</a>' if m['link'] else co.esc(m['title']))
+        out.append(f'<div class="crow meetrow"><span class="badge meet">{m["rank"]}</span><div class="main"><b>{title}</b>'
                    f'<div class="meta">{E(m["time"])}</div>{notes}</div>{flagp}</div>')
     return ''.join(out)
 
@@ -134,9 +136,9 @@ def page(c):
         if items:
             body.append(sec_head(key, title, len(items), tone) + ''.join(card_html(n, key, v) for n, v in items))
     if c['commit']:
-        body.append(sec_head('commit', 'Commitments', len(c['commit']), 'blue', False) + commit_html(c['commit']))
+        body.append(sec_head('commit', 'Commitments', len(c['commit']), 'plum', False) + commit_html(c['commit']))
     if c['meet']:
-        body.append(sec_head('meet', 'Meeting prep', len(c['meet']), 'blue', False) + meeting_html(c['meet']))
+        body.append(sec_head('meet', 'Meeting prep', len(c['meet']), 'pink', False) + meeting_html(c['meet']))
     vips = ''.join(pill(x, 'vip') for x in c['vip'])
     live = ''  # the chat board is already in Glean, so there is no link to it, the cards link to Outlook instead
     toolbar = '' if c['empty'] else (
@@ -144,8 +146,9 @@ def page(c):
         f'<span class="count"><b id="cnt">0</b> of <span id="tot">{c["total"]}</span> selected</span><span class="spacer"></span>'
         '<button class="btn danger" type="button" id="go" disabled>Ignore selected</button>'
         '<span class="hint">Tick the cards you do not need, then press Ignore selected.</span></div>')
-    hl = (f'<div class="crow"><div class="main"><span class="lab">Highlights</span>'
-          f'{"".join(pill(p, "vip") for p in co.highlight_pills(c["highlights"]))}</div></div>') if co.has(c['highlights']) else ''
+    pts = co.highlight_points(c['highlights'])
+    hl_body = f'<ul class="hl">{"".join(f"<li>{E(p)}</li>" for p in pts)}</ul>'
+    hl = f'<div class="crow"><div class="main"><span class="lab">Highlights</span>{hl_body}</div></div>' if co.has(c['highlights']) else ''
     notes = ''.join(f'<p class="line">{co.esc(x)}</p>' for x in c['notes']) + (f'<p class="line">Ignored items hidden: {c["hidden"]}</p>' if c['hidden'] else '')
     foot = f'<div class="foot">{notes}{E(c["summary"])}</div>' if (notes or co.has(c['summary'])) else ''
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'

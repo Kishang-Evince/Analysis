@@ -85,9 +85,11 @@ class Views(unittest.TestCase):
         self.assertEqual(co.inbound_view(card(link='javascript:alert(1)'), 'Oct 23, 2026')['link'], '')
         self.assertEqual(co.waiting_view(dict(recipients='B', link='http://x')) ['link'], '')
 
-    def test_updates_fold_into_one_line_without_empty_fields(self):
-        self.assertEqual(co.inbound_view(card(more='M1', also='A1'), 'Oct 23, 2026')['updates'], 'Original: Oct 15 · Latest: Oct 16 · More: M1 · Also: A1')
-        self.assertEqual(co.inbound_view(card(original='', latest='L9'), 'Oct 23, 2026')['updates'], 'Latest: L9')
+    def test_updates_are_labelled_rows_without_empty_fields(self):
+        self.assertEqual(co.inbound_view(card(more='M1', also='A1'), 'Oct 23, 2026')['updates'],
+                         [('Original', 'Oct 15'), ('Latest', 'Oct 16'), ('More', 'M1'), ('Also', 'A1')])
+        self.assertEqual(co.inbound_view(card(original='', latest='L9'), 'Oct 23, 2026')['updates'], [('Latest', 'L9')])
+        self.assertEqual(co.inbound_view(card(original='', latest=''), 'Oct 23, 2026')['updates'], [])
 
     def test_waiting_view(self):
         v = co.waiting_view(dict(recipients='Bob Singh', subject='Quote', daysWaiting=3, asked='Send it.', sent='Oct 20', staleness='Aging', followUp='Nudge.'))
@@ -102,15 +104,22 @@ class Views(unittest.TestCase):
         self.assertEqual((m[0]['title'], m[0]['time'], m[0]['notes']), ('Weekly sync', '10am', ['open point']))
         self.assertTrue(m[1]['pending'])
 
+    def test_meeting_link_line_becomes_the_card_link_and_is_not_a_note(self):
+        m = co.meeting_views({'entries': ['Weekly sync, 10am\n- open point\nLink: https://outlook.office.com/mail/t1',
+                                          'Standup, 9am\nLink: javascript:x', 'Retro, 4pm\n- note'], 'unsummarized': []})
+        self.assertEqual((m[0]['link'], m[0]['notes']), ('https://outlook.office.com/mail/t1', ['open point']))
+        self.assertEqual((m[1]['link'], m[1]['notes']), ('', []))
+        self.assertEqual(m[2]['link'], '')
+
     def test_vip_pills_split_on_bar(self):
         self.assertEqual(co.vip_pills('VIP: dana | VIP: alice'), ['VIP: dana', 'VIP: alice'])
         self.assertEqual(co.vip_pills(''), [])
 
-    def test_highlight_pills_split_on_sentences(self):
-        self.assertEqual(co.highlight_pills('VIP: Dana Whitfield, 2 items. Topic renewal: 1 item.'),
+    def test_highlight_points_split_on_sentences(self):
+        self.assertEqual(co.highlight_points('VIP: Dana Whitfield, 2 items. Topic renewal: 1 item.'),
                           ['VIP: Dana Whitfield, 2 items', 'Topic renewal: 1 item'])
-        self.assertEqual(co.highlight_pills(''), [])
-        self.assertEqual(co.highlight_pills('One highlight only.'), ['One highlight only'])
+        self.assertEqual(co.highlight_points(''), [])
+        self.assertEqual(co.highlight_points('One highlight only.'), ['One highlight only'])
 
     def test_vip_pills_split_without_bar_separators(self):
         # the agent sometimes writes the entries run together with no " | " between them

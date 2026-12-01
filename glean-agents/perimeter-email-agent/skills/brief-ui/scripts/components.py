@@ -16,7 +16,7 @@ SECTIONS = (
     ('must', 'Must do today', 'bad'),
     ('waitingYou', 'Waiting on your response', 'warn'),
     ('waiting', 'Waiting on others', 'teal'),
-    ('review', 'Review quickly', 'blue'),
+    ('review', 'Review quickly', 'green'),
 )
 MONTHS = {m: i + 1 for i, m in enumerate(('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'))}
 # Link of the button "Open the live board in Glean". Opens the agent run page.
@@ -141,10 +141,9 @@ def tags(c):
 
 
 def updates_text(c):
-    """Original, Latest, More and Also folded into one line. Empty fields are left out."""
-    bits = [f'{label}: {text(c.get(key)).strip()}' for label, key in
+    """Original, Latest, More and Also as (label, value) rows, one per line on the page. Empty fields are left out."""
+    return [(label, text(c.get(key)).strip()) for label, key in
             (('Original', 'original'), ('Latest', 'latest'), ('More', 'more'), ('Also', 'also')) if has(c.get(key))]
-    return ' · '.join(bits)
 
 
 def inbound_view(c, as_of):
@@ -182,9 +181,14 @@ def meeting_views(m):
     for pending, entries in ((False, m['entries']), (True, m['unsummarized'])):
         for entry in entries:
             first, *rest = text(entry).split('\n')
+            link = ''
+            for line in list(rest):
+                if line.strip().lower().startswith('link:'):
+                    link = https_link(line.strip()[5:])
+                    rest.remove(line)
             cut = first.rfind(', ')
             title, when = (first, '') if cut == -1 else (first[:cut], first[cut + 2:])
-            out.append({'rank': len(out) + 1, 'title': demark(title), 'time': demark(when), 'notes': [demark(x) for x in rest if demark(x).strip()], 'pending': pending})
+            out.append({'rank': len(out) + 1, 'title': demark(title), 'time': demark(when), 'notes': [demark(x) for x in rest if demark(x).strip()], 'pending': pending, 'link': link})
     return out
 
 
@@ -201,8 +205,8 @@ def excluded_views(data):
              'reason': text(r.get('reason')), 'link': https_link(r.get('link'))} for r in rows if isinstance(r, dict)]
 
 
-def highlight_pills(line):
-    """Split the Highlights sentence into one tag per clause, for the same pill style as the VIP and topic tags."""
+def highlight_points(line):
+    """Split the Highlights sentence into one point per clause. Every point is shown as a bullet."""
     return [s.strip().rstrip('.') for s in text(line).split('. ') if s.strip()]
 
 

@@ -14,7 +14,7 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets'
 E = co.escape
 SEC_TONE = {k: tone for k, _, tone in co.SECTIONS}
 INK, MUTED, LINE, SUNK, SURF = '#1B1B1B', '#727272', '#E5E5E5', '#F0F0F0', '#FFFFFF'
-TONE = {'bad': ('#B3261E', '#FFE7DE'), 'warn': ('#84440B', '#FFEFB4'), 'teal': ('#0A5C8A', '#D4EFFF'), 'blue': ('#343CED', '#ECEDFE'),
+TONE = {'bad': ('#B3261E', '#FFE7DE'), 'warn': ('#84440B', '#FFEFB4'), 'teal': ('#0A5C8A', '#D4EFFF'), 'blue': ('#343CED', '#ECEDFE'), 'green': ('#4D6A00', '#EDF8C0'), 'plum': ('#4A3FC2', '#E4DEFF'), 'pink': ('#A3245F', '#FFE0EE'),
         'late': ('#B3261E', '#FFE7DE'), 'mid': ('#84440B', '#FFEFB4'), 'ok': (MUTED, SUNK)}
 TBL = 'role="presentation" cellpadding="0" cellspacing="0"'
 
@@ -44,7 +44,7 @@ def button(url, label, primary):
 def sec_head(title, count, tone):
     fg, bg = TONE[tone]
     label = f'<span style="display:inline-block;background:{bg};color:{fg};font-size:15px;font-weight:bold;letter-spacing:.04em;' \
-            f'text-transform:uppercase;padding:7px 18px;border-radius:99px;white-space:nowrap">{E(title)} &middot; {count}</span>'
+            f'text-transform:uppercase;padding:7px 18px;border-radius:99px;white-space:nowrap">{count} &middot; {E(title)}</span>'
     line = (f'valign="middle"><table {TBL} width="100%"><tr>'
             f'<td style="border-top:2px solid {fg};font-size:1px;line-height:1px">&nbsp;</td></tr></table></td>')
     return (f'<table {TBL} width="100%" style="margin:26px 0 12px 0"><tr><td width="20" {line}'
@@ -58,7 +58,10 @@ def card_html(n, key, v):
     cells = ''.join(f'<td class="g4" width="25%" valign="top" style="padding:8px 10px"><span class="lab">{E(k)}</span><br>'
                      f'<span style="font-size:14px;font-weight:bold;color:{INK}">{co.esc(val)}</span></td>' for k, val in v['grid'])
     upd = (f'<tr><td colspan="4" style="padding:8px 10px;border-top:1px solid {LINE}"><span class="lab">Updates</span><br>'
-           f'<span style="font-size:13px;color:{INK}">{E(v["updates"])}</span></td></tr>') if v['updates'] else ''
+           f'<table {TBL} width="100%" style="margin:4px 0 0 0">'
+           + ''.join(f'<tr><td width="76" valign="top" style="padding:2px 8px 2px 0;font-size:12.5px;color:{MUTED}"><b style="color:{MUTED}">{E(k)}</b></td>'
+                     f'<td valign="top" style="padding:2px 0;font-size:13.5px;line-height:19px;color:{INK}"><span style="color:{INK}">{co.esc(val)}</span></td></tr>' for k, val in v['updates'])
+           + '</table></td></tr>') if v['updates'] else ''
     strip = (f'<table {TBL} width="100%" style="margin:10px 0 0 0"><tr><td align="right">{button(v["link"], "Outlook", False)}</td></tr></table>'
              if v['link'] else '')
     return (f'<table {TBL} width="100%" style="margin:0 0 12px 0;background:{SURF};border:1px solid {LINE};border-radius:16px"><tr><td style="padding:14px 18px 12px 18px">'
@@ -107,9 +110,11 @@ def meeting_html(ms):
     for m in ms:
         notes = ('<ul style="margin:6px 0 0 0;padding:0 0 0 18px;font-size:13.5px;color:' + INK + '">' + ''.join(f'<li style="margin:0 0 3px 0">{E(x)}</li>' for x in m['notes']) + '</ul>') if m['notes'] else ''
         flag = pill('Not summarized') if m['pending'] else ''
+        title = (f'<a href="{E(m["link"])}" target="_blank" rel="noopener noreferrer" style="color:{INK};text-decoration:none">{co.esc(m["title"])}</a>' if m['link'] else co.esc(m['title']))
+        flag += button(m['link'], 'Outlook', False) if m['link'] else ''
         out.append(f'<table {TBL} width="100%" style="margin:0 0 10px 0;background:{SURF};border:1px solid {LINE};border-radius:14px"><tr><td style="padding:12px 16px">'
-                   f'<table {TBL} width="100%"><tr><td width="46" valign="top"><table {TBL}><tr><td align="center" valign="middle" width="30" height="30" style="width:30px;height:30px;border:2px solid #343CED;border-radius:17px;background:#ECEDFE;color:#343CED;font-size:13px;font-weight:bold">{m["rank"]}</td></tr></table></td>'
-                   f'<td valign="top"><b style="font-size:15px;color:{INK}">{co.esc(m["title"])}</b><br><span style="font-size:13px;color:{MUTED}">{E(m["time"])}</span>{notes}</td>'
+                   f'<table {TBL} width="100%"><tr><td width="46" valign="top"><table {TBL}><tr><td align="center" valign="middle" width="30" height="30" style="width:30px;height:30px;border:2px solid #A3245F;border-radius:10px;background:#FFE0EE;color:#A3245F;font-size:13px;font-weight:bold">{m["rank"]}</td></tr></table></td>'
+                   f'<td valign="top"><b style="font-size:15px;color:{INK}">{title}</b><br><span style="font-size:13px;color:{MUTED}">{E(m["time"])}</span>{notes}</td>'
                    f'<td align="right" valign="top">{flag}</td></tr></table></td></tr></table>')
     return ''.join(out)
 
@@ -136,14 +141,16 @@ def page(c):
         if items:
             body.append(sec_head(title, len(items), tone) + ''.join(card_html(n, key, v) for n, v in items))
     if c['commit']:
-        body.append(sec_head('Commitments', len(c['commit']), 'blue') + commit_html(c['commit']))
+        body.append(sec_head('Commitments', len(c['commit']), 'plum') + commit_html(c['commit']))
     if c['meet']:
-        body.append(sec_head('Meeting prep', len(c['meet']), 'blue') + meeting_html(c['meet']))
+        body.append(sec_head('Meeting prep', len(c['meet']), 'pink') + meeting_html(c['meet']))
     vips = ''.join(vip(x) for x in c['vip'])
     live = '' if c['empty'] else button(co.LIVE_LINK, 'Glean Agent', True)
     sub = f'{E(c["as_of"])}. {E(c["headline"])}'.strip()
+    pts = co.highlight_points(c['highlights'])
+    hl_body = f'<ul style="margin:4px 0 0 0;padding-left:18px;font-size:14px;line-height:20px;color:{INK}">{"".join("<li style=\'margin:0 0 3px 0\'>" + E(p) + "</li>" for p in pts)}</ul>'
     hl = (f'<table {TBL} width="100%" style="margin:0 0 14px 0;background:{SURF};border:1px solid {LINE};border-radius:14px"><tr><td style="padding:12px 16px">'
-          f'<span class="lab">Highlights</span><br>{"".join(vip(p) for p in co.highlight_pills(c["highlights"]))}</td></tr></table>') if co.has(c['highlights']) else ''
+          f'<span class="lab">Highlights</span>{hl_body}</td></tr></table>') if co.has(c['highlights']) else ''
     notes = ''.join(f'<p style="margin:0 0 6px 0;font-size:13px;color:{MUTED}">{co.esc(x)}</p>' for x in c['notes'])
     foot = f'<div style="margin-top:28px;border-top:1px solid {LINE};padding-top:14px;font-size:13px;line-height:19px;color:{MUTED}">{notes}{E(c["summary"])}</div>' if (notes or co.has(c['summary'])) else ''
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'

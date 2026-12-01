@@ -77,23 +77,44 @@ class EmailPage(unittest.TestCase):
     def test_card_number_is_a_square_with_a_10px_radius(self):
         self.assertIn('border:2px solid #B3261E;border-radius:10px;background:#FFE7DE;color:#B3261E;font-size:14px', self.html)
 
-    def test_vip_and_topic_pills_on_a_card_follow_the_section_colour_but_the_header_ones_stay_yellow(self):
+    def test_vip_and_topic_pills_on_a_card_follow_the_section_colour_and_the_header_vip_tags_stay_yellow_but_highlights_are_not_tags(self):
         pill = 'font-size:11px;line-height:16px;font-weight:bold;padding:2px 10px;border-radius:99px;margin:0 6px 4px 0">'
         _, html, _ = run_email(board(vipLine='VIP: dana', highlights='Three things matter', must=[card(vip=True, topic='renewal')],
                                      waitingYou=[card(subject='Reply', vip=True)]))
         self.assertIn(f'background:#FFE7DE;color:#B3261E;{pill}VIP</span>', html)
         self.assertIn(f'background:#FFE7DE;color:#B3261E;{pill}Topic: renewal</span>', html)
         self.assertIn(f'background:#FFEFB4;color:#84440B;{pill}VIP: dana</span>', html)
-        self.assertIn(f'background:#FFEFB4;color:#84440B;{pill}Three things matter</span>', html)
+        self.assertNotIn(f'{pill}Three things matter</span>', html)
+        self.assertIn('>Three things matter</li>', html)
+
+    def test_section_header_reads_count_then_title(self):
+        self.assertIn('>2 &middot; Must do today</span>', self.html)
+        self.assertIn('>1 &middot; Waiting on others</span>', self.html)
+        self.assertNotIn('Must do today &middot;', self.html)
 
     def test_section_headers_are_larger(self):
         self.assertIn('font-size:15px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;padding:7px 18px;border-radius:99px', self.html)
 
     def test_number_badge_and_ask_bar_follow_each_section_colour(self):
         _, html, _ = run_email(board(waitingYou=[card(subject='Reply')]))
-        for fg, bg in (('#B3261E', '#FFE7DE'), ('#84440B', '#FFEFB4'), ('#0A5C8A', '#D4EFFF'), ('#343CED', '#ECEDFE')):
+        for fg, bg in (('#B3261E', '#FFE7DE'), ('#84440B', '#FFEFB4'), ('#0A5C8A', '#D4EFFF'), ('#4D6A00', '#EDF8C0')):
             self.assertIn(f'border:2px solid {fg};border-radius:10px;background:{bg};color:{fg};font-size:14px', html)
             self.assertIn(f'border-left:4px solid {fg};border-radius:14px', html)
+
+    def test_a_meeting_with_a_thread_link_links_its_title_and_gets_an_outlook_button(self):
+        _, html, _ = run_email(board(meetings=dict(entries=['Weekly sync, 10am\n- open point\nLink: https://outlook.office.com/mail/t1',
+                                                            'Standup, 9am'], unsummarized=[])))
+        self.assertIn('href="https://outlook.office.com/mail/t1"', html)
+        self.assertEqual(html.count('>Outlook &#8599;</a>'), 1 + 1)
+        self.assertNotIn('Link: https', html)
+
+    def test_meeting_number_badge_is_a_pink_square_like_the_card_numbers(self):
+        self.assertIn('border:2px solid #A3245F;border-radius:10px;background:#FFE0EE;color:#A3245F;font-size:13px', self.html)
+
+    def test_commitments_and_meeting_prep_have_their_own_colours(self):
+        for title, fg, bg in (('Commitments', '#4A3FC2', '#E4DEFF'), ('Meeting prep', '#A3245F', '#FFE0EE')):
+            self.assertIn(f'border-top:2px solid {fg}', self.html)
+            self.assertIn(f'background:{bg};color:{fg};font-size:15px', self.html)
 
     def test_kpi_tiles_match_the_card_radius_and_keep_labels_on_one_line(self):
         self.assertEqual(self.html.count('border-left:4px solid #B3261E;border-radius:16px'), 2)
@@ -122,7 +143,7 @@ class EmailPage(unittest.TestCase):
     def test_detail_fields_are_always_shown(self):
         for label in ('Action', 'Confidence', 'Ownership', 'Messages', 'Updates', 'Why', 'Due'):
             self.assertIn(label, self.html)
-        self.assertIn('Original: O1 · Latest: L1', self.html)
+        self.assertRegex(self.html, r'>Original</b>.{0,120}>O1<.{0,400}>Latest</b>.{0,120}>L1<')
         self.assertIn('Follow-up', self.html)
 
     def test_why_and_due_stay_one_line_joined_by_a_bullet(self):
@@ -179,6 +200,12 @@ class Variants(unittest.TestCase):
         self.assertIn('VIP: alice', html)
         _, plain, _ = run_email(board())
         self.assertNotIn('Highlights', plain)
+
+    def test_every_highlight_point_is_a_bullet_even_a_single_one(self):
+        for text, n in (('One thing matters.', 1), ('Dana needs the deck. Bob needs a quote.', 2),
+                        ('Dana needs the deck. Bob needs a quote. Carol waits.', 3)):
+            _, html, _ = run_email(board(highlights=text))
+            self.assertEqual(html.split('Highlights')[1].split('</table>')[0].count('<li'), n)
 
     def test_empty_board_has_message_and_no_tiles_or_button(self):
         empty = board(must=[], review=[], waiting=[], commitments=dict(mine=[], others=[]), meetings=dict(entries=[], unsummarized=[]))

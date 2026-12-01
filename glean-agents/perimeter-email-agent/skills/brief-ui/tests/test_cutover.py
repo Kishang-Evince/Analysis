@@ -71,6 +71,20 @@ class Cutover(unittest.TestCase):
             body = f.read()
         self.assertIn('.kpi.zero,.kpi.nolink{pointer-events:none', body)
 
+    def test_sub_agents_and_skills_share_one_lowercase_kebab_name_style(self):
+        # one convention for every agent and skill name, so a reader never has to guess the spelling
+        names = ('email-brief', 'draft-writer', 'meeting-prep', 'notes-keeper', 'style-profiler',
+                 'board-layout-v2', 'ignore-actions', 'triage-board', 'brief-ui')
+        for name in names:
+            self.assertRegex(name, r'^[a-z0-9]+(-[a-z0-9]+)*$')
+        for path in glob.glob(os.path.join(SKILLS, '*', 'SKILL.md')) + [os.path.join(SKILLS, 'brief-builder-rules.txt'),
+                                                                        os.path.join(REPO, 'specs', 'v2', 'stage-9.md')]:
+            with open(path, encoding='utf-8') as f:
+                body = f.read()
+            self.assertNotIn('sub-agent Email Brief', body, path)
+            self.assertNotIn('to Email Brief', body, path)
+            self.assertNotIn('You are brief-builder', body, path)
+
     def test_old_sources_and_zips_are_gone(self):
         # the cutover ran clean across many live sessions, so the rollback copies are no longer kept
         for name in ('brief-render', 'board-widget'):

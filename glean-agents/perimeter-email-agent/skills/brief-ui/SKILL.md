@@ -15,7 +15,7 @@ The script makes the HTML. You write only the JSON, once per run. The email and 
 4. Open the page with the tool Open File In Canvas and show it as the board. Do not copy or retype its HTML and do not write the markdown board in the reply.
 5. When the script exits with code 3 it printed the rows that the completeness gate refused and did not draw the page. Look at each listed row again, add its card to board.json or a valid reason (a code, a colon and the words) to classified.json, and run the same command again. Never write the markdown board to get around it. When the script exits with code 2 or the page cannot be opened, show the board in markdown as board-layout-v2 says, and say nothing about the script.
 
-## Build the email (sub-agent Email Brief)
+## Build the email (sub-agent email-brief)
 
 1. Write the board as one JSON object to a file, for example board.json. The keys are in references/data_schema.md.
 2. Run: python3 scripts/render.py board.json brief.html --mode email. It writes brief.html and prints one summary line: mode, cards, sections, commitment_rows, meeting_cards and bytes. On a structural error it prints "error: PATH: MESSAGE" and exits with code 2.

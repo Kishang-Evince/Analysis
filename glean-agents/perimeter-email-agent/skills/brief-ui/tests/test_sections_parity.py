@@ -39,10 +39,12 @@ class SectionsParity(unittest.TestCase):
             self.assertNotIn('- open', html, mode)
             self.assertNotIn('<p>Weekly sync', html, mode)
 
-    def test_both_modes_fold_the_meta_into_one_updates_line(self):
+    def test_both_modes_show_the_meta_as_one_labelled_row_each(self):
         for mode in ('chat', 'email'):
             _, html = render(mode)
-            self.assertIn('Original: O1 · Latest: L1 · More: M1 · Also: A1', html, mode)
+            for label, value in (('Original', 'O1'), ('Latest', 'L1'), ('More', 'M1'), ('Also', 'A1')):
+                self.assertRegex(html, rf'>{label}</b>(</td><td[^>]*>)?<span[^>]*>{value}<', f'{mode} {label}')
+            self.assertNotIn('Original: O1', html, mode)
             for gone in ('Original ask', 'Latest update', 'More asks', 'Also waiting on'):
                 self.assertNotIn(gone, html, mode)
 
