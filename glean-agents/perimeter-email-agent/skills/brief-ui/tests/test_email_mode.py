@@ -108,6 +108,19 @@ class EmailPage(unittest.TestCase):
         self.assertEqual(html.count('>Outlook &#8599;</a>'), 1 + 1)
         self.assertNotIn('Link: https', html)
 
+    def test_the_updates_label_column_keeps_each_label_on_one_line(self):
+        self.assertIn('<td width="118" valign="top" style="padding:2px 8px 2px 0;font-size:12.5px;color:#727272;white-space:nowrap">', self.html)
+
+    def test_commitment_rows_name_the_person_and_carry_an_outlook_button_when_linked(self):
+        _, html, _ = run_email(board(commitments=dict(
+            mine=[dict(who='Dana Whitfield', what='Send the revised forecast', due='Oct 24', status='Open', link='https://outlook.office.com/mail/c1')],
+            others=[dict(who='Ravi Shah', what='Approve the budget', due='Oct 25', status='Waiting')])))
+        self.assertIn('Dana: Send the revised forecast', html)
+        self.assertIn('You promised Dana Whitfield &middot; Due Oct 24', html)
+        self.assertIn('Ravi Shah promised you &middot; Due Oct 25', html)
+        self.assertIn('href="https://outlook.office.com/mail/c1"', html)
+        self.assertEqual(html.count('>Outlook &#8599;</a>'), 2)  # the seeded must card and the linked commitment
+
     def test_meeting_number_badge_is_a_pink_square_like_the_card_numbers(self):
         self.assertIn('border:2px solid #A3245F;border-radius:10px;background:#FFE0EE;color:#A3245F;font-size:13px', self.html)
 
@@ -141,16 +154,16 @@ class EmailPage(unittest.TestCase):
             self.assertNotIn(gone, self.html)
 
     def test_detail_fields_are_always_shown(self):
-        for label in ('Action', 'Confidence', 'Ownership', 'Messages', 'Updates', 'Why', 'Due'):
+        for label in ('What to do', 'Sent to', 'Emails in thread', 'Updates', "Why it's here", 'Due'):
             self.assertIn(label, self.html)
-        self.assertRegex(self.html, r'>Original</b>.{0,120}>O1<.{0,400}>Latest</b>.{0,120}>L1<')
+        self.assertRegex(self.html, r'>Original ask</b>.{0,120}>O1<.{0,400}>Latest update</b>.{0,120}>L1<')
         self.assertIn('Follow-up', self.html)
 
     def test_why_and_due_stay_one_line_joined_by_a_bullet(self):
-        self.assertIn('Why:</b> Direct ask. &middot; <b style="color:#1B1B1B">Due:</b> Oct 16, 2026 (Fri), passed</p>', self.html)
+        self.assertIn("Why it's here:</b> Direct ask. &middot; <b style=\"color:#1B1B1B\">Due:</b> Oct 16, 2026 (Fri), passed</p>", self.html)
 
     def test_outlook_button_sits_in_the_bottom_strip_not_the_header(self):
-        self.assertRegex(self.html, r'<span style="display:inline-block;background:#FFE7DE[^>]*>7 days</span></td></tr></table>')
+        self.assertRegex(self.html, r'<span style="display:inline-block;background:#FFE7DE[^>]*>7 days overdue</span></td></tr></table>')
         self.assertRegex(self.html, r'</table><table[^>]*><tr><td align="right"><a href="https://outlook\.office\.com/mail/a"')
 
     def test_sections_commitments_meeting_notes(self):

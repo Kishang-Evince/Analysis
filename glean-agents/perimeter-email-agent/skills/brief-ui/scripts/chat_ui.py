@@ -44,7 +44,7 @@ def sec_head(key, title, count, tone, select=True):
 
 def card_html(n, key, v):
     tags = ''.join(pill(t, 'vip') for t in v['tags'])
-    line = ' &middot; '.join(f'<b>{E(k)}:</b> {why_html(val) if k == "Why" else co.esc(val)}' for k, val in v['line'] if co.has(val))
+    line = ' &middot; '.join(f'<b>{E(k)}:</b> {why_html(val) if k.startswith("Why") else co.esc(val)}' for k, val in v['line'] if co.has(val))
     grid = ''.join(f'<div><span class="lab">{E(k)}</span><b>{co.esc(val)}</b></div>' for k, val in v['grid'])
     upd = (f'<div class="full"><span class="lab">Updates</span><div class="upd">'
            + ''.join(f'<div><b>{E(k)}</b><span>{co.esc(val)}</span></div>' for k, val in v['updates']) + '</div></div>') if v['updates'] else ''
@@ -80,9 +80,10 @@ def commit_html(rows):
         out.append(f'<div class="group">{label}</div>')
         for r in group:
             st = (f'<span class="days ok">{E(r["status"])}</span>' if r['status'] else '') + ('<span class="days late">Overdue</span>' if r['overdue'] else '')
+            link = f'<a class="btn sm" href="{E(r["link"])}" target="_blank" rel="noopener noreferrer">Open in Outlook {OUT}</a>' if r['link'] else ''
             out.append(f'<div class="crow"><span class="badge {"mine" if kind == "mine" else "owes"}">{E(r["badge"])}</span>'
-                       f'<div class="main"><b>{co.esc(r["what"])}</b><div class="meta">{E(r["role"])} &middot; {co.esc(r["who"])} &middot; Due {co.esc(r["due"])}</div></div>'
-                       f'<div class="st">{st}</div></div>')
+                       f'<div class="main"><b>{co.esc(r["headline"])}</b><div class="meta">{co.esc(r["sentence"])} &middot; Due {co.esc(r["due"])}</div></div>'
+                       f'<div class="st">{st}{link}</div></div>')
     return ''.join(out)
 
 

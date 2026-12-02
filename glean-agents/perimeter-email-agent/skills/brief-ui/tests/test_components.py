@@ -76,8 +76,9 @@ class Views(unittest.TestCase):
     def test_inbound_view_fields(self):
         v = co.inbound_view(card(link='https://outlook.office.com/x'), 'Oct 23, 2026')
         self.assertEqual((v['who'], v['subject'], v['ask']), ('Carol Reyes', 'Q3 numbers', 'Confirm.'))
-        self.assertEqual((v['days'], v['tone']), ('7 days', 'late'))
-        self.assertEqual([k for k, _ in v['grid']], ['Action', 'Confidence', 'Ownership', 'Messages'])
+        self.assertEqual((v['days'], v['tone']), ('7 days overdue', 'late'))
+        self.assertEqual([k for k, _ in v['grid']], ['What to do', 'Sent to', 'Emails in thread'])  # action is Reply. so it becomes a sentence
+        self.assertEqual(v['ask_label'], 'What you need to do')
         self.assertEqual(v['link'], 'https://outlook.office.com/x')
 
     def test_non_https_link_is_dropped(self):
@@ -86,13 +87,14 @@ class Views(unittest.TestCase):
 
     def test_updates_are_labelled_rows_without_empty_fields(self):
         self.assertEqual(co.inbound_view(card(more='M1', also='A1'), 'Oct 23, 2026')['updates'],
-                         [('Original', 'Oct 15'), ('Latest', 'Oct 16'), ('More', 'M1'), ('Also', 'A1')])
-        self.assertEqual(co.inbound_view(card(original='', latest='L9'), 'Oct 23, 2026')['updates'], [('Latest', 'L9')])
+                         [('Original ask', 'Oct 15'), ('Latest update', 'Oct 16'), ('Other asks', 'M1'), ('Also waiting on', 'A1')])
+        self.assertEqual(co.inbound_view(card(original='', latest='L9'), 'Oct 23, 2026')['updates'], [('Latest update', 'L9')])
         self.assertEqual(co.inbound_view(card(original='', latest=''), 'Oct 23, 2026')['updates'], [])
 
     def test_waiting_view(self):
         v = co.waiting_view(dict(recipients='Bob Singh', subject='Quote', daysWaiting=3, asked='Send it.', sent='Oct 20', staleness='Aging', followUp='Nudge.'))
-        self.assertEqual((v['who'], v['days'], v['tone'], v['ask_label']), ('Bob Singh', '3 days', 'ok', 'You asked'))
+        self.assertEqual((v['who'], v['days'], v['tone'], v['ask_label']), ('Bob Singh', 'Waiting 3 days', 'ok', 'You asked'))
+        self.assertEqual([k for k, _ in v['grid']], ['Sent'])
         self.assertEqual([co.waiting_view(dict(daysWaiting=n))['tone'] for n in (3, 4, 7, 8)], ['ok', 'mid', 'mid', 'late'])
         self.assertIn(('Follow-up', 'Nudge.'), v['line'])
 
@@ -109,6 +111,94 @@ class Views(unittest.TestCase):
         self.assertEqual((m[0]['link'], m[0]['notes']), ('https://outlook.office.com/mail/t1', ['open point']))
         self.assertEqual((m[1]['link'], m[1]['notes']), ('', []))
         self.assertEqual(m[2]['link'], '')
+
+    def test_how_sure_we_are_shows_only_when_confidence_is_not_high(self):
+        keys = lambda c: [k for k, _ in co.inbound_view(c, 'Oct 23, 2026')['line']]
+        self.assertEqual(keys(card(confidence='High')), ["Why it's here", 'Due'])
+        self.assertEqual(keys(card(confidence='Medium')), ["Why it's here", 'Due', 'How sure we are'])
+        self.assertEqual(co.inbound_view(card(confidence='Low'), 'Oct 23, 2026')['line'][-1], ('How sure we are', 'Low'))
+        self.assertEqual(keys(card(confidence='')), ["Why it's here", 'Due'])
+
+    def test_day_badge_says_overdue_due_today_due_later_or_no_date(self):
+        badge = lambda **o: co.inbound_view(card(**o), 'Oct 23, 2026')['days']
+        self.assertEqual(badge(), '7 days overdue')
+        self.assertEqual(badge(due='Oct 23, 2026 (Fri)'), 'Due today')
+        self.assertEqual(badge(due='Oct 24, 2026 (Sat)'), 'Due tomorrow')
+        self.assertEqual(badge(due='Oct 27, 2026 (Tue)'), 'Due in 4 days')
+        self.assertEqual(badge(due='No due date'), 'No due date')
+        self.assertEqual(badge(due='Oct 20, 2026 (Tue)'), 'Overdue')
+        self.assertEqual(badge(due='Oct 20, 2026 (Tue)', days=3), '3 days overdue')
+
+    def test_waiting_badge_adds_overdue_in_words_and_drops_the_duplicate_cells(self):
+        v = co.waiting_view(dict(recipients='Bob', daysWaiting=9, staleness='Overdue', sent='Oct 14'))
+        self.assertEqual((v['days'], v['tone']), ('Waiting 9 days, overdue', 'late'))
+        self.assertEqual(v['grid'], [('Sent', 'Oct 14')])
+        self.assertEqual(co.waiting_view(dict(daysWaiting=1, staleness='Aging'))['days'], 'Waiting 1 day')
+
+    def test_original_and_latest_are_left_out_when_they_say_the_same_thing(self):
+        # one email in the thread: the first ask and the latest update are the same line, so showing both only repeats it
+        same = dict(original='Nov 27, 2026, Alice Morgan', latest='Nov 27, 2026, Alice Morgan')
+        self.assertEqual(co.inbound_view(card(**same), 'Oct 23, 2026')['updates'], [])
+        self.assertEqual(co.inbound_view(card(more='M1', **same), 'Oct 23, 2026')['updates'], [('Other asks', 'M1')])
+        self.assertEqual(co.inbound_view(card(original='Oct 15', latest=''), 'Oct 23, 2026')['updates'], [('Original ask', 'Oct 15')])
+        self.assertEqual(co.inbound_view(card(original='A', latest=' a '), 'Oct 23, 2026')['updates'], [])
+
+    def test_reply_becomes_a_sentence_with_the_first_name_and_every_other_type_uses_the_ask(self):
+        grid = lambda action, **o: dict(co.inbound_view(card(action=action, **o), 'Oct 23, 2026')['grid'])
+        self.assertEqual(grid('Reply.', person='Carol Reyes (Manager)')['What to do'], 'Reply to Carol')
+        self.assertEqual(grid('reply', person='Dana Whitfield')['What to do'], 'Reply to Dana')
+        # the ask is already a sentence, and the ask bar shows it, so the cell is left out instead of repeating it
+        for kind in ('Review', 'Approve', 'Send', 'Decide', 'Complete', 'Attend'):
+            self.assertNotIn('What to do', grid(kind, ask='Send the board slides.'))
+        self.assertEqual(grid('Send the deck to Dana by noon', ask='Confirm.')['What to do'], 'Send the deck to Dana by noon')
+        self.assertNotIn('What to do', grid('', ask='Confirm the budget.'))
+
+    def test_ownership_reads_as_who_it_was_sent_to(self):
+        own = lambda value: dict(co.inbound_view(card(ownership=value), 'Oct 23, 2026')['grid'])['Sent to']
+        self.assertEqual((own('Owned'), own('Direct'), own('Cc'), own('Delegated')), ('You', 'You', 'You (Cc)', 'Delegated'))
+
+    def test_commitment_headline_always_names_the_person_and_the_line_says_who_promised_whom(self):
+        mine = co.commit_view(dict(who='Dana Whitfield', what='Send the revised forecast to Dana', due='Oct 24', link='https://o.example/m1'), 'mine')
+        self.assertEqual((mine['headline'], mine['sentence'], mine['link']), ('Send the revised forecast to Dana', 'You promised Dana Whitfield', 'https://o.example/m1'))
+        bare = co.commit_view(dict(who='Dana Whitfield', what='Send the revised forecast', due='Oct 24'), 'mine')
+        self.assertEqual((bare['headline'], bare['link']), ('Dana: Send the revised forecast', ''))
+        theirs = co.commit_view(dict(who='Ravi Shah', what='Approve the budget', link='http://insecure'), 'others')
+        self.assertEqual((theirs['headline'], theirs['sentence'], theirs['link']), ('Ravi: Approve the budget', 'Ravi Shah promised you', ''))
+        self.assertEqual(co.commit_view(dict(what='Ship it'), 'mine')['headline'], 'Ship it')
+        self.assertEqual(co.commit_view(dict(what='Ship it'), 'mine')['sentence'], 'You made this promise')
+        self.assertEqual(co.commit_view(dict(what='Ship it'), 'others')['sentence'], 'Promised to you')
+
+    def test_an_ask_that_is_only_a_greeting_is_caught(self):
+        for bad in ('Hi Kishan,', 'Hello team', 'Dear Kishan,', 'hey', 'Good morning Kishan,', '  Hi Kishan,  '):
+            self.assertTrue(co.greeting_only(bad), bad)
+        for ok in ('Send the security questionnaire answers by Friday.', 'Hi Kishan, please send the deck by noon.',
+                   'Highlight the risks in the deck', 'Review the hotfix', ''):
+            self.assertFalse(co.greeting_only(ok), ok)
+
+    def test_vip_entry_matches_a_whole_name_word_only_and_topics_match_subject_or_ask(self):
+        data = {'vipLine': 'VIP: dana | TOPIC: pricing sheet',
+                'must': [{'person': 'Dana Whitfield (VP)', 'subject': 'Board pack'},
+                         {'person': 'Danavan Roy', 'subject': 'Updated pricing sheet'}],
+                'review': [{'person': 'Sam', 'subject': 'Misc', 'ask': 'Check the Pricing Sheet totals.'}],
+                'waiting': [{'recipients': 'Bob Singh, Dana Whitfield', 'subject': 'Quote'}]}
+        out = co.mark_vip_topics(data)
+        self.assertIs(out['must'][0]['vip'], True)
+        self.assertFalse(out['must'][1].get('vip'))
+        self.assertEqual(out['must'][1]['topic'], 'pricing sheet')
+        self.assertEqual(out['review'][0]['topic'], 'pricing sheet')
+        self.assertIs(out['waiting'][0]['vip'], True)
+
+    def test_short_topics_match_whole_words_and_vip_names_may_end_in_punctuation(self):
+        out = co.mark_vip_topics({'vipLine': 'VIP: Dana (VP) | TOPIC: AI',
+                                  'must': [{'person': 'Dana (VP)', 'subject': 'Training plan'}, {'person': 'Bob', 'subject': 'AI roadmap'}]})
+        self.assertIs(out['must'][0]['vip'], True)
+        self.assertFalse(out['must'][0].get('topic'))
+        self.assertEqual(out['must'][1]['topic'], 'AI')
+
+    def test_marks_the_agent_already_set_are_kept_and_no_list_changes_nothing(self):
+        data = {'must': [{'person': 'Ann', 'subject': 'S', 'vip': True}]}
+        self.assertIs(co.mark_vip_topics(data)['must'][0]['vip'], True)
+        self.assertEqual(co.mark_vip_topics({'vipLine': 'VIP: a.b | TOPIC: (x'})['vipLine'], 'VIP: a.b | TOPIC: (x')
 
     def test_vip_pills_split_on_bar(self):
         self.assertEqual(co.vip_pills('VIP: dana | VIP: alice'), ['VIP: dana', 'VIP: alice'])
@@ -135,6 +225,19 @@ class Excluded(unittest.TestCase):
         self.assertEqual([(r['subject'], r['label'], r['link']) for r in rows],
                          [('Newsletter', 'No ask', 'https://o.example/news'), ('Old ask', 'Ignored', ''), ('Odd', 'Duplicate', '')])
         self.assertEqual(rows[0]['reason'], 'newsletter with no ask')
+
+    def test_commitment_and_kept_codes_have_plain_labels(self):
+        rows = co.excluded_views({'excluded': [{'subject': 'Revised forecast', 'code': 'COMMIT', 'reason': 'Tracked under Commitments'},
+                                               {'subject': 'Leadership deck', 'code': 'KEPT', 'reason': 'deck sent the next day'}]})
+        self.assertEqual([r['label'] for r in rows], ['In Commitments', 'Promise kept or withdrawn'])
+
+    def test_nopromise_has_a_plain_label_and_a_missing_due_reads_no_due_date(self):
+        self.assertEqual(co.excluded_views({'excluded': [{'subject': 'S', 'code': 'NOPROMISE', 'reason': 'r'}]})[0]['label'], 'No real promise')
+        self.assertEqual(co.commit_view({'who': 'Alice Morgan', 'what': 'Review the terms for Alice', 'due': ''}, 'mine')['due'], 'No due date')
+        self.assertEqual(co.commit_view({'who': 'Alice Morgan', 'what': 'x', 'due': 'not given'}, 'mine')['due'], 'No due date')
+
+    def test_noask_has_a_plain_label(self):
+        self.assertEqual(co.excluded_views({'excluded': [{'subject': 'S', 'code': 'NOASK', 'reason': 'r'}]})[0]['label'], 'Nothing asked')
 
     def test_a_board_without_the_list_gives_nothing(self):
         self.assertEqual(co.excluded_views({}), [])

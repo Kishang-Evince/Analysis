@@ -42,11 +42,10 @@ class SectionsParity(unittest.TestCase):
     def test_both_modes_show_the_meta_as_one_labelled_row_each(self):
         for mode in ('chat', 'email'):
             _, html = render(mode)
-            for label, value in (('Original', 'O1'), ('Latest', 'L1'), ('More', 'M1'), ('Also', 'A1')):
+            for label, value in (('Original ask', 'O1'), ('Latest update', 'L1'), ('Other asks', 'M1'), ('Also waiting on', 'A1')):
                 self.assertRegex(html, rf'>{label}</b>(</td><td[^>]*>)?<span[^>]*>{value}<', f'{mode} {label}')
             self.assertNotIn('Original: O1', html, mode)
-            for gone in ('Original ask', 'Latest update', 'More asks', 'Also waiting on'):
-                self.assertNotIn(gone, html, mode)
+            self.assertNotIn('More asks', html, mode)
 
 
 if __name__ == '__main__':

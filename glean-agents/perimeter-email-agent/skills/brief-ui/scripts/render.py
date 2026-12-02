@@ -242,7 +242,8 @@ def build_ctx(data):
             numbers.append({'n': n, 'subject': co.text(c.get('subject')), 'section': key})
             items.append((n, co.view_of(key, c, as_of)))
         sections.append((key, title, tone, items))
-    commit = [co.commit_view(r, 'mine') for r in commit_rows['mine']] + [co.commit_view(r, 'others') for r in commit_rows['others']]
+    open_rows = lambda rows: [r for r in rows if co.text(r.get('status')).strip().lower() != 'completed']  # Step 6D drops a fulfilled promise
+    commit = [co.commit_view(r, 'mine') for r in open_rows(commit_rows['mine'])] + [co.commit_view(r, 'others') for r in open_rows(commit_rows['others'])]
     meet_views = co.meeting_views(meet)
     eod = data['mode'] == 'end-of-day'
     empty = n == 0 and not commit and not meet_views
@@ -343,6 +344,13 @@ def main(argv):
             data = json.load(f)
         if isinstance(data, dict) and not co.text(data.get('asOf')).strip():
             data['asOf'] = co.today_str()
+        data = co.mark_vip_topics(data)
+        if mode == 'chat' and not op and isinstance(data, dict) and co.greeting_cards(data):
+            for key, subject in co.greeting_cards(data):
+                print(f'ask is a greeting|{key}|{subject}')
+            print('The board was not drawn. These asks are only a greeting copied from the top of the email. Write the request itself in ask '
+                  '(asked for a sent request) as one short sentence in your own words, then run this command again.')
+            return 3
         if mode == 'chat':
             mail = load_mail(mail_glob())
             before = copy.deepcopy(data)

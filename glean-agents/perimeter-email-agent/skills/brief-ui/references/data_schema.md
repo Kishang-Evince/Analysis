@@ -25,16 +25,18 @@ card         person, subject, vip (true), topic, ask, action, confidence, owners
              cid (the conversationId, always write it)
 waitingCard  recipients, subject, vip (true), topic, daysWaiting, asked, sent, staleness, followUp,
              responses (optional), link (optional), cid (the conversationId, always write it)
-row          who, what, due, status, overdue (true)
+row          who, what, due, status, overdue (true), link, cid (the conversationId of the promise, always write it)
 ```
+
+ask (and asked on a sent request) is the request in your own words as one short sentence that starts with the thing to do, for example Send the security questionnaire answers by Friday. It is never a greeting, a sign-off or a line copied from the top of the email.
 
 Accepted and not shown: draft, email, received and preview are still allowed on a card and are ignored by the script.
 
 One design, two skins: the email and the chat board show the same title, KPI tiles, cards, Commitments and Meeting prep in the same order. Chat adds the sticky toolbar (Select all, Ignore selected), a Select box and an Ignore button on every card, tiles that jump to a section, and the Ignored grid with Undo. The email shows the detail fields always and has no controls. Links: the chat board shows Open in Outlook on a card that has a link and no link to Glean. The email shows one Glean Agent button at the top, and also an Outlook button on every card that has a link, so the reader never has to go find the message themselves.
 
-KPI tiles: computed by the script, never written. Morning: Open items, Must do today, Waiting on others, Oldest overdue (days). End-of-day: Must do overdue, Overdue sent asks, Oldest overdue (days), Longest wait (days). In chat they recount after Ignore and Undo.
+KPI tiles: computed by the script, never written. Morning: Must do today, VIP and topic items, Waiting on others, Oldest overdue. End-of-day: Must do overdue, Overdue sent asks, Oldest overdue (days), Longest wait (days). The script also words the day badge (7 days overdue, Due today, Waiting 3 days) and shows a Reply action as a sentence (Reply to Carol) and leaves the other action types out because the ask already says it, so write action as the type word only. Original ask and Latest update are left out when they say the same thing (one email in the thread). The script also sets vip and topic on a card from the saved entries in vipLine, so a missed mark is filled in. In chat they recount after Ignore and Undo.
 
-Commitments and Meeting prep: Commitments show "Mine" and "Others owe me" as rows with who, what, due, status and an Overdue mark. Meeting prep shows one block per meeting. The first line of an entry is "title, time" and the lines after it are the prep notes. The script removes ** marks and a leading bullet from these texts.
+Commitments and Meeting prep: Commitments show "Mine" and "Others owe me" as rows with who, what, due, status and an Overdue mark. Write who as the person's full name and what as the action with that person's first name, for example Send the revised forecast to Dana. Put the webLink of the message the promise came from in link. The script shows the person, a line that says who promised whom, and an Outlook button. Meeting prep shows one block per meeting. The first line of an entry is "title, time" and the lines after it are the prep notes. The script removes ** marks and a leading bullet from these texts.
 
 Numbering (chat): the script numbers the cards 1, 2, 3 and so on in the order must, waitingYou, waiting, review. Do not write numbers on the cards. The printed `numbers` list gives the number of every card.
 

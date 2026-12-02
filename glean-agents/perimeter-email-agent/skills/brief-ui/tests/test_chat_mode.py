@@ -133,13 +133,13 @@ class ChatPage(unittest.TestCase):
         self.assertNotIn('.wait ', html)
 
     def test_why_and_due_are_joined_by_a_middle_dot(self):
-        self.assertIn('Why:</b> Direct ask. &middot; <b>Due:</b> Oct 16, 2026 (Fri), passed', self.html)
+        self.assertIn("Why it's here:</b> Direct ask. &middot; <b>Due:</b> Oct 16, 2026 (Fri), passed", self.html)
 
     def test_live_board_button_and_detail_fold(self):
         self.assertNotIn('live board', self.html.lower())
         self.assertNotIn('Glean Agent', self.html)
         self.assertIn('<details class="more">', self.html)
-        self.assertIn('<div class="upd"><div><b>Original</b><span>O1</span></div><div><b>Latest</b><span>L1</span></div></div>', self.html)
+        self.assertIn('<div class="upd"><div><b>Original ask</b><span>O1</span></div><div><b>Latest update</b><span>L1</span></div></div>', self.html)
 
     def test_commitments_and_meeting_prep_are_cards_not_markdown(self):
         self.assertIn('Ship the deck', self.html)
@@ -168,6 +168,62 @@ class ChatPage(unittest.TestCase):
         self.assertIn('GleanBridge', self.html)
         self.assertIn("'Ignore '+ns.join(',')", self.html)
         self.assertIn("'Undo '", self.html)
+
+
+class ScriptMarkedVip(unittest.TestCase):
+    def test_a_vip_on_the_saved_list_is_tagged_and_counted_without_the_agent_marking_it(self):
+        _, html, _, _ = run_chat(board(mode='morning', vipLine='VIP: dana', must=[card(person='Dana Whitfield (VP)')]))
+        self.assertIn('data-vip="1"', html)
+        self.assertRegex(html, r'<span class="lab">VIP and topic items</span><b><span class="v" data-calc="vip:1"[^>]*>1')
+
+
+class CompletedCommitments(unittest.TestCase):
+    def test_a_completed_commitment_is_not_shown(self):
+        _, html, summary, _ = run_chat(board(commitments=dict(mine=[dict(who='Carol Reyes', what='Share the deck', status='Completed'),
+                                                                    dict(who='Dana Whitfield', what='Send the forecast', status='Open')], others=[])))
+        self.assertNotIn('Share the deck', html)
+        self.assertIn('Send the forecast', html)
+        self.assertEqual(summary['commitment_rows'], 1)
+
+
+class GreetingAsk(unittest.TestCase):
+    def test_a_card_whose_ask_is_only_a_greeting_is_sent_back_instead_of_drawn(self):
+        # seen live: four cards read "Hi Kishan," because the first line of the email was copied into ask
+        proc, html, _, _ = run_chat(board(must=[card(subject='Security questionnaire', ask='Hi Kishan,'), card(subject='Budget')],
+                                          waiting=[dict(recipients='Bob', subject='Quote', daysWaiting=2, asked='Hello Bob,')]))
+        self.assertEqual(proc.returncode, 3, proc.stderr)
+        self.assertIn('Security questionnaire', proc.stdout)
+        self.assertIn('Quote', proc.stdout)
+        self.assertNotIn('Budget', proc.stdout)
+        self.assertIn('greeting', proc.stdout)
+
+    def test_a_real_ask_is_drawn(self):
+        proc, html, _, _ = run_chat(board(must=[card(ask='Send the answers by Friday.')]))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+
+class CommitmentRows(unittest.TestCase):
+    def setUp(self):
+        _, self.html, _, _ = run_chat(board(commitments=dict(
+            mine=[dict(who='Dana Whitfield', what='Send the revised forecast', due='Oct 24', status='Open', link='https://outlook.office.com/mail/c1')],
+            others=[dict(who='Ravi Shah', what='Approve the budget', due='Oct 25', status='Waiting')])))
+
+    def test_row_names_the_person_in_the_headline_and_says_who_promised_whom(self):
+        self.assertIn('<b>Dana: Send the revised forecast</b>', self.html)
+        self.assertIn('You promised Dana Whitfield &middot; Due Oct 24', self.html)
+        self.assertIn('Ravi Shah promised you &middot; Due Oct 25', self.html)
+
+    def test_only_a_row_with_a_link_gets_the_outlook_button(self):
+        self.assertIn('<a class="btn sm" href="https://outlook.office.com/mail/c1" target="_blank" rel="noopener noreferrer">Open in Outlook', self.html)
+        row = self.html.split('Ravi Shah promised you')[1].split('</div></div>')[0]
+        self.assertNotIn('Open in Outlook', row)
+
+
+class UpdatesColumn(unittest.TestCase):
+    def test_the_label_column_is_wide_enough_for_the_longest_label_on_one_line(self):
+        # Original ask, Latest update, Other asks and Also waiting on wrapped onto two lines at a 64px column
+        _, html, _, _ = run_chat(board())
+        self.assertIn('.upd b{flex:none;width:118px;white-space:nowrap;', html)
 
 
 class MeetingColour(unittest.TestCase):

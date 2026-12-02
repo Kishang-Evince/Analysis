@@ -122,15 +122,23 @@ def days_of(c, as_of):
     return days_from_due(c.get('due'), as_of) if c.get('days') is None else number(c['days'])
 
 
-def inbound_days(n):
-    """(label, tone). Tone is late from 5 days, mid below that, ok when not overdue."""
-    if n <= 0:
-        return 'Not overdue', 'ok'
-    return plural(n, 'day'), 'late' if n >= 5 else 'mid'
+def inbound_days(c, as_of, n):
+    """(label, tone) of the day badge, in words: 7 days overdue, Due today, Due tomorrow, Due in 4 days or No due date.
+    Tone is late from 5 days overdue, mid below that and when due today, ok otherwise."""
+    if n > 0:
+        return plural(n, 'day') + ' overdue', 'late' if n >= 5 else 'mid'
+    state = due_state(c.get('due'), as_of)
+    if state == 'today':
+        return 'Due today', 'mid'
+    if state == 'dated':
+        d = date_of(c.get('due')) - date_of(as_of)
+        return ('Due tomorrow' if d == 1 else f'Due in {d} days'), 'ok'
+    return ('Overdue', 'mid') if state == 'overdue' else ('No due date', 'ok')
 
 
-def waiting_days(n):
-    return plural(n, 'day'), 'late' if n >= 8 else 'mid' if n >= 4 else 'ok'
+def waiting_days(n, overdue=False):
+    """Waiting 3 days, or Waiting 9 days, overdue when the sent ask is past its deadline."""
+    return f'Waiting {plural(n, "day")}' + (', overdue' if overdue else ''), 'late' if n >= 8 else 'mid' if n >= 4 else 'ok'
 
 
 # ---- plain values of one card -------------------------------------------
@@ -140,27 +148,57 @@ def tags(c):
     return out + ([f'Topic: {c["topic"]}'] if flag(c.get('topic')) else [])
 
 
+ACTION_TYPES = ('reply', 'review', 'approve', 'send', 'decide', 'complete', 'attend')
+
+
+def first_name(person):
+    return re.sub(r'\s*\(.*?\)', '', text(person)).strip().split(' ')[0]
+
+
+def action_sentence(c):
+    """The Action field as a short sentence, or '' when the ask bar already says it. Reply becomes "Reply to Carol". Any other bare
+    type word (Review, Approve, Send, Decide, Complete, Attend) is dropped because the ask is already a sentence. A value that is
+    already a sentence stays as it is."""
+    raw = text(c.get('action')).strip().rstrip('.').strip()
+    kind = raw.lower()
+    if kind == 'reply':
+        who = first_name(c.get('person'))
+        return f'Reply to {who}' if who else 'Reply'
+    return '' if not raw or kind in ACTION_TYPES else raw
+
+
+def sent_to(ownership):
+    """Ownership as who the email was sent to: You, You (Cc), or the original word when it is something else."""
+    raw = text(ownership).strip()
+    if raw.lower() in ('owned', 'direct'):
+        return 'You'
+    return 'You (Cc)' if raw.lower() == 'cc' else raw
+
+
 def updates_text(c):
     """Original, Latest, More and Also as (label, value) rows, one per line on the page. Empty fields are left out."""
+    first, last = text(c.get('original')).strip(), text(c.get('latest')).strip()
+    twin = bool(first) and first.lower() == last.lower()  # one email in the thread: both rows would say the same thing
     return [(label, text(c.get(key)).strip()) for label, key in
-            (('Original', 'original'), ('Latest', 'latest'), ('More', 'more'), ('Also', 'also')) if has(c.get(key))]
+            (('Original ask', 'original'), ('Latest update', 'latest'), ('Other asks', 'more'), ('Also waiting on', 'also'))
+            if has(c.get(key)) and not (twin and key in ('original', 'latest'))]
 
 
 def inbound_view(c, as_of):
     n = days_of(c, as_of)
-    label, tone = inbound_days(n)
+    label, tone = inbound_days(c, as_of, n)
     return {'who': c.get('person'), 'subject': c.get('subject'), 'tags': tags(c), 'days': label, 'tone': tone, 'n': n,
-            'ask_label': 'Ask', 'ask': c.get('ask'), 'why': c.get('why'),
-            'line': [('Why', c.get('why')), ('Due', c.get('due'))],
-            'grid': [('Action', c.get('action')), ('Confidence', c.get('confidence')), ('Ownership', c.get('ownership')), ('Messages', c.get('messages'))],
+            'ask_label': 'What you need to do', 'ask': c.get('ask'), 'why': c.get('why'),
+            'line': [("Why it's here", c.get('why')), ('Due', c.get('due'))] + ([('How sure we are', c.get('confidence'))] if has(c.get('confidence')) and text(c.get('confidence')).strip().lower() != 'high' else []),
+            'grid': ([('What to do', action_sentence(c))] if action_sentence(c) else []) + [('Sent to', sent_to(c.get('ownership'))), ('Emails in thread', c.get('messages'))],
             'updates': updates_text(c), 'link': https_link(c.get('link')), 'due_state': due_state(c.get('due'), as_of)}
 
 
 def waiting_view(c):
     n = number(c.get('daysWaiting'))
-    label, tone = waiting_days(n)
+    label, tone = waiting_days(n, text(c.get('staleness')).strip().lower() == 'overdue')
     line = [('Follow-up', c.get('followUp'))] + ([('Responses', c.get('responses'))] if has(c.get('responses')) else [])
-    grid = [('Sent', c.get('sent')), ('Staleness', c.get('staleness')), ('Days waiting', n)] + ([('Responses', c.get('responses'))] if has(c.get('responses')) else [])
+    grid = [('Sent', c.get('sent'))] + ([('Responses', c.get('responses'))] if has(c.get('responses')) else [])
     return {'who': c.get('recipients'), 'subject': c.get('subject'), 'tags': tags(c), 'days': label, 'tone': tone, 'n': n,
             'ask_label': 'You asked', 'ask': c.get('asked'), 'why': c.get('why'), 'line': line, 'grid': grid,
             'updates': '', 'link': https_link(c.get('link')), 'due_state': 'none'}
@@ -171,9 +209,16 @@ def view_of(key, c, as_of):
 
 
 def commit_view(r, kind):
-    who = text(r.get('who'))
-    return {'badge': initials(who) if who else '?', 'who': who, 'what': demark(r.get('what')), 'due': text(r.get('due')),
-            'status': text(r.get('status')), 'overdue': flag(r.get('overdue')), 'role': 'You owe' if kind == 'mine' else 'Owes you', 'kind': kind}
+    """One commitment. The headline always names the person: when the first name is not already in the promise text it is put in front
+    ("Dana: Send the revised forecast"). The sentence says who promised whom. The link is the Outlook message the promise came from."""
+    who, what = text(r.get('who')), demark(r.get('what'))
+    first = first_name(who)
+    headline = what if not first or first.lower() in what.lower() else f'{first}: {what}'
+    sentence = (f'You promised {who}' if kind == 'mine' else f'{who} promised you') if who else ('You made this promise' if kind == 'mine' else 'Promised to you')
+    due = text(r.get('due')).strip()
+    due = due if due and due.lower() != 'not given' else 'No due date'
+    return {'badge': initials(who) if who else '?', 'who': who, 'what': what, 'headline': headline, 'sentence': sentence, 'due': due,
+            'status': text(r.get('status')), 'overdue': flag(r.get('overdue')), 'link': https_link(r.get('link')), 'kind': kind}
 
 
 def meeting_views(m):
@@ -192,7 +237,8 @@ def meeting_views(m):
     return out
 
 
-EXCLUDED_LABELS = {'IGNORED': 'Ignored', 'AUTO': 'Automated', 'ACK': 'Acknowledged', 'INFO': 'No ask', 'DUP': 'Duplicate', 'REPLIED': 'Replied', 'LATER': 'Hidden by setting'}
+EXCLUDED_LABELS = {'IGNORED': 'Ignored', 'AUTO': 'Automated', 'ACK': 'Acknowledged', 'INFO': 'No ask', 'DUP': 'Duplicate', 'REPLIED': 'Replied', 'LATER': 'Hidden by setting',
+                   'COMMIT': 'In Commitments', 'KEPT': 'Promise kept or withdrawn', 'NOASK': 'Nothing asked', 'NOPROMISE': 'No real promise'}
 
 
 def excluded_views(data):
@@ -203,6 +249,50 @@ def excluded_views(data):
         return []
     return [{'subject': text(r.get('subject')), 'from': text(r.get('from')), 'label': EXCLUDED_LABELS.get(text(r.get('code')).upper(), 'Left out'),
              'reason': text(r.get('reason')), 'link': https_link(r.get('link'))} for r in rows if isinstance(r, dict)]
+
+
+GREETING = re.compile(r"^(hi|hello|hey|dear|good (morning|afternoon|evening))\b(\s+[\w.'-]+){0,3}$", re.I)
+
+
+def greeting_only(value):
+    """True when the text is only a salutation such as "Hi Kishan,". Such an ask was copied from the top of the email, not written."""
+    s = text(value).strip().rstrip(',:!').strip()
+    return bool(s) and bool(GREETING.match(s))
+
+
+def greeting_cards(data):
+    """[(section, subject)] of every card whose ask (or asked, for a sent request) is only a greeting."""
+    out = []
+    for key, field in (('must', 'ask'), ('waitingYou', 'ask'), ('review', 'ask'), ('waiting', 'asked')):
+        for c in data.get(key) or []:
+            if isinstance(c, dict) and greeting_only(c.get(field)):
+                out.append((key, text(c.get('subject'))))
+    return out
+
+
+def mark_vip_topics(data):
+    """Set vip on a card whose person (or recipients, for a sent request) holds a saved VIP entry as a whole word, and topic on a card
+    whose subject or ask holds a saved TOPIC phrase. The saved list is the vipLine. Marks the agent already set stay."""
+    if not isinstance(data, dict):
+        return data
+    vips, topics = [], []
+    for entry in vip_pills(data.get('vipLine')):
+        kind, _, value = entry.partition(':')
+        value = value.strip()
+        if value and kind.strip().upper() == 'VIP':
+            vips.append(value)
+        elif value and kind.strip().upper() == 'TOPIC':
+            topics.append(value)
+    for key, who in (('must', 'person'), ('waitingYou', 'person'), ('review', 'person'), ('waiting', 'recipients')):
+        for c in data.get(key) or []:
+            if not isinstance(c, dict):
+                continue
+            if not flag(c.get('vip')) and any(re.search(rf'(?<!\w){re.escape(v)}(?!\w)', text(c.get(who)), re.I) for v in vips):
+                c['vip'] = True
+            hit = next((t for t in topics if re.search(rf'(?<!\w){re.escape(t)}(?!\w)', f"{text(c.get('subject'))} {text(c.get('ask') or c.get('asked'))}", re.I)), None)
+            if not flag(c.get('topic')) and hit:
+                c['topic'] = hit
+    return data
 
 
 def highlight_points(line):

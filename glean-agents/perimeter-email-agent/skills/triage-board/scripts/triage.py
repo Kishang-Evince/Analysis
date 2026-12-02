@@ -10,12 +10,14 @@ Nothing is written or sent.
 """
 import glob
 import datetime
+import html
 import json
 import os
 import re
 import sys
 
 MAIL_GLOB = '/home/user/tool_output/OUTLOOK_LIST_MESSAGES_*/OUTLOOK_LIST_MESSAGES_*.json'
+BODIES = '/home/user/output/bodies.json'
 BRIEF_PREFIXES = ('daily brief:', 'weekly brief:')
 AUTO_SENDER = re.compile(r'no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|notifications?@|newsletter|updates?(@|$)|[a-z]updates@')
 AUTO_SUBJECT = ('automatic reply', 'automatic response', 'autoreply', 'out of office', 'undeliverable', 'delivery status notification')
@@ -112,12 +114,89 @@ def age_days(newest, today):
         return 0
 
 
+PROMISE = re.compile(r"\b(I|we)('ll| will| shall| am going to|'m going to|'m making sure| am making sure)\b|\bwill be (provided|sent|shared|delivered|ready)\b", re.I)
+NOT_A_PROMISE = re.compile(r"\b(can't|cannot|won't|will not|not|never|if|unless|automatically)\b|\bout of (the )?office\b", re.I)
+QUOTE_START = re.compile(r'^\s*(>|On .{0,120} wrote:\s*$)', re.I)
+# quoted older text anywhere in a preview: an Outlook rule line, a From/Sent header, or an inline "On ... wrote:"
+QUOTE_ANYWHERE = re.compile(r'_{5,}|\bFrom:\s.*?\bSent:|\bOn\b.{0,120}?\bwrote:', re.I | re.S)
+
+
+# Ask wording, from business email guides (VOA Learning English, Espresso English, MSU softening phrases, Hiver) and the test mails.
+# Each entry is one kind of ask. A sentence asks when any entry matches and NOT_ASKING does not.
+ASK_KINDS = {
+    'question or please': r"\?|\bplease\b|\bkindly\b",
+    'modal': r"\b(can|could|would|will) you\b|\b(would|do) you (mind|think you|be able|be willing|have time)\b|\b(would|is) it (be )?(possible|okay|ok) (for you|if)\b"
+             r"|\bany (chance|possible way) (you|for you)\b|\bare you able to\b|\bmay I ask\b",
+    'need': r"\byou( will| ?'ll| would| ?'d)? need to\b|\byou (must|have to|are expected to)\b|\bneed you\b|\bneed your\b"
+            r"|\b(I|we)( do| still| really| will| would| ?'ll| ?'d)? need\b.{0,40}\b(from you|you to|your)\b|\bneed from you\b"
+            r"|\b(one thing|what|all) (I|we) need\b|\bI'?m going to need\b|\byour (input|approval|sign-?off|feedback|review|go-ahead|decision|answer|confirmation) (is )?(needed|required)\b"
+            r"|\b(awaiting|waiting (on|for)) your\b|\bpending your\b",
+    'hedged': r"\bI was (wondering|hoping) if\b|\bI was hoping you\b|\bI'?m hoping you\b|\bit would (help|be great|be nice|be good|be helpful) if\b"
+              r"|\b(I|we) would (really )?(appreciate|be grateful)\b|\byour (assistance|help) with\b|\b(I|we) (kindly )?request\b|\brequesting (that )?you\b",
+    'command': r"^(\w+,\s*)?(please |kindly )?(send|share|review|approve|confirm|sign|check|update|complete|submit|return|provide|forward|book|schedule|fill"
+               r"|finali[sz]e|decide|look over|take a look)\b",
+    'feedback': r"\b(your|any) (thoughts|feedback|input|insights|comments|views) on\b|\blet me know\b|\bget back to me\b|\bkeep me posted\b"
+                r"|\blooking forward to your (reply|thoughts|feedback|response)\b|\bwhen you (have|get) a (chance|moment|minute)\b|\bat your earliest convenience\b|\bjust checking in\b",
+    'other language': r"\b(bitte|kannst du|k(ö|oe)nnten Sie|k(ö|oe)nnen Sie|pouvez-vous|pourriez-vous|merci de|por favor|podr(í|i)as|puedes|potresti|per favore)\b",
+}
+ASKING = re.compile('|'.join(f'(?:{p})' for p in ASK_KINDS.values()), re.I)
+# a deadline aimed at the reader is an ask unless the sentence is the writer's own promise ("I'll send you the file by Friday")
+DEADLINE_FOR_YOU = re.compile(r"\b(you|your)\b[^.?!\n]{0,60}\bby ((mon|tues|wednes|thurs|fri|satur|sun)day|EOD|COB|end of (the )?(day|week|month)|tomorrow|today|noon|tonight)\b|\bASAP\b", re.I)
+NOT_ASKING = re.compile(r"\bno (action|reply|response) (is )?(needed|required)\b|\bno need to (reply|respond|do anything)\b|\bnothing (is )?(needed|required) from you\b"
+                        r"|\bFYI only\b|\bfor your information only\b|\bdon'?t need anything\b", re.I)
+
+
+def own_text(text):
+    """The writer's own words in a preview: everything before quoted older text."""
+    text = str(text or '')
+    cut = QUOTE_ANYWHERE.search(text)
+    text = text[:cut.start()] if cut else text
+    kept = []
+    for line in text.splitlines():
+        if QUOTE_START.match(line):
+            break
+        kept.append(line)
+    return '\n'.join(kept)
+
+
+def sentences(text):
+    return [s.strip() for s in re.split(r'(?<=[.!?])\s+|\n+', text) if s.strip()]
+
+
+def asks_something(text):
+    """True when one sentence of the writer's own words asks for something (ASK_KINDS, or a deadline aimed at the reader that is no promise).
+    A sentence that says nothing is needed ("No action needed", "FYI only") never counts, the other sentences still do."""
+    for s in sentences(own_text(text)):
+        if NOT_ASKING.search(s):
+            continue
+        if ASKING.search(s) or (DEADLINE_FOR_YOU.search(s) and not PROMISE.search(s)):
+            return True
+    return False
+
+
+def promise_sentences(text):
+    """The promise sentences in one message preview, one item per promise. Quoted older text, negated promises ("I can't cover") and
+    conditional promises ("I will if the budget clears") are left out, as Step 6C says."""
+    return [s for s in sentences(own_text(text)) if PROMISE.search(s) and not NOT_A_PROMISE.search(s)]
+
+
+def owner_name(mail, me):
+    """The display name that goes with the owner's address in any recipient list, '' when none carries one."""
+    for m in mail:
+        for key in ('toRecipients', 'ccRecipients'):
+            for p in m.get(key) or []:
+                a = p.get('emailAddress') if isinstance(p, dict) else None
+                if isinstance(a, dict) and str(a.get('address') or '').strip().lower() == me and str(a.get('name') or '').strip():
+                    return str(a['name']).strip()
+    return ''
+
+
 def https(value):
     u = str(value or '').strip()
     return u if u.lower().startswith('https://') else ''
 
 
-def triage(mail, today=None, read_days=7):
+def triage(mail, today=None, read_days=7, bodies=None):
     me = owner(mail)
     mail = [m for m in mail if not own_brief(m, me)]
     inbound, sent = {}, {}
@@ -140,6 +219,10 @@ def triage(mail, today=None, read_days=7):
             'sentAfter': any(s > when(newest) for s in sent_times),
             'auto': is_automated(address(newest.get('from')), newest.get('subject')),
             'link': https(newest.get('webLink')),
+            'promises': promise_sentences(newest.get('bodyPreview')),
+            'previewCut': len(str(newest.get('bodyPreview') or '')) >= 250,
+            'asks': asks_something(newest.get('bodyPreview')),
+            'direct': not me or me in addresses(newest, 'toRecipients'),
         })
         rows[-1]['ageDays'] = age_days(when(newest), today)
         rows[-1]['old'] = not rows[-1]['unread'] and rows[-1]['ageDays'] > read_days
@@ -159,9 +242,42 @@ def triage(mail, today=None, read_days=7):
             'sent': when(newest),
             'repliesAfter': [{'from': address(m.get('from')), 'received': when(m)} for m in later],
             'link': https(newest.get('webLink')),
+            'promises': promise_sentences(newest.get('bodyPreview')),
+            'asks': asks_something(newest.get('bodyPreview')),
         })
     awaiting.sort(key=lambda r: (r['sent'], r['cid']), reverse=True)
-    return {'conversations': rows, 'awaiting': awaiting}
+    result = {'conversations': rows, 'awaiting': awaiting, 'me_name': owner_name(mail, me)}
+    apply_bodies(result, bodies or {})
+    return result
+
+
+def plain(text):
+    """The text of a full body, HTML tags and entities removed."""
+    text = re.sub(r'(?is)<(script|style)\b.*?</\1>', ' ', str(text or ''))
+    text = re.sub(r'(?i)<br\s*/?>|</(p|div|li|tr|h\d)>', '\n', text)
+    return html.unescape(re.sub(r'<[^>]+>', ' ', text))
+
+
+def apply_bodies(result, bodies):
+    """Use the full text the model saved (bodies.json, keyed by I or W label or by cid) instead of the preview for asks and promises.
+    readFull marks the rows that have their full text."""
+    for prefix, key in (('I', 'conversations'), ('W', 'awaiting')):
+        for i, r in enumerate(result[key], 1):
+            text = bodies.get(f'{prefix}{i}') or bodies.get(r['cid'])
+            r['readFull'] = bool(str(text or '').strip())
+            if r['readFull']:
+                r['asks'] = asks_something(plain(text))
+                r['promises'] = promise_sentences(plain(text))
+
+
+def load_bodies(path):
+    """{label or cid: full text} from bodies.json, {} when the file is missing or not a JSON object of strings."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return {str(k): v for k, v in data.items() if isinstance(v, str)} if isinstance(data, dict) else {}
 
 
 def clean(value):
@@ -178,12 +294,12 @@ def render(result, files):
         lines.append('|'.join([
             f'I{i}', r['newest'], 'unread' if r['unread'] else 'read', r['from'] or '-', clean(r['subject']),
             f"msgs {r['count']}", r['importance'], 'flag' if r['flag'] else 'noflag',
-            'sentafter' if r['sentAfter'] else 'nosent', f'cats {clean(cats)}', f'same {same}', 'auto' if r['auto'] else 'human', f"age {r['ageDays']}d", 'old' if r['old'] else 'new', f"cid {r['cid']}"]))
+            'sentafter' if r['sentAfter'] else 'nosent', f'cats {clean(cats)}', f'same {same}', 'auto' if r['auto'] else 'human', f"age {r['ageDays']}d", 'old' if r['old'] else 'new', 'cut' if r['previewCut'] and not r.get('readFull') else 'full', 'ask' if r['asks'] else 'noask', f"promises {len(r['promises'])}", f"cid {r['cid']}"]))
     for i, r in enumerate(awaiting, 1):
         replies = ','.join(f"{x['from'] or '-'}@{x['received']}" for x in r['repliesAfter']) or '-'
         lines.append('|'.join([
             f'W{i}', r['sent'], f"to {','.join(r['to']) or '-'}", f"cc {','.join(r['cc']) or '-'}", clean(r['subject']),
-            f'replies {replies}', f"cid {r['cid']}"]))
+            f'replies {replies}', 'ask' if r['asks'] else 'noask', f"promises {len(r['promises'])}", f"cid {r['cid']}"]))
     return lines
 
 
@@ -200,7 +316,8 @@ def main():
     args = sys.argv[1:]
     try:
         today, read_days = option(args, '--today', None), int(option(args, '--read-days', 7))
-        print('\n'.join(render(triage(load_mail(pattern), today=today, read_days=read_days), files)))
+        bodies = load_bodies(os.environ.get('TRIAGE_BODIES', BODIES))
+        print('\n'.join(render(triage(load_mail(pattern), today=today, read_days=read_days, bodies=bodies), files)))
     except ValueError as e:
         print(f'error: --today needs YYYY-MM-DD and --read-days a whole number ({e})')
         return 2

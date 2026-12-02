@@ -85,6 +85,47 @@ class Cutover(unittest.TestCase):
             self.assertNotIn('to Email Brief', body, path)
             self.assertNotIn('You are brief-builder', body, path)
 
+    def test_the_drafts_step_lives_in_the_triage_skill_and_the_main_instruction_points_to_it(self):
+        # Step 8E moved out of the main instruction to stay under Glean's 32,000 character limit, word for word
+        with open(os.path.join(SKILLS, 'triage-board', 'SKILL.md'), encoding='utf-8') as f:
+            skill = f.read()
+        with open(os.path.join(REPO, 'specs', 'v2', 'stage-9.md'), encoding='utf-8') as f:
+            main = f.read()
+        self.assertIn('## Step 8E: Drafts', skill)
+        for need in ('call the existing draft-writer sub-agent once', 'ITEM n | secret-no-draft', 'Draft ready in Outlook', 'Neutral style, no writing style saved.'):
+            self.assertIn(need, skill)
+            self.assertNotIn(need, main)
+        self.assertIn('section "Step 8E: Drafts" of the skill triage-board', main)
+
+    def test_the_data_guide_lists_the_real_morning_tiles(self):
+        # the guide said "Open items" for weeks after that tile was replaced
+        import sys
+        sys.path.insert(0, os.path.join(SKILLS, 'brief-ui', 'scripts'))
+        import components as co
+        lists = {k: [] for k in ('must', 'waitingYou', 'waiting', 'review')}
+        labels = [t['label'] for t in co.kpis({'mode': 'morning', 'asOf': 'Oct 23, 2026'}, lists)]
+        with open(os.path.join(SKILLS, 'brief-ui', 'references', 'data_schema.md'), encoding='utf-8') as f:
+            body = f.read()
+        self.assertIn('Morning: ' + ', '.join(labels), body)
+        self.assertNotIn('Open items', body)
+
+    def test_commitment_rows_are_told_to_carry_the_person_and_the_message_link(self):
+        with open(os.path.join(SKILLS, 'brief-ui', 'references', 'data_schema.md'), encoding='utf-8') as f:
+            guide = f.read()
+        with open(os.path.join(REPO, 'specs', 'v2', 'stage-9.md'), encoding='utf-8') as f:
+            main = f.read()
+        self.assertIn('overdue (true), link', guide)
+        self.assertIn("action with that person's first name", guide)
+        self.assertIn('link field of each commitment row', main)
+
+    def test_the_guide_says_what_an_ask_is_and_the_skill_says_what_to_do_with_a_greeting_refusal(self):
+        with open(os.path.join(SKILLS, 'brief-ui', 'references', 'data_schema.md'), encoding='utf-8') as f:
+            guide = f.read()
+        with open(os.path.join(SKILLS, 'brief-ui', 'SKILL.md'), encoding='utf-8') as f:
+            skill = f.read()
+        self.assertIn('It is never a greeting, a sign-off or a line copied from the top of the email.', guide)
+        self.assertIn('ask is a greeting', skill)
+
     def test_old_sources_and_zips_are_gone(self):
         # the cutover ran clean across many live sessions, so the rollback copies are no longer kept
         for name in ('brief-render', 'board-widget'):

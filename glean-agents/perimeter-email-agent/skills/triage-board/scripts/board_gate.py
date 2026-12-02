@@ -48,12 +48,16 @@ MIN_REASON_CHARS = 15
 MIN_REASON_WORDS = 3
 MAX_SHARED_REASON = 3
 WEAK = ' (reason too short or repeated)'
-CODES = ('AUTO', 'ACK', 'INFO', 'DUP', 'REPLIED', 'LATER')
+CODES = ('AUTO', 'ACK', 'INFO', 'DUP', 'REPLIED', 'LATER', 'KEPT', 'NOPROMISE', 'NOASK')
+PROMISE_CODES = ('KEPT', 'NOPROMISE')
 LATER_NOTE = ' (LATER is only for a board that hides sections on purpose: end-of-day, a FOCUS other than full board, or a SHOW_ setting of no. Set partial to true in board.json then)'
 ASK_WORDS = {'request', 'requests', 'requested', 'ask', 'asks', 'asked', 'asking'}
 NEGATORS = {'no', 'not', 'without', 'nothing', 'any', 'never'}
 REQUEST_NOTE = ' (this reason names a request or an ask, so the row needs a card)'
 CODE_NOTE = ' (start the reason with a code: ACK, INFO, DUP, REPLIED or LATER, then a colon)'
+INBOUND_ASK_NOTE = ' (this mail asks you for something, it needs a card, or NOASK: <words> when nothing is really asked of you)'
+SENT_ASK_NOTE = ' (this sent mail asks for something and has no reply yet, it needs a Waiting on others card, or NOASK: <words> when nothing is really asked)'
+CUT_NOTE = ' (the preview was cut off, read the full message with Get email message and save its text in bodies.json under this label, then run the gate again)'
 
 
 def norm(reason):
@@ -93,6 +97,18 @@ def code_problem(row, reason, scoped=False):
         return ' (DUP needs another conversation with the same subject, this row has none)'
     if code == 'REPLIED' and not (row.get('sentAfter') or row.get('repliesAfter')):
         return ' (REPLIED needs a sent message after the newest mail, this row has none)'
+    if code in PROMISE_CODES and not row.get('promises'):
+        return ' (KEPT and NOPROMISE are only for a line with promises, give this line a card or another code)'
+    if code == 'NOASK' and not row.get('asks'):
+        return ' (NOASK is only for a sent line marked ask, use another code)'
+    if code in ('ACK', 'INFO') and row.get('asks'):
+        if 'from' in row:
+            if row.get('direct', True) and not row.get('sentAfter'):
+                return INBOUND_ASK_NOTE
+        elif not row.get('repliesAfter'):
+            return SENT_ASK_NOTE
+    if code in ('INFO',) + PROMISE_CODES and row.get('previewCut') and not row.get('readFull'):
+        return CUT_NOTE
     if code in ('ACK', 'INFO'):
         words = [w.strip('.,;!?').lower() for w in str(reason).partition(':')[2].split()]
         for i, w in enumerate(words):
@@ -101,12 +117,12 @@ def code_problem(row, reason, scoped=False):
     return ''
 
 
-def missing(result, cids, classified, scoped=False):
+def missing(result, cids, classified, scoped=False, accounted=frozenset()):
     """[(label, subject)] of the rows that are no card, not ignored and have no usable written reason. A weak reason adds a note to the subject."""
     weak = weak_labels(classified)
     gaps = []
     for label, row in labelled(result):
-        if row['cid'] in cids or IGNORED in row.get('categories', []) or row.get('auto'):
+        if row['cid'] in cids or label in accounted or IGNORED in row.get('categories', []) or row.get('auto'):
             continue
         if not norm(classified.get(label)):
             gaps.append((label, row['subject']))
@@ -122,7 +138,77 @@ def automated_cards(result, cids):
     return [(label, row['subject']) for label, row in labelled(result) if row.get('auto') and row['cid'] in cids]
 
 
-def excluded(result, cids, classified):
+def commitment_counts(board):
+    """{'mine': {cid: rows}, 'others': {cid: rows}}, how many commitment rows board.json holds for each thread."""
+    counts = {'mine': {}, 'others': {}}
+    c = board.get('commitments') if isinstance(board, dict) else None
+    for kind in counts:
+        for r in (c.get(kind) or []) if isinstance(c, dict) else []:
+            if isinstance(r, dict) and r.get('cid'):
+                counts[kind][str(r['cid'])] = counts[kind].get(str(r['cid']), 0) + 1
+    return counts
+
+
+def commitment_gaps(result, board, classified):
+    """[(label, subject and note)] for every promise the triage found that has no commitment row of its own, and every commitment row
+    that names the user as the other person. A sent row is checked against Mine, an inbound row against Others owe me.
+    A KEPT reason for the label (kept or withdrawn later in the thread) clears it."""
+    counts, gaps = commitment_counts(board), []
+    for label, row in labelled(result):
+        n = len(row.get('promises') or [])
+        if not n or row.get('auto') or IGNORED in (row.get('categories') or []) or code_of(classified.get(label)) in PROMISE_CODES:
+            continue
+        have = counts['mine' if label.startswith('W') else 'others'].get(row['cid'], 0)
+        if have == n:
+            continue
+        promised = f"{n} promise{'s' if n != 1 else ''}"
+        rows = f"{have} commitment row{'s' if have != 1 else ''}"
+        note = (f'{promised}, no commitment row with this cid' if not have else
+                f'{promised}, {rows}, write one row per promise' if have < n else
+                f'{promised}, {rows}, write exactly one row per promise')
+        gaps.append((label, f"{row['subject']} ({note})"))
+    me = str(result.get('me_name') or '').strip().lower()
+    c = board.get('commitments') if isinstance(board, dict) else None
+    if isinstance(c, dict):
+        labels = {row['cid']: label for label, row in labelled(result)}
+        for kind in ('mine', 'others'):
+            for r in c.get(kind) or []:
+                who = str(r.get('who') or '').strip() if isinstance(r, dict) else ''
+                where = labels.get(str(r.get('cid')), 'commitment') if isinstance(r, dict) else 'commitment'
+                if me and who.lower() == me:
+                    gaps.append((where, f"{r.get('what') or ''} (who is the user, name the other person)"))
+                elif '@' in who:
+                    gaps.append((where, f"{r.get('what') or ''} (who is an email address, write the person's name)"))
+    return gaps
+
+
+def promise_cids(result, board):
+    """The threads whose promises are on commitment rows: a sent line with promises on Mine, an inbound line with promises on Others owe me."""
+    counts, out = commitment_counts(board), set()
+    for label, row in labelled(result):
+        if row.get('promises') and row['cid'] in counts['mine' if label.startswith('W') else 'others']:
+            out.add(row['cid'])
+    return out
+
+
+def address_name_gaps(board):
+    """[('card', subject and note)] for every card whose person (or recipients, for a sent request) is an email address, not a name."""
+    gaps = []
+    for key, who in (('must', 'person'), ('waitingYou', 'person'), ('review', 'person'), ('waiting', 'recipients')):
+        for c in (board.get(key) or []) if isinstance(board, dict) else []:
+            if isinstance(c, dict) and '@' in str(c.get(who) or ''):
+                gaps.append(('card', f"{c.get('subject') or ''} (the name is an email address, write the person's name)"))
+    return gaps
+
+
+def promise_labels(result, board):
+    """The sent lines (W labels) whose promise is on a Mine row. They need no other reason. An inbound line in the same thread still
+    needs a card or a reason, because a thread can hold an ask as well as a promise."""
+    counts = commitment_counts(board)
+    return {label for label, row in labelled(result) if label.startswith('W') and row.get('promises') and row['cid'] in counts['mine']}
+
+
+def excluded(result, cids, classified, commit_cids=frozenset()):
     """The rows that have no card, for the list "Left out of this brief": subject, sender (the recipients for a sent row), a code, the reason and the Outlook link.
     The reason is the written one from classified.json without its code. Ignored mail and automated mail need no written reason."""
     out = []
@@ -133,6 +219,9 @@ def excluded(result, cids, classified):
             code, reason = 'IGNORED', 'Ignored earlier'
         elif row.get('auto'):
             code, reason = 'AUTO', 'Automated mail'
+        elif label.startswith('W') and row['cid'] in commit_cids:
+            # only a sent line is listed as In Commitments, an inbound line keeps its own reason so a missed ask stays visible
+            code, reason = 'COMMIT', 'Tracked under Commitments'
         else:
             raw = str(classified.get(label) or '').strip()
             code = code_of(raw) or ''
@@ -166,11 +255,12 @@ def main():
     if not glob.glob(pattern):
         print('ok no saved mail')
         return 0
-    result = t.triage(t.load_mail(pattern))
+    result = t.triage(t.load_mail(pattern), bodies=t.load_bodies(os.environ.get('TRIAGE_BODIES', t.BODIES)))
     classified = load_json(os.environ.get('BOARD_GATE_CLASSIFIED', CLASSIFIED)) or {}
     total = len(labelled(result))
     cids = card_cids(board)
-    gaps = missing(result, cids, classified, is_scoped(board))
+    commit_cids = promise_cids(result, board)
+    gaps = missing(result, cids, classified, is_scoped(board), promise_labels(result, board))
     noise = automated_cards(result, cids)
     if noise:
         print(f'refused {len(noise)} cards for automated mail')
@@ -178,15 +268,30 @@ def main():
             print(f'{label}|{t.clean(subject)}')
         print('Take these cards out of board.json (an automated row needs no card and no reason), then run the gate again.')
         return 1
-    if not gaps:
-        write_excluded(os.environ.get('BOARD_GATE_BOARD', BOARD), board, excluded(result, cids, classified))
-        print(f'ok {total} of {total} rows accounted')
-        return 0
-    print(f'missing {len(gaps)} of {total} rows')
-    for label, subject in gaps:
-        print(f'{label}|{t.clean(subject)}')
-    print('Give each one a card or a reason that starts with a code (ACK, INFO, DUP, REPLIED or LATER) in classified.json, then run the gate again.')
-    return 1
+    if gaps:
+        print(f'missing {len(gaps)} of {total} rows')
+        for label, subject in gaps:
+            print(f'{label}|{t.clean(subject)}')
+        print('Give each one a card or a reason that starts with a code (ACK, INFO, DUP, REPLIED or LATER) in classified.json, then run the gate again.')
+        return 1
+    names = address_name_gaps(board)
+    if names:
+        print(f'names need work on {len(names)} cards')
+        for label, subject in names:
+            print(f'{label}|{t.clean(subject)}')
+        print("Write each person's display name instead of the email address in board.json, then run the gate again.")
+        return 1
+    promises = commitment_gaps(result, board, classified)
+    if promises:
+        print(f'commitments need work on {len(promises)} rows')
+        for label, subject in promises:
+            print(f'{label}|{t.clean(subject)}')
+        print('Write one commitment row per promise with the cid of its thread, or if the promise was kept or withdrawn later in the thread '
+              'say so in classified.json as "KEPT: <words>" for that label, or "NOPROMISE: <words>" when the line holds no real promise, then run the gate again.')
+        return 1
+    write_excluded(os.environ.get('BOARD_GATE_BOARD', BOARD), board, excluded(result, cids, classified, commit_cids))
+    print(f'ok {total} of {total} rows accounted')
+    return 0
 
 
 if __name__ == '__main__':

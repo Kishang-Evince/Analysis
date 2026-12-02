@@ -179,6 +179,207 @@ class AutomatedTests(unittest.TestCase):
         self.assertIn('|human|', lines[1])
 
 
+def promise_sent(cid, subject, preview, when='2026-11-04T10:00:00Z'):
+    m = sent(cid, when, subject=subject)
+    m['bodyPreview'] = preview
+    return m
+
+
+def promise_in(cid, subject, preview, when='2026-11-04T09:00:00Z'):
+    m = inbound(cid, when, subject=subject)
+    m['bodyPreview'] = preview
+    return m
+
+
+class CommitmentGapTests(unittest.TestCase):
+    def test_a_sent_promise_with_no_commitment_row_is_a_gap(self):
+        res = result_of(promise_sent('F', 'Revised forecast', "I'll send the forecast by Friday."))
+        self.assertEqual(g.commitment_gaps(res, {'commitments': {'mine': [], 'others': []}}, {}),
+                         [('W1', 'Revised forecast (1 promise, no commitment row with this cid)')])
+
+    def test_a_commitment_row_with_the_cid_clears_it(self):
+        res = result_of(promise_sent('F', 'Revised forecast', "I'll send the forecast by Friday."))
+        board = {'commitments': {'mine': [{'who': 'Dana', 'what': 'Send the forecast to Dana', 'cid': 'F'}], 'others': []}}
+        self.assertEqual(g.commitment_gaps(res, board, {}), [])
+
+    def test_a_mail_with_three_promises_needs_three_rows(self):
+        res = result_of(promise_in('C', 'Contract status', "We'll respond next week. I will approve the terms by Monday. I will get back to you on pricing."))
+        board = {'commitments': {'mine': [], 'others': [{'who': 'Bob', 'what': 'Bob: approve', 'cid': 'C'}]}}
+        self.assertEqual(g.commitment_gaps(res, board, {}),
+                         [('I1', 'Contract status (3 promises, 1 commitment row, write one row per promise)')])
+
+    def test_a_thread_whose_newest_sent_message_has_no_promise_needs_nothing(self):
+        res = result_of(promise_sent('K', 'Leadership deck', "I'll share the deck tomorrow.", when='2026-11-04T09:00:00Z'),
+                        promise_sent('K', 'Re: Leadership deck', 'Here is the leadership deck as promised.', when='2026-11-04T11:00:00Z'))
+        self.assertEqual(g.commitment_gaps(res, {'commitments': {'mine': [], 'others': []}}, {}), [])
+
+    def test_a_kept_reason_clears_the_gap(self):
+        res = result_of(promise_sent('F', 'Revised forecast', "I'll send the forecast by Friday."))
+        self.assertEqual(g.commitment_gaps(res, {}, {'W1': 'KEPT: the forecast was sent the next day'}), [])
+
+    def test_a_commitment_that_names_the_user_is_a_gap(self):
+        res = result_of(promise_sent('F', 'Revised forecast', 'Thanks.'))
+        res['me_name'] = 'Kishan Gajipara'
+        board = {'commitments': {'mine': [{'who': 'Kishan Gajipara', 'what': 'Review the terms', 'cid': 'F'}], 'others': []}}
+        gaps = g.commitment_gaps(res, board, {})
+        self.assertEqual(len(gaps), 1)
+        self.assertIn('who is the user, name the other person', gaps[0][1])
+
+    def test_a_row_tracked_under_commitments_is_labelled_so_in_left_out(self):
+        res = result_of(promise_sent('F', 'Revised forecast', "I'll send the forecast by Friday."))
+        rows = g.excluded(res, set(), {}, {'F'})
+        self.assertEqual((rows[0]['code'], rows[0]['reason']), ('COMMIT', 'Tracked under Commitments'))
+
+    def test_the_gate_refuses_a_board_with_a_missing_commitment(self):
+        d = tempfile.mkdtemp()
+        mail_file(d, 'OUTLOOK_LIST_MESSAGES_1.json', [promise_sent('F', 'Revised forecast', "I'll send the forecast by Friday.")])
+        board = os.path.join(d, 'board.json')
+        with open(board, 'w') as f:
+            json.dump({'must': [], 'commitments': {'mine': [], 'others': []}}, f)
+        cls = os.path.join(d, 'classified.json')
+        with open(cls, 'w') as f:
+            json.dump({'W1': 'INFO: a status note with no request in it'}, f)
+        env = dict(os.environ, TRIAGE_MAIL_GLOB=os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json'), BOARD_GATE_BOARD=board, BOARD_GATE_CLASSIFIED=cls)
+        proc = subprocess.run([sys.executable, os.path.join(SCRIPTS, 'board_gate.py')], capture_output=True, text=True, env=env)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn('W1|Revised forecast (1 promise, no commitment row with this cid)', proc.stdout)
+        self.assertIn('one commitment row per promise', proc.stdout)
+
+
+class CutPreviewTests(unittest.TestCase):
+    NOTE = ' (the preview was cut off, read the full message with Get email message and save its text in bodies.json under this label, then run the gate again)'
+
+    def test_info_on_a_cut_off_preview_needs_its_full_text_saved(self):
+        row = {'previewCut': True, 'auto': False}
+        self.assertEqual(g.code_problem(row, 'INFO: read in full, only an update on the lease'), self.NOTE)
+        self.assertEqual(g.code_problem(dict(row, readFull=True), 'INFO: only an update on the lease'), '')
+        self.assertEqual(g.code_problem({'previewCut': False}, 'INFO: no request in this message'), '')
+
+    def test_a_cut_off_automated_mail_needs_nothing(self):
+        m = promise_in('N', 'Weekly digest', 'x' * 260)
+        m['from'] = {'emailAddress': {'address': 'newsletter@x.com'}}
+        self.assertEqual(g.missing(result_of(m), set(), {}), [])
+
+
+class ReviewFixTests(unittest.TestCase):
+    def test_an_ask_in_a_thread_that_also_holds_my_promise_still_needs_a_card_or_reason(self):
+        res = result_of(promise_sent('X', 'Deck', "I'll send the deck.", when='2026-11-04T09:00:00Z'),
+                        promise_in('X', 'Re: Deck', 'Can you also review the contract?', when='2026-11-04T10:00:00Z'))
+        board = {'commitments': {'mine': [{'who': 'Bob', 'what': 'Send the deck to Bob', 'cid': 'X'}], 'others': []}}
+        self.assertEqual([lbl for lbl, _ in g.missing(res, set(), {}, accounted=g.promise_labels(res, board))], ['I1'])
+
+    def test_my_promise_thread_is_accounted_for_the_sent_line(self):
+        res = result_of(promise_sent('F', 'Revised forecast', "I'll send the forecast by Friday."))
+        board = {'commitments': {'mine': [{'who': 'Dana', 'what': 'Send the forecast to Dana', 'cid': 'F'}], 'others': []}}
+        self.assertEqual(g.missing(res, set(), {}, accounted=g.promise_labels(res, board)), [])
+
+    def test_nopromise_clears_a_false_positive_honestly(self):
+        res = result_of(promise_sent('F', 'Update', "I'll be the contact while Sam is away, not a task."))
+        res['awaiting'][0]['promises'] = ['forced false positive']
+        self.assertEqual(g.commitment_gaps(res, {}, {'W1': 'NOPROMISE: only says who to contact, nothing to deliver'}), [])
+        self.assertEqual(g.code_problem(res['awaiting'][0], 'NOPROMISE: only says who to contact, nothing to deliver'), '')
+
+    def test_kept_and_nopromise_are_refused_on_a_line_with_no_promise(self):
+        for reason in ('KEPT: sent the deck already', 'NOPROMISE: nothing to deliver here'):
+            self.assertIn('only for a line with promises', g.code_problem({'promises': []}, reason))
+
+    def test_an_ignored_thread_needs_no_commitment_row(self):
+        m = promise_in('Z', 'Old thing', "I'll send it Friday.")
+        m['categories'] = ['Brief: Ignored']
+        self.assertEqual(g.commitment_gaps(result_of(m), {}, {}), [])
+
+
+class RoundTwoTests(unittest.TestCase):
+    def test_an_inbound_line_keeps_its_own_reason_in_left_out_even_with_a_commitment_row(self):
+        res = result_of(promise_in('Q', 'Q1 hiring plan', 'I will share the notes once they are final. Please send me the plan.'))
+        rows = g.excluded(res, set(), {'I1': 'INFO: read in full, only an update'}, {'Q'})
+        self.assertEqual((rows[0]['code'], rows[0]['reason']), ('INFO', 'read in full, only an update'))
+
+    def test_a_sent_line_on_a_mine_row_still_shows_in_commitments(self):
+        res = result_of(promise_sent('F', 'Revised forecast', "I'll send the forecast by Friday."))
+        self.assertEqual(g.excluded(res, set(), {}, {'F'})[0]['code'], 'COMMIT')
+
+    def test_a_commitment_whose_person_is_an_email_address_is_a_gap(self):
+        res = result_of(promise_sent('F', 'Revised forecast', "I'll send the forecast by Friday."))
+        board = {'commitments': {'mine': [{'who': 'dana.whitfield.test@yopmail.com', 'what': 'Send the forecast', 'cid': 'F'}], 'others': []}}
+        gaps = g.commitment_gaps(res, board, {})
+        self.assertEqual(len(gaps), 1)
+        self.assertIn("who is an email address, write the person's name", gaps[0][1])
+
+    def test_more_rows_than_promises_is_a_gap(self):
+        res = result_of(promise_in('C', 'Contract status', "We'll respond next week. I will approve the terms by Monday. I will get back to you on pricing."))
+        rows = [{'who': 'Bob Singh', 'what': w, 'cid': 'C'} for w in ('respond', 'feedback next week', 'approve', 'pricing')]
+        self.assertEqual(g.commitment_gaps(res, {'commitments': {'mine': [], 'others': rows}}, {}),
+                         [('I1', 'Contract status (3 promises, 4 commitment rows, write exactly one row per promise)')])
+
+
+class SentAskGateTests(unittest.TestCase):
+    NOTE = ' (this sent mail asks for something and has no reply yet, it needs a Waiting on others card, or NOASK: <words> when nothing is really asked)'
+
+    def test_info_on_an_unanswered_sent_ask_is_refused(self):
+        res = result_of(promise_sent('V', 'Vendor quote', 'Can you send the vendor quote by Thursday?'))
+        self.assertEqual(g.missing(res, set(), {'W1': 'INFO: thread review found no open response obligation'}),
+                         [('W1', 'Vendor quote' + self.NOTE)])
+
+    def test_a_card_or_an_answered_ask_needs_nothing(self):
+        res = result_of(promise_sent('V', 'Vendor quote', 'Can you send the vendor quote by Thursday?', when='2026-11-04T09:00:00Z'),
+                        promise_in('V', 'Re: Vendor quote', 'Attached.', when='2026-11-04T11:00:00Z'))
+        self.assertEqual(g.code_problem(res['awaiting'][0], 'INFO: the vendor sent the quote already'), '')
+        res2 = result_of(promise_sent('V', 'Vendor quote', 'Can you send the vendor quote by Thursday?'))
+        self.assertEqual(g.missing(res2, {'V'}, {}), [])
+
+    def test_noask_clears_a_sent_line_whose_please_is_not_an_open_request(self):
+        res = result_of(promise_sent('R', 'Re: Support rota Thursday', "Sorry, I can't cover the rota on Thursday after all. Please ask Bob instead."))
+        self.assertEqual(g.missing(res, set(), {'W1': 'NOASK: withdraws my own offer, nothing is asked of Alice'}), [])
+        self.assertIn('only for a sent line marked ask', g.code_problem({'asks': False}, 'NOASK: nothing asked here at all'))
+
+    def test_a_sent_line_with_no_ask_keeps_info(self):
+        res = result_of(promise_sent('D', 'Leadership deck', 'Here is the leadership deck as promised.'))
+        self.assertEqual(g.missing(res, set(), {'W1': 'INFO: delivery message, nothing asked of anyone'}), [])
+
+
+class InboundAskGateTests(unittest.TestCase):
+    NOTE = ' (this mail asks you for something, it needs a card, or NOASK: <words> when nothing is really asked of you)'
+
+    def test_info_on_a_direct_inbound_ask_is_refused(self):
+        row = {'from': 'dana@x.com', 'asks': True, 'direct': True, 'sentAfter': False}
+        self.assertEqual(g.code_problem(row, 'INFO: proposal delivery item, read in full'), self.NOTE)
+
+    def test_a_reply_cc_or_noask_lets_it_pass(self):
+        self.assertEqual(g.code_problem({'from': 'd', 'asks': True, 'direct': True, 'sentAfter': True}, 'INFO: answered by my reply on Monday'), '')
+        self.assertEqual(g.code_problem({'from': 'd', 'asks': True, 'direct': False, 'sentAfter': False}, 'INFO: I am only on Cc here'), '')
+        self.assertEqual(g.code_problem({'from': 'd', 'asks': True, 'direct': True}, 'NOASK: a rhetorical question in a newsletter'), '')
+
+
+class RoundFourTests(unittest.TestCase):
+    def test_nopromise_or_kept_on_a_cut_off_preview_needs_a_full_read(self):
+        row = {'from': 'c', 'previewCut': True, 'promises': ['I will share the notes.']}
+        for reason in ('NOPROMISE: read in full, conditional notes promise', 'KEPT: notes already shared'):
+            self.assertIn('bodies.json', g.code_problem(row, reason))
+        self.assertEqual(g.code_problem(dict(row, readFull=True), 'NOPROMISE: the notes offer is conditional'), '')
+
+    def test_a_card_whose_person_or_recipients_is_an_address_is_a_gap(self):
+        board = {'must': [{'person': 'Dana Whitfield', 'subject': 'Board pack'}],
+                 'waiting': [{'recipients': 'vendor.sales.test@yopmail.com', 'subject': 'Vendor quote'}]}
+        self.assertEqual(g.address_name_gaps(board), [('card', "Vendor quote (the name is an email address, write the person's name)")])
+
+
+class CommitmentAccountedTests(unittest.TestCase):
+    def test_a_thread_on_a_commitment_row_needs_no_reason_and_is_listed_as_in_commitments(self):
+        d = tempfile.mkdtemp()
+        mail_file(d, 'OUTLOOK_LIST_MESSAGES_1.json', [promise_sent('F', 'Revised forecast', "I'll send the forecast by Friday.")])
+        board = os.path.join(d, 'board.json')
+        with open(board, 'w') as f:
+            json.dump({'must': [], 'commitments': {'mine': [{'who': 'Dana', 'what': 'Send the forecast to Dana', 'cid': 'F'}], 'others': []}}, f)
+        env = dict(os.environ, TRIAGE_MAIL_GLOB=os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json'), BOARD_GATE_BOARD=board,
+                   BOARD_GATE_CLASSIFIED=os.path.join(d, 'none.json'))
+        proc = subprocess.run([sys.executable, os.path.join(SCRIPTS, 'board_gate.py')], capture_output=True, text=True, env=env)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        with open(board) as f:
+            rows = json.load(f)['excluded']
+        self.assertEqual([(r['subject'], r['code']) for r in rows], [('Revised forecast', 'COMMIT')])
+
+
 class CliTests(unittest.TestCase):
     def run_cli(self, d, board=None, classified=None, messages=None):
         mail_file(d, 'OUTLOOK_LIST_MESSAGES_a.json', messages if messages is not None else [
@@ -271,3 +472,31 @@ class ExcludedTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+Q1_BODY = ("Hi Kishan,\nHope the week is going well. We spent most of yesterday's leadership meeting on the hiring freeze, the new office lease "
+           "and how the budget moves into Q1. A lot of that is still open and I will share the notes once they are final.\n"
+           "One thing I do need from you: please send me your team's Q1 hiring plan by Friday EOD.\nCarol")
+
+
+class FullTextGateTests(unittest.TestCase):
+    """A cut-off preview hides the ask. The full text in bodies.json is checked for asks, so INFO on it is refused."""
+
+    def rows(self, bodies=None):
+        m = promise_in('Q1', 'Q1 hiring plan', Q1_BODY[:255])
+        return t.triage([m], bodies=bodies)['conversations']
+
+    def test_without_the_full_text_the_ask_is_hidden_and_info_needs_the_text(self):
+        row = self.rows()[0]
+        self.assertTrue(row['previewCut'])
+        self.assertFalse(row['asks'])
+        self.assertIn('bodies.json', g.code_problem(row, 'INFO: read in full, leadership update only'))
+
+    def test_with_the_full_text_info_is_refused_because_it_asks(self):
+        row = self.rows({'I1': Q1_BODY})[0]
+        self.assertTrue(row['readFull'] and row['asks'])
+        self.assertEqual(g.code_problem(dict(row, sentAfter=False), 'INFO: leadership update only'), g.INBOUND_ASK_NOTE)
+
+    def test_the_cid_also_works_as_the_key(self):
+        row = self.rows({'Q1': Q1_BODY})[0]
+        self.assertTrue(row['readFull'] and row['asks'])

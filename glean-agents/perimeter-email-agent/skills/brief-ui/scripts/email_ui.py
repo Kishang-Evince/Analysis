@@ -59,7 +59,7 @@ def card_html(n, key, v):
                      f'<span style="font-size:14px;font-weight:bold;color:{INK}">{co.esc(val)}</span></td>' for k, val in v['grid'])
     upd = (f'<tr><td colspan="4" style="padding:8px 10px;border-top:1px solid {LINE}"><span class="lab">Updates</span><br>'
            f'<table {TBL} width="100%" style="margin:4px 0 0 0">'
-           + ''.join(f'<tr><td width="76" valign="top" style="padding:2px 8px 2px 0;font-size:12.5px;color:{MUTED}"><b style="color:{MUTED}">{E(k)}</b></td>'
+           + ''.join(f'<tr><td width="118" valign="top" style="padding:2px 8px 2px 0;font-size:12.5px;color:{MUTED};white-space:nowrap"><b style="color:{MUTED}">{E(k)}</b></td>'
                      f'<td valign="top" style="padding:2px 0;font-size:13.5px;line-height:19px;color:{INK}"><span style="color:{INK}">{co.esc(val)}</span></td></tr>' for k, val in v['updates'])
            + '</table></td></tr>') if v['updates'] else ''
     strip = (f'<table {TBL} width="100%" style="margin:10px 0 0 0"><tr><td align="right">{button(v["link"], "Outlook", False)}</td></tr></table>'
@@ -97,10 +97,10 @@ def commit_html(rows):
         fg, bg = ('#4A3FC2', '#D8D0FF') if kind == 'mine' else ('#4D6A00', '#EDF8C0')
         out.append(f'<p style="margin:14px 0 8px 0;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:{MUTED}">{label}</p>')
         for r in group:
-            st = (pill(r['status']) if r['status'] else '') + (' ' + pill('Overdue', 'late') if r['overdue'] else '')
+            st = (pill(r['status']) if r['status'] else '') + (' ' + pill('Overdue', 'late') if r['overdue'] else '') + ('<br>' + button(r['link'], 'Outlook', False) if r['link'] else '')
             out.append(f'<table {TBL} width="100%" style="margin:0 0 10px 0;background:{SURF};border:1px solid {LINE};border-radius:14px"><tr><td style="padding:12px 16px">'
                        f'<table {TBL} width="100%"><tr><td width="46" valign="top"><table {TBL}><tr><td align="center" valign="middle" width="30" height="30" style="width:30px;height:30px;border:2px solid {fg};border-radius:17px;background:{bg};color:{fg};font-size:12px;font-weight:bold">{E(r["badge"])}</td></tr></table></td>'
-                       f'<td valign="top"><b style="font-size:15px;color:{INK}">{co.esc(r["what"])}</b><br><span style="font-size:13px;color:{MUTED}">{E(r["role"])} &middot; {co.esc(r["who"])} &middot; Due {co.esc(r["due"])}</span></td>'
+                       f'<td valign="top"><b style="font-size:15px;color:{INK}">{co.esc(r["headline"])}</b><br><span style="font-size:13px;color:{MUTED}">{co.esc(r["sentence"])} &middot; Due {co.esc(r["due"])}</span></td>'
                        f'<td align="right" valign="top">{st}</td></tr></table></td></tr></table>')
     return ''.join(out)
 

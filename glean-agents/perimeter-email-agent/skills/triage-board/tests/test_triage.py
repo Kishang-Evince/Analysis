@@ -44,6 +44,103 @@ def mail_file(directory, name, messages, mtime=None):
     return path
 
 
+class PromiseTests(unittest.TestCase):
+    def test_promise_sentences_find_one_per_promise_and_skip_negated_conditional_and_quoted(self):
+        self.assertEqual(t.promise_sentences("I'll send the forecast by Friday. I will approve the terms by Monday."),
+                         ["I'll send the forecast by Friday.", 'I will approve the terms by Monday.'])
+        self.assertEqual(t.promise_sentences("I'm making sure that deadline will be provided by tomorrow by EOD."),
+                         ["I'm making sure that deadline will be provided by tomorrow by EOD."])
+        self.assertEqual(t.promise_sentences("Hi Bob,\nI'll get back to you soon on the budget.\nKishan"), ["I'll get back to you soon on the budget."])
+        self.assertEqual(t.promise_sentences("Sorry, I can't cover Thursday after all."), [])
+        self.assertEqual(t.promise_sentences('I will review it if the budget clears.'), [])
+        self.assertEqual(t.promise_sentences("Thanks.\n> On Monday Kishan wrote:\n> I'll send it Friday."), [])
+        self.assertEqual(t.promise_sentences("Thanks.\nOn Mon, Dec 1, 2026 Kishan wrote:\nI'll send it Friday."), [])
+        self.assertEqual(t.promise_sentences('Can you send the quote by Thursday?'), [])
+        self.assertEqual(t.promise_sentences(''), [])
+
+    def test_outlook_style_quoted_text_and_non_promises_are_not_counted(self):
+        self.assertEqual(t.promise_sentences("Thanks!\r\n\r\nFrom: Bob <b@x.com>\r\nSent: Monday\r\nI'll send the numbers Friday."), [])
+        self.assertEqual(t.promise_sentences("Thanks! On Mon, Dec 1, 2026 Bob wrote: I'll send the numbers Friday."), [])
+        self.assertEqual(t.promise_sentences("Noted.\n________________________________\nI will approve it Monday."), [])
+        self.assertEqual(t.promise_sentences("I'll be out of office until Monday."), [])
+        self.assertEqual(t.promise_sentences("We'll never ask for your password."), [])
+        self.assertEqual(t.promise_sentences('The report will be sent automatically.'), [])
+        self.assertEqual(t.promise_sentences("I'll send the deck Friday."), ["I'll send the deck Friday."])
+
+    def test_triage_marks_promises_cut_previews_and_my_name(self):
+        me = {'emailAddress': {'address': 'me@x.com', 'name': 'Kishan Gajipara'}}
+        long_in = inbound('A', '2026-11-04T09:00:00Z', subject='Q1 hiring plan')
+        long_in['bodyPreview'] = 'Hi Kishan, ' + 'x' * 245
+        long_in['toRecipients'] = [me]
+        short_in = inbound('B', '2026-11-04T08:00:00Z', subject='Ping')
+        short_in['bodyPreview'] = 'Hi Kishan, quick note on the lease.'
+        short_in['toRecipients'] = [me]
+        promise_in = inbound('C', '2026-11-04T07:00:00Z', subject='Contract status', to=['me@x.com'])
+        promise_in['bodyPreview'] = "Hi Kishan,\nWe'll respond next week. I will approve the final terms by Monday."
+        out_msg = sent('D', '2026-11-04T10:00:00Z', to=('bob@x.com',), subject='Budget question')
+        out_msg['bodyPreview'] = "Hi Bob,\nI'll get back to you soon on the budget.\nKishan"
+        out = t.triage([long_in, short_in, promise_in, out_msg])
+        rows = {r['cid']: r for r in out['conversations']}
+        self.assertEqual((rows['A']['previewCut'], rows['B']['previewCut']), (True, False))
+        self.assertEqual(rows['C']['promises'], ["We'll respond next week.", 'I will approve the final terms by Monday.'])
+        self.assertEqual(out['awaiting'][0]['promises'], ["I'll get back to you soon on the budget."])
+        self.assertEqual(out['me_name'], 'Kishan Gajipara')
+
+    def test_the_table_shows_promise_counts_and_the_preview_state(self):
+        msg = inbound('A', '2026-11-04T09:00:00Z', subject='Contract status')
+        msg['bodyPreview'] = 'I will approve the terms by Monday.'
+        out_msg = sent('D', '2026-11-04T10:00:00Z', subject='Budget question')
+        out_msg['bodyPreview'] = "I'll get back to you soon."
+        text = '\n'.join(t.render(t.triage([msg, out_msg]), 1))
+        self.assertIn('promises 1|cid A', text)
+        self.assertIn('|full|', text)
+        self.assertIn('promises 1|cid D', text)
+
+
+class SentAskTests(unittest.TestCase):
+    def test_sent_lines_mark_whether_the_newest_message_asks_for_something(self):
+        def row(preview):
+            m = sent('S', '2026-11-04T10:00:00Z', subject='X')
+            m['bodyPreview'] = preview
+            return t.triage([m])['awaiting'][0]['asks']
+        self.assertTrue(row('Hi,\nCan you send the vendor quote by Thursday?\nThanks,\nKishan'))
+        self.assertTrue(row('Please both confirm the offsite agenda by Wednesday.'))
+        self.assertTrue(row('Could you share the numbers?'))
+        self.assertFalse(row("Hi Bob,\nI'll get back to you soon on the budget.\nKishan"))
+        self.assertFalse(row('Here is the leadership deck as promised.'))
+        self.assertFalse(row('Thanks!\nFrom: Bob\nSent: Monday\nCan you send it?'))
+
+    def test_the_table_shows_ask_or_noask_on_sent_lines(self):
+        m = sent('S', '2026-11-04T10:00:00Z', subject='Vendor quote')
+        m['bodyPreview'] = 'Can you send the quote?'
+        self.assertIn('|ask|promises 0|cid S', '\n'.join(t.render(t.triage([m]), 1)))
+
+
+class InboundAskTests(unittest.TestCase):
+    def rows(self, preview, to=('me@x.com',), cc=()):
+        m = inbound('A', '2026-11-04T09:00:00Z', subject='Roadmap input', to=list(to))
+        m['ccRecipients'] = [addr(a) for a in cc]
+        m['bodyPreview'] = preview
+        filler = [inbound(f'F{i}', f'2026-11-03T0{i}:00:00Z', to=['me@x.com']) for i in range(3)]
+        return {r['cid']: r for r in t.triage([m] + filler)['conversations']}['A']
+
+    def test_inbound_lines_mark_a_direct_ask_to_the_user(self):
+        r = self.rows('Kishan, the offsite is on Friday, but I need your roadmap input by Wednesday.\nAlice')
+        self.assertEqual((r['asks'], r['direct']), (True, True))
+        self.assertTrue(self.rows('Kishan, can you send the revised proposal by Friday?\nDana')['asks'])
+        self.assertTrue(self.rows('We need you to sign the form today.')['asks'])
+        self.assertFalse(self.rows('FYI: partner meeting went well.')['asks'])
+
+    def test_a_cc_only_mail_is_not_direct(self):
+        r = self.rows('Can you send it?', to=('bob@x.com',), cc=('me@x.com',))
+        self.assertFalse(r['direct'])
+
+    def test_the_table_shows_ask_on_inbound_lines(self):
+        m = inbound('A', '2026-11-04T09:00:00Z', subject='Revised proposal')
+        m['bodyPreview'] = 'Can you send the revised proposal?'
+        self.assertIn('|ask|promises 0|cid A', '\n'.join(t.render(t.triage([m]), 1)))
+
+
 class TriageTests(unittest.TestCase):
     def test_one_row_per_conversation(self):
         out = t.triage([inbound('A', '2026-11-04T09:00:00Z'), inbound('A', '2026-11-04T10:00:00Z'), inbound('B', '2026-11-04T08:00:00Z')])
@@ -200,6 +297,86 @@ class CliTests(unittest.TestCase):
             proc = self.run_cli(os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json'))
         self.assertEqual(proc.returncode, 0)
         self.assertEqual(proc.stdout.strip(), 'files 0')
+
+
+class AskWordingTests(unittest.TestCase):
+    """One sentence per kind of ask from the email guides, and the wording that must not count as an ask."""
+
+    ASKS = [
+        'You will need to sign off on the vendor contract before it goes to legal.',
+        'Need your eyes on this before it goes out.',
+        'Join the 3pm sync, we need you there.',
+        'One thing I do need from you: the Q1 hiring plan.',
+        'Your approval is needed before Thursday.',
+        'Still awaiting your sign-off on the plan.',
+        'Would you mind sharing the deck with the team.',
+        'Do you think you might be able to help me out with these reports.',
+        'Any chance you can cover my shift next Tuesday.',
+        'I was wondering if you could look at the numbers.',
+        'I was hoping you could work this Saturday.',
+        'It would be nice if the dashboard numbers got refreshed.',
+        'I would really appreciate a quick review.',
+        'Send me the deck when you can.',
+        'Kishan, complete the compliance training by Friday.',
+        'Kindly share the minutes.',
+        'Looking forward to your thoughts on the draft.',
+        'Get back to me when you have a moment.',
+        'I need the approval from you by Wednesday.',
+        'The figures from your team are due by Friday.',
+        'Kannst du das Dokument pruefen.',
+        'Pourriez-vous confirmer la date.',
+    ]
+    NOT_ASKS = [
+        'FYI, v2.4 shipped this morning. No action needed.',
+        'Sharing the updated shortlist for visibility. Nothing needed from you.',
+        "I'll send you the signed contract by Friday.",
+        'Bob merged pull request #77 into main.',
+        'We have received your request #123 and will respond within 2 business days.',
+        'Kishan, looks like you might be double booked tomorrow afternoon.',
+        "Read this week's top stories and tips.",
+        'The agenda works for me.',
+    ]
+
+    def test_every_kind_of_ask_counts(self):
+        for text in self.ASKS:
+            with self.subTest(text=text):
+                self.assertTrue(t.asks_something(text))
+
+    def test_decoys_do_not_count(self):
+        for text in self.NOT_ASKS:
+            with self.subTest(text=text):
+                self.assertFalse(t.asks_something(text))
+
+    def test_the_no_action_guard_works_sentence_by_sentence(self):
+        self.assertTrue(t.asks_something('Team, Kishan, can you update the runbook before the next release? The rest of you, FYI only.'))
+
+
+class FullTextTests(unittest.TestCase):
+    def test_bodies_replace_the_preview_and_mark_the_row_read(self):
+        m = inbound('Q', '2026-11-04T09:00:00Z', subject='Q1 hiring plan')
+        m['bodyPreview'] = 'Hi Kishan, a long update about the lease. ' * 7
+        res = t.triage([m], bodies={'I1': '<p>Hi Kishan,</p><p>One thing I do need from you: the hiring plan.</p>'})
+        row = res['conversations'][0]
+        self.assertTrue(row['readFull'] and row['asks'] and row['previewCut'])
+        self.assertIn('|full|ask|', t.render(res, 1)[1])
+
+    def test_without_bodies_a_cut_row_says_cut(self):
+        m = inbound('Q', '2026-11-04T09:00:00Z')
+        m['bodyPreview'] = 'x ' * 200
+        res = t.triage([m])
+        self.assertFalse(res['conversations'][0]['readFull'])
+        self.assertIn('|cut|', t.render(res, 1)[1])
+
+    def test_plain_strips_html_and_entities(self):
+        self.assertEqual(' '.join(t.plain('<style>p{}</style><p>Fish &amp; chips</p><br>x').split()), 'Fish & chips x')
+
+    def test_load_bodies_ignores_a_missing_or_bad_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(t.load_bodies(os.path.join(d, 'none.json')), {})
+            p = os.path.join(d, 'b.json')
+            with open(p, 'w') as f:
+                json.dump({'I1': 'text', 'I2': 5}, f)
+            self.assertEqual(t.load_bodies(p), {'I1': 'text'})
 
 
 if __name__ == '__main__':

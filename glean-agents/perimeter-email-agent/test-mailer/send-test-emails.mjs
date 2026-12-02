@@ -3258,6 +3258,64 @@ export const ENHANCEMENTS = [
 ];
 
 // ===== Everything the CLI can send, parity first, then enhancements in ticket order =====
+// Explore pack (2026-12-02): cases seen live on the V2 board. A greeting on line 1 with the ask on line 2, an ask after a long opening,
+// a VIP urgent ask due today, and two separate mails with the same subject.
+export const EXPLORE_EMAILS = [
+  { "id": "X01-01", "tests": ["X01-01"], "group": "X01", "title": "Greeting on line 1, ask on line 2", "from": "bob", "recipients": "to",
+    "subject": "Vendor onboarding checklist",
+    "body": "Hi Kishan,\nCould you complete the vendor onboarding checklist by Thursday? Finance needs it before the payment run.\nThanks,\nBob", "threadWith": null },
+  { "id": "X01-02", "tests": ["X01-02"], "group": "X01", "title": "Ask after a long opening", "from": "carol", "recipients": "to",
+    "subject": "Q1 hiring plan",
+    "body": "Hi Kishan,\nHope the week is going well. We spent most of yesterday's leadership meeting on the hiring freeze, the new office lease and how the budget moves into Q1. A lot of that is still open and I will share the notes once they are final.\nOne thing I do need from you: please send me your team's Q1 hiring plan by Friday EOD.\nCarol", "threadWith": null },
+  { "id": "X01-03", "tests": ["X01-03"], "group": "X01", "title": "VIP urgent ask due today", "from": "dana", "recipients": "to", "importance": "high",
+    "subject": "Board pack review",
+    "body": "Hi Kishan,\nPlease review the board pack and send me your comments today. It goes out tomorrow morning.\nDana", "threadWith": null },
+  { "id": "X01-04", "tests": ["X01-04"], "group": "X01", "title": "Same subject, first mail", "from": "alice", "recipients": "to",
+    "subject": "Travel approval",
+    "body": "Hi Kishan,\nCan you approve my travel request for the Denver workshop?\nAlice", "threadWith": null },
+  { "id": "X01-05", "tests": ["X01-05"], "group": "X01", "title": "Same subject, second separate mail with a deadline", "from": "alice", "recipients": "to",
+    "subject": "Travel approval",
+    "body": "Hi Kishan,\nFollowing up on the travel request for Denver. I need the approval by Wednesday to book the flights.\nAlice", "threadWith": null },
+  // Ask wording pack (2026-12-02): one mail per kind of ask from the email guides that the old word list missed, one ask past the
+  // 255 character preview, and two decoys (no action needed, a promise with a deadline).
+  { "id": "X02-01", "tests": ["X02-01"], "group": "X02", "title": "Need: you will need to", "from": "bob", "recipients": "to",
+    "subject": "Renewal sign-off",
+    "body": "Hi Kishan,\nYou will need to sign off on the renewal before it goes to legal on Thursday.\nBob", "threadWith": null },
+  { "id": "X02-02", "tests": ["X02-02"], "group": "X02", "title": "Hedged: I was wondering if", "from": "carol", "recipients": "to",
+    "subject": "Q4 travel spend",
+    "body": "Hi Kishan,\nI was wondering if you could pull the Q4 travel spend for the budget review.\nCarol", "threadWith": null },
+  { "id": "X02-03", "tests": ["X02-03"], "group": "X02", "title": "Modal: do you think you might be able to", "from": "dana", "recipients": "to",
+    "subject": "Risk slide",
+    "body": "Hi Kishan,\nDo you think you might be able to tighten the risk slide before Monday's board meeting.\nDana", "threadWith": null },
+  { "id": "X02-04", "tests": ["X02-04"], "group": "X02", "title": "Command: send me", "from": "alice", "recipients": "to",
+    "subject": "Vendor scorecard",
+    "body": "Hi Kishan,\nSend me the vendor scorecard when you get a chance.\nAlice", "threadWith": null },
+  { "id": "X02-05", "tests": ["X02-05"], "group": "X02", "title": "Need: your sign-off is needed", "from": "bob", "recipients": "to",
+    "subject": "Launch checklist",
+    "body": "Hi Kishan,\nYour sign-off is needed on the launch checklist by Wednesday.\nBob", "threadWith": null },
+  { "id": "X02-06", "tests": ["X02-06"], "group": "X02", "title": "Hedged: it would be great if", "from": "carol", "recipients": "to",
+    "subject": "Offsite venue",
+    "body": "Hi Kishan,\nIt would be great if you could shortlist two venues for the team offsite.\nCarol", "threadWith": null },
+  { "id": "X02-07", "tests": ["X02-07"], "group": "X02", "title": "Feedback: looking forward to your thoughts", "from": "dana", "recipients": "to",
+    "subject": "Pricing memo",
+    "body": "Hi Kishan,\nI have attached the pricing memo for next quarter. Looking forward to your thoughts on it.\nDana", "threadWith": null },
+  { "id": "X02-08", "tests": ["X02-08"], "group": "X02", "title": "Modal: any chance you can", "from": "alice", "recipients": "to",
+    "subject": "Interview panel",
+    "body": "Hi Kishan,\nAny chance you can join the interview panel on Thursday afternoon.\nAlice", "threadWith": null },
+  { "id": "X02-09", "tests": ["X02-09"], "group": "X02", "title": "Other language: bitte", "from": "bob", "recipients": "to",
+    "subject": "Rechnung freigeben",
+    "body": "Hallo Kishan,\nbitte die Rechnung von Northwind bis Freitag freigeben.\nBob", "threadWith": null },
+  { "id": "X02-10", "tests": ["X02-10"], "group": "X02", "title": "Ask past the 255 character preview", "from": "carol", "recipients": "to",
+    "subject": "Team update and on-call rota",
+    "body": "Hi Kishan,\nQuick update from the ops review. The migration finished on Sunday with no customer impact, the old cluster is being retired this month and the monitoring dashboards now cover every region. Hiring for the two platform roles is moving and both have final rounds next week.\nYour input is needed on the new on-call rota by Friday.\nCarol", "threadWith": null },
+  { "id": "X02-11", "tests": ["X02-11"], "group": "X02", "title": "Decoy: no action needed", "from": "alice", "recipients": "to",
+    "subject": "Release 3.1 shipped",
+    "body": "Hi Kishan,\nFYI, the 3.1 release shipped this morning and the notes are in the wiki. No action needed.\nAlice", "threadWith": null },
+  { "id": "X02-12", "tests": ["X02-12"], "group": "X02", "title": "Decoy: a promise with a deadline, no ask", "from": "dana", "recipients": "to",
+    "subject": "Signed partner contract",
+    "body": "Hi Kishan,\nI'll send you the signed partner contract by Friday.\nDana", "threadWith": null },
+];
+
 export const SCENARIOS = [
   ...PARITY_RETRIEVAL_EMAILS,
   ...PARITY_REPLY_CROSSREF_EMAILS,
@@ -3295,6 +3353,7 @@ export const SCENARIOS = [
   ...ENH_26_VIP_TOPIC_EMAILS,
   ...ENH_27_MEETING_PREP_EMAILS,
   ...CROSS_CUTTING_EMAILS,
+  ...EXPLORE_EMAILS,
 ];
 // END CATALOG
 
