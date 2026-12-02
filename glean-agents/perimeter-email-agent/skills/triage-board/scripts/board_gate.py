@@ -52,6 +52,15 @@ MAX_SHARED_REASON = 3
 WEAK = ' (reason too short or repeated)'
 CODES = ('AUTO', 'ACK', 'INFO', 'DUP', 'REPLIED', 'LATER', 'KEPT', 'NOPROMISE', 'NOASK')
 PROMISE_CODES = ('KEPT', 'NOPROMISE')
+# the script already drops negated and conditional ("if", "unless") promises, so a promise it counts that waits on a time or event
+# ("once they are final", "after the review") is still a promise. NOPROMISE may not be justified by that wait.
+WAIT_EXCUSE = re.compile(r"\b(condition(al|ed)?|once|until|after|depends|depending|pending|tied to|not (yet )?final|when ready|later)\b", re.I)
+NOPROMISE_NOTE = (' (a promise that waits on a time or event is still a promise: give it a commitment row with the due '
+                  'No due date (tied to: the words), NOPROMISE is for a line that promises nothing or promises someone else)')
+
+
+def nopromise_ok(reason):
+    return code_of(reason) != 'NOPROMISE' or not WAIT_EXCUSE.search(str(reason).partition(':')[2])
 LATER_NOTE = ' (LATER is only for a board that hides sections on purpose: end-of-day, a FOCUS other than full board, or a SHOW_ setting of no. Set partial to true in board.json then)'
 ASK_WORDS = {'request', 'requests', 'requested', 'ask', 'asks', 'asked', 'asking'}
 NEGATORS = {'no', 'not', 'without', 'nothing', 'any', 'never'}
@@ -111,6 +120,8 @@ def code_problem(row, reason, scoped=False):
             return SENT_ASK_NOTE
     if code in ('INFO',) + PROMISE_CODES and row.get('previewCut') and not row.get('readFull'):
         return CUT_NOTE
+    if not nopromise_ok(reason):
+        return NOPROMISE_NOTE
     if code in ('ACK', 'INFO'):
         words = [w.strip('.,;!?').lower() for w in str(reason).partition(':')[2].split()]
         for i, w in enumerate(words):
@@ -158,7 +169,12 @@ def commitment_gaps(result, board, classified):
     counts, gaps = commitment_counts(board), []
     for label, row in labelled(result):
         n = len(row.get('promises') or [])
-        if not n or row.get('auto') or IGNORED in (row.get('categories') or []) or code_of(classified.get(label)) in PROMISE_CODES:
+        reason = classified.get(label)
+        if n and code_of(reason) == 'NOPROMISE' and not nopromise_ok(reason):
+            # a carded line is not checked by missing(), so a weak NOPROMISE on it is caught here
+            gaps.append((label, f"{row['subject']}{NOPROMISE_NOTE}"))
+            continue
+        if not n or row.get('auto') or IGNORED in (row.get('categories') or []) or code_of(reason) in PROMISE_CODES:
             continue
         have = counts['mine' if label.startswith('W') else 'others'].get(row['cid'], 0)
         if have == n:
@@ -234,6 +250,53 @@ def due_now_gaps(board):
         day = day_of(due)
         if re.search(r'passed\s*\Z', due) or (day is not None and day <= today):
             gaps.append(('card', f"{c.get('subject') or ''} (due today or overdue, move this card from waitingYou to must)"))
+    return gaps
+
+
+def due_kind(due):
+    """date when the due names a real date, none when it is plainly No due date, '' for anything else (tied to, urgent, Meeting not found)."""
+    due = str(due or '').strip()
+    if day_of(due) is not None:
+        return 'date'
+    return 'none' if due.rstrip('.').strip().lower() in ('no due date', 'not given', '') else ''
+
+
+def due_gaps(result, board):
+    """[(label, subject and note)] where a due date is not backed by the mail: a card or commitment row with a real date whose mail (or
+    promise sentence) names no date, and a plain No due date where the mail names one. A cut preview without its saved full text is
+    checked only for the second case, the date may sit past the cut."""
+    if not isinstance(board, dict):
+        return []
+    gaps, rows = [], {}
+    for label, row in labelled(result):
+        rows.setdefault(row['cid'], (label, row))
+    for key in ('must', 'waitingYou', 'review'):
+        for c in board.get(key) or []:
+            if not isinstance(c, dict) or str(c.get('cid')) not in rows:
+                continue
+            label, row = rows[str(c['cid'])]
+            if 'dated' not in row:
+                continue
+            kind, whole = due_kind(c.get('due')), not row.get('previewCut') or row.get('readFull')
+            if kind == 'date' and not row['dated'] and whole:
+                gaps.append((label, f"{c.get('subject') or ''} (due {c.get('due')} but the mail names no date, write No due date)"))
+            elif kind == 'none' and row['dated']:
+                gaps.append((label, f"{c.get('subject') or ''} (the mail names a due date or time, resolve it to a date or write No due date (tied to: the words))"))
+    commits = board.get('commitments') if isinstance(board.get('commitments'), dict) else {}
+    for kind_key in ('mine', 'others'):
+        for r in commits.get(kind_key) or []:
+            if not isinstance(r, dict) or str(r.get('cid')) not in rows:
+                continue
+            label, row = rows[str(r['cid'])]
+            promises = row.get('promises') or []
+            if not promises:
+                continue
+            dated = [t.has_date(p) for p in promises]
+            kind = due_kind(r.get('due'))
+            if kind == 'date' and not any(dated):
+                gaps.append((label, f"{r.get('what') or ''} (due {r.get('due')} but the promise names no date, write No due date)"))
+            elif kind == 'none' and all(dated):
+                gaps.append((label, f"{r.get('what') or ''} (the promise names a due date, resolve it to a date)"))
     return gaps
 
 
@@ -331,6 +394,13 @@ def main():
         for label, subject in due_now:
             print(f'{label}|{t.clean(subject)}')
         print('Move each of these cards from waitingYou to must in board.json (a card due today or overdue is Must do today), then run the gate again.')
+        return 1
+    dues = due_gaps(result, board)
+    if dues:
+        print(f'due dates need work on {len(dues)} rows')
+        for label, subject in dues:
+            print(f'{label}|{t.clean(subject)}')
+        print('Fix the due of each one in board.json: a date only when the mail or promise names one, otherwise No due date, then run the gate again.')
         return 1
     answers = responses_gaps(board)
     if answers:

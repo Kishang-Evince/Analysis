@@ -358,7 +358,8 @@ class RoundFourTests(unittest.TestCase):
         row = {'from': 'c', 'previewCut': True, 'promises': ['I will share the notes.']}
         for reason in ('NOPROMISE: read in full, conditional notes promise', 'KEPT: notes already shared'):
             self.assertIn('bodies.json', g.code_problem(row, reason))
-        self.assertEqual(g.code_problem(dict(row, readFull=True), 'NOPROMISE: the notes offer is conditional'), '')
+        self.assertEqual(g.code_problem(dict(row, readFull=True), 'NOPROMISE: the notes promise is made to Priya, not to you'), '')
+        self.assertIn('still a promise', g.code_problem(dict(row, readFull=True), 'NOPROMISE: the notes offer is conditional'))
 
     def test_a_card_whose_person_or_recipients_is_an_address_is_a_gap(self):
         board = {'must': [{'person': 'Dana Whitfield', 'subject': 'Board pack'}],
@@ -372,7 +373,7 @@ class CommitmentAccountedTests(unittest.TestCase):
         mail_file(d, 'OUTLOOK_LIST_MESSAGES_1.json', [promise_sent('F', 'Revised forecast', "I'll send the forecast by Friday.")])
         board = os.path.join(d, 'board.json')
         with open(board, 'w') as f:
-            json.dump({'must': [], 'commitments': {'mine': [{'who': 'Dana', 'what': 'Send the forecast to Dana', 'cid': 'F'}], 'others': []}}, f)
+            json.dump({'must': [], 'commitments': {'mine': [{'who': 'Dana', 'what': 'Send the forecast to Dana', 'cid': 'F', 'due': 'Nov 6, 2026 (Fri)'}], 'others': []}}, f)
         env = dict(os.environ, TRIAGE_MAIL_GLOB=os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json'), BOARD_GATE_BOARD=board,
                    BOARD_GATE_CLASSIFIED=os.path.join(d, 'none.json'))
         proc = subprocess.run([sys.executable, os.path.join(SCRIPTS, 'board_gate.py')], capture_output=True, text=True, env=env)
@@ -541,3 +542,45 @@ class DueNowTests(unittest.TestCase):
         self.assertEqual(g.due_now_gaps(self.board('end-of-day')), [])
         b = self.board(); del b['asOf']
         self.assertEqual(g.due_now_gaps(b), [])
+
+
+Q1_PROMISE = 'A lot of that is still open and I will share the notes once they are final.'
+
+
+class NoPromiseExcuseTests(unittest.TestCase):
+    def test_a_waiting_promise_cannot_be_called_no_promise_even_on_a_carded_line(self):
+        res = result_of(promise_in('Q', 'Q1 hiring plan', Q1_PROMISE))
+        gaps = g.commitment_gaps(res, {'commitments': {'mine': [], 'others': []}}, {'I1': 'NOPROMISE: conditional notes offer, once they are final'})
+        self.assertEqual(len(gaps), 1)
+        self.assertIn('still a promise', gaps[0][1])
+
+    def test_a_promise_to_someone_else_or_a_false_positive_stays_clearable(self):
+        res = result_of(promise_in('D', 'Contract delivery to Dana', "Dana, I'll send you the signed contract on Friday."))
+        self.assertEqual(g.commitment_gaps(res, {}, {'I1': 'NOPROMISE: promise is made to Dana, not to you'}), [])
+
+
+class DueGapTests(unittest.TestCase):
+    def setUp(self):
+        po = promise_in('P', 'Please approve PO 4471', 'Hi Kishan, details are in the attached sheet. Bob')
+        cs = promise_in('C', 'Contract countersignature', 'Hi Kishan, the Northwind contract needs your countersignature before Friday. Bob', when='2026-11-04T08:00:00Z')
+        self.res = result_of(po, cs)
+
+    def test_an_invented_date_and_a_dropped_date_are_both_gaps(self):
+        board = {'waitingYou': [{'cid': 'P', 'subject': 'Please approve PO 4471', 'due': 'Dec 4, 2026 (Fri)'},
+                                {'cid': 'C', 'subject': 'Contract countersignature', 'due': 'No due date'}]}
+        notes = [s for _, s in g.due_gaps(self.res, board)]
+        self.assertEqual(len(notes), 2)
+        self.assertIn('names no date', notes[0])
+        self.assertIn('names a due date', notes[1])
+
+    def test_grounded_dues_and_tied_dues_pass(self):
+        board = {'waitingYou': [{'cid': 'P', 'subject': 'Please approve PO 4471', 'due': 'No due date'},
+                                {'cid': 'C', 'subject': 'Contract countersignature', 'due': 'No due date (tied to: before Friday)'}]}
+        self.assertEqual(g.due_gaps(self.res, board), [])
+
+    def test_a_commitment_row_follows_its_promise_sentence(self):
+        res = result_of(promise_in('Q', 'Q1 hiring plan', Q1_PROMISE))
+        bad = {'commitments': {'others': [{'cid': 'Q', 'what': 'Share the notes', 'due': 'Dec 4, 2026 (Fri)'}]}}
+        good = {'commitments': {'others': [{'cid': 'Q', 'what': 'Share the notes', 'due': 'No due date (tied to: once they are final)'}]}}
+        self.assertEqual(len(g.due_gaps(res, bad)), 1)
+        self.assertEqual(g.due_gaps(res, good), [])

@@ -138,7 +138,7 @@ class InboundAskTests(unittest.TestCase):
     def test_the_table_shows_ask_on_inbound_lines(self):
         m = inbound('A', '2026-11-04T09:00:00Z', subject='Revised proposal')
         m['bodyPreview'] = 'Can you send the revised proposal?'
-        self.assertIn('|ask|promises 0|cid A', '\n'.join(t.render(t.triage([m]), 1)))
+        self.assertIn('|ask|nodate|promises 0|cid A', '\n'.join(t.render(t.triage([m]), 1)))
 
 
 class TriageTests(unittest.TestCase):
@@ -394,6 +394,19 @@ class PagingTests(unittest.TestCase):
     def test_a_short_page_is_complete(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(t.unpaged(self.files(d, [self.unread(49)])), [])
+
+
+class DateWordTests(unittest.TestCase):
+    def test_date_wording_is_found(self):
+        for text in ['before Friday', 'by EOD', 'due tomorrow', 'Dec 4', 'the 20th', 'join the 3pm sync', 'next week', 'bis Freitag', 'antes del viernes',
+                     'within three business days', 'end of month']:
+            with self.subTest(text=text):
+                self.assertTrue(t.has_date(text))
+
+    def test_no_date_is_found_in_plain_asks(self):
+        for text in ['Please approve PO 4471.', 'Details are in the attached sheet.', 'Can you review the draft?', 'We met yesterday about Q1.']:
+            with self.subTest(text=text):
+                self.assertFalse(t.has_date(text))
 
 
 class FullTextTests(unittest.TestCase):

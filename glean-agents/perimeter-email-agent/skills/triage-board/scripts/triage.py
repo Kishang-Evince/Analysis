@@ -197,6 +197,21 @@ def own_text(text):
     return '\n'.join(kept)
 
 
+# wording that names a due date or time, in English, German, Spanish and French. "yesterday" is left out, it is never a due date.
+DATE_WORDS = re.compile(
+    r"\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(today|tonight|tomorrow|EOD|COB|EOW|ASAP)\b"
+    r"|\bend of (the )?(day|week|month|quarter|year)\b|\bmonth[- ]end\b|\b(next|this) (week|month)\b"
+    r"|\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\.? \d{1,2}\b"
+    r"|\b\d{1,2}(st|nd|rd|th)?( of)? (jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\b"
+    r"|\bthe \d{1,2}(st|nd|rd|th)\b|\b\d{1,2}/\d{1,2}\b|\b\d{1,2}(:\d{2})? ?(am|pm)\b|\b(in|within) (\d+|two|three|four|five|a few) (business )?(days|weeks)\b"
+    r"|\b(montag|dienstag|mittwoch|donnerstag|freitag|lunes|martes|mi[eé]rcoles|jueves|viernes|lundi|mardi|mercredi|jeudi|vendredi)\b", re.I)
+
+
+def has_date(text):
+    """True when the writer's own words name a due date or time (DATE_WORDS)."""
+    return bool(DATE_WORDS.search(own_text(text)))
+
+
 def sentences(text):
     return [s.strip() for s in re.split(r'(?<=[.!?])\s+|\n+', text) if s.strip()]
 
@@ -262,6 +277,7 @@ def triage(mail, today=None, read_days=7, bodies=None):
             # the subject counts too, a request can sit only there ("Please approve PO 4471" with a body of details)
             'asks': asks_something(newest.get('bodyPreview')) or asks_something(norm_subject(newest.get('subject'))),
             'direct': not me or me in addresses(newest, 'toRecipients'),
+            'dated': has_date(newest.get('bodyPreview')) or has_date(norm_subject(newest.get('subject'))),
         })
         rows[-1]['ageDays'] = age_days(when(newest), today)
         rows[-1]['old'] = not rows[-1]['unread'] and rows[-1]['ageDays'] > read_days
@@ -308,6 +324,7 @@ def apply_bodies(result, bodies):
             r['readFull'] = bool(str(text or '').strip())
             if r['readFull']:
                 r['asks'] = asks_something(plain(text)) or ('from' in r and asks_something(norm_subject(r['subject'])))
+                r['dated'] = has_date(plain(text)) or has_date(norm_subject(r['subject']))
                 r['promises'] = promise_sentences(plain(text))
 
 
@@ -335,7 +352,7 @@ def render(result, files):
         lines.append('|'.join([
             f'I{i}', r['newest'], 'unread' if r['unread'] else 'read', r['from'] or '-', clean(r['subject']),
             f"msgs {r['count']}", r['importance'], 'flag' if r['flag'] else 'noflag',
-            'sentafter' if r['sentAfter'] else 'nosent', f'cats {clean(cats)}', f'same {same}', 'auto' if r['auto'] else 'human', f"age {r['ageDays']}d", 'old' if r['old'] else 'new', 'cut' if r['previewCut'] and not r.get('readFull') else 'full', 'ask' if r['asks'] else 'noask', f"promises {len(r['promises'])}", f"cid {r['cid']}"]))
+            'sentafter' if r['sentAfter'] else 'nosent', f'cats {clean(cats)}', f'same {same}', 'auto' if r['auto'] else 'human', f"age {r['ageDays']}d", 'old' if r['old'] else 'new', 'cut' if r['previewCut'] and not r.get('readFull') else 'full', 'ask' if r['asks'] else 'noask', 'dated' if r['dated'] else 'nodate', f"promises {len(r['promises'])}", f"cid {r['cid']}"]))
     for i, r in enumerate(awaiting, 1):
         replies = ','.join(f"{x['from'] or '-'}@{x['received']}" for x in r['repliesAfter']) or '-'
         lines.append('|'.join([
