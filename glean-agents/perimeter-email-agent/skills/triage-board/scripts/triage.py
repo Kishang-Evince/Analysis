@@ -127,14 +127,14 @@ ASK_KINDS = {
     'question or please': r"\?|\bplease\b|\bkindly\b",
     'modal': r"\b(can|could|would|will) you\b|\b(would|do) you (mind|think you|be able|be willing|have time)\b|\b(would|is) it (be )?(possible|okay|ok) (for you|if)\b"
              r"|\bany (chance|possible way) (you|for you)\b|\bare you able to\b|\bmay I ask\b",
-    'need': r"\byou( will| ?'ll| would| ?'d)? need to\b|\byou (must|have to|are expected to)\b|\bneed you\b|\bneed your\b"
+    'need': r"\byou( will| ?'ll| would| ?'d)? need to\b|\byou (must|have to|are expected to)\b|\bneed you\b|\bneeds? your\b|\b(it'?s|it is) on you to\b"
             r"|\b(I|we)( do| still| really| will| would| ?'ll| ?'d)? need\b.{0,40}\b(from you|you to|your)\b|\bneed from you\b"
             r"|\b(one thing|what|all) (I|we) need\b|\bI'?m going to need\b|\byour (input|approval|sign-?off|feedback|review|go-ahead|decision|answer|confirmation) (is )?(needed|required)\b"
             r"|\b(awaiting|waiting (on|for)) your\b|\bpending your\b",
     'hedged': r"\bI was (wondering|hoping) if\b|\bI was hoping you\b|\bI'?m hoping you\b|\bit would (help|be great|be nice|be good|be helpful) if\b"
               r"|\b(I|we) would (really )?(appreciate|be grateful)\b|\byour (assistance|help) with\b|\b(I|we) (kindly )?request\b|\brequesting (that )?you\b",
     'command': r"^(\w+,\s*)?(please |kindly )?(send|share|review|approve|confirm|sign|check|update|complete|submit|return|provide|forward|book|schedule|fill"
-               r"|finali[sz]e|decide|look over|take a look)\b",
+               r"|finali[sz]e|decide|look over|take a look)(?=\s)",  # a following space keeps "Sign-off request" and "Review:" out
     'feedback': r"\b(your|any) (thoughts|feedback|input|insights|comments|views) on\b|\blet me know\b|\bget back to me\b|\bkeep me posted\b"
                 r"|\blooking forward to your (reply|thoughts|feedback|response)\b|\bwhen you (have|get) a (chance|moment|minute)\b|\bat your earliest convenience\b|\bjust checking in\b",
     'other language': r"\b(bitte|kannst du|k(ö|oe)nnten Sie|k(ö|oe)nnen Sie|pouvez-vous|pourriez-vous|merci de|por favor|podr(í|i)as|puedes|potresti|per favore)\b",
@@ -143,7 +143,11 @@ ASKING = re.compile('|'.join(f'(?:{p})' for p in ASK_KINDS.values()), re.I)
 # a deadline aimed at the reader is an ask unless the sentence is the writer's own promise ("I'll send you the file by Friday")
 DEADLINE_FOR_YOU = re.compile(r"\b(you|your)\b[^.?!\n]{0,60}\bby ((mon|tues|wednes|thurs|fri|satur|sun)day|EOD|COB|end of (the )?(day|week|month)|tomorrow|today|noon|tonight)\b|\bASAP\b", re.I)
 NOT_ASKING = re.compile(r"\bno (action|reply|response) (is )?(needed|required)\b|\bno need to (reply|respond|do anything)\b|\bnothing (is )?(needed|required) from you\b"
-                        r"|\bFYI only\b|\bfor your information only\b|\bdon'?t need anything\b", re.I)
+                        r"|\bFYI only\b|\bfor your information only\b|\bdon'?t need anything\b"
+                        # a withdrawal or redirect asks nothing of the reader ("Please ask Bob instead", "never mind", "ignore my last mail")
+                        r"|\bask \w+ instead\b|\bnever ?mind\b|\bno longer need|\b(ignore|disregard) my (last|earlier|previous)\b|\bscratch that\b"
+                        # a sign-off offer or a rhetorical question asks nothing ("Let me know if you have any questions", "Can you believe it?")
+                        r"|\blet me know if you have (any )?(questions|concerns)\b|\bfeel free to (reach out|ask)\b|\bcan you believe\b", re.I)
 
 
 def own_text(text):
@@ -221,7 +225,8 @@ def triage(mail, today=None, read_days=7, bodies=None):
             'link': https(newest.get('webLink')),
             'promises': promise_sentences(newest.get('bodyPreview')),
             'previewCut': len(str(newest.get('bodyPreview') or '')) >= 250,
-            'asks': asks_something(newest.get('bodyPreview')),
+            # the subject counts too, a request can sit only there ("Please approve PO 4471" with a body of details)
+            'asks': asks_something(newest.get('bodyPreview')) or asks_something(norm_subject(newest.get('subject'))),
             'direct': not me or me in addresses(newest, 'toRecipients'),
         })
         rows[-1]['ageDays'] = age_days(when(newest), today)
@@ -266,7 +271,7 @@ def apply_bodies(result, bodies):
             text = bodies.get(f'{prefix}{i}') or bodies.get(r['cid'])
             r['readFull'] = bool(str(text or '').strip())
             if r['readFull']:
-                r['asks'] = asks_something(plain(text))
+                r['asks'] = asks_something(plain(text)) or ('from' in r and asks_something(norm_subject(r['subject'])))
                 r['promises'] = promise_sentences(plain(text))
 
 

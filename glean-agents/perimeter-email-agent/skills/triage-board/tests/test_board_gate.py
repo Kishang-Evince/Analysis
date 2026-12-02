@@ -331,7 +331,9 @@ class SentAskGateTests(unittest.TestCase):
     def test_noask_clears_a_sent_line_whose_please_is_not_an_open_request(self):
         res = result_of(promise_sent('R', 'Re: Support rota Thursday', "Sorry, I can't cover the rota on Thursday after all. Please ask Bob instead."))
         self.assertEqual(g.missing(res, set(), {'W1': 'NOASK: withdraws my own offer, nothing is asked of Alice'}), [])
-        self.assertIn('only for a sent line marked ask', g.code_problem({'asks': False}, 'NOASK: nothing asked here at all'))
+        self.assertFalse(res['awaiting'][0]['asks'])  # the withdrawal is no ask, so INFO also clears it and no card is forced
+        self.assertEqual(g.missing(res, set(), {'W1': 'INFO: withdraws my own offer, nothing is asked of Alice'}), [])
+        self.assertEqual(g.code_problem({'asks': False}, 'NOASK: nothing asked here at all'), '')
 
     def test_a_sent_line_with_no_ask_keeps_info(self):
         res = result_of(promise_sent('D', 'Leadership deck', 'Here is the leadership deck as promised.'))
@@ -500,3 +502,13 @@ class FullTextGateTests(unittest.TestCase):
     def test_the_cid_also_works_as_the_key(self):
         row = self.rows({'Q1': Q1_BODY})[0]
         self.assertTrue(row['readFull'] and row['asks'])
+
+
+class ResponsesGateTests(unittest.TestCase):
+    def test_a_waiting_card_without_responses_is_a_gap(self):
+        board = {'waiting': [{'subject': 'Vendor quote', 'responses': 'Replied: none. Waiting: Vendor Sales.'}, {'subject': 'Offsite agenda'},
+                             {'subject': 'Roadmap', 'responses': '  '}]}
+        self.assertEqual([s for _, s in g.responses_gaps(board)],
+                         ['Offsite agenda (no responses, write who replied and who is still waiting)',
+                          'Roadmap (no responses, write who replied and who is still waiting)'])
+        self.assertEqual(g.responses_gaps({'waiting': [], 'must': [{'subject': 'x'}]}), [])

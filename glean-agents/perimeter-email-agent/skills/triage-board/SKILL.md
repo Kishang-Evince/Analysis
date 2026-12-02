@@ -21,7 +21,7 @@ Sent lines, one per sent conversation:
 
 W1|sent time|to addresses|cc addresses|subject|replies sender@time|ask or noask|promises N|cid conversationId
 
-A dash means empty. cut means the preview stops before the end of the message and its full text is not saved yet (rule 13). ask means the newest message asks for something in the writer's own words (a question, please or kindly, could you or would you mind, you need to or I need your, I was wondering if, a command such as send or review, your thoughts on, a deadline aimed at you, bitte or por favor, and the like, never a sentence that says no action is needed): on an I line the sender asks the user, on a W line the user asks the others. promises N is how many promise sentences the newest message holds (I will, I'll, we will, will be provided and the like, not negated, conditional or quoted). auto means the newest message is automated mail (a no-reply or newsletter sender, or an automatic reply), human means a person may have written it. age is the whole days since the newest message. old means the newest message is read and older than DAYS, which makes it handled mail (Step 1): it never gets a card and needs the reason code INFO or ACK with the words already handled, unless a newer unread message of the same conversation exists. new means it counts. sentafter means a sent message in that conversation is newer than the newest inbox message. replies lists every inbox message in that conversation that is newer than the sent one, from anyone.
+A dash means empty. cut means the preview stops before the end of the message and its full text is not saved yet (rule 13). ask means the newest message asks for something in the writer's own words (a question, please or kindly, could you or would you mind, you need to or I need your, I was wondering if, a command such as send or review, your thoughts on, a deadline aimed at you, bitte or por favor, and the like, never a sentence that says no action is needed, a sign-off offer such as let me know if you have any questions, or a withdrawal, and the subject of an I line counts too): on an I line the sender asks the user, on a W line the user asks the others. promises N is how many promise sentences the newest message holds (I will, I'll, we will, will be provided and the like, not negated, conditional or quoted). auto means the newest message is automated mail (a no-reply or newsletter sender, or an automatic reply), human means a person may have written it. age is the whole days since the newest message. old means the newest message is read and older than DAYS, which makes it handled mail (Step 1): it never gets a card and needs the reason code INFO or ACK with the words already handled, unless a newer unread message of the same conversation exists. new means it counts. sentafter means a sent message in that conversation is newer than the newest inbox message. replies lists every inbox message in that conversation that is newer than the sent one, from anyone.
 
 ## Rules
 
@@ -41,6 +41,22 @@ A dash means empty. cut means the preview stops before the end of the message an
 14. A W line marked ask with replies - is a request still waiting on others: it gets a Waiting on others card, never an INFO or ACK reason. When its please or question asks nothing of the other person (for example "please ask Bob instead" in a withdrawal), give it "NOASK: <words>".
 15. An I line marked ask whose mail is addressed To the user, with nosent, is a request to the user: it gets a card, never an INFO or ACK reason. When the question asks nothing of the user, give it "NOASK: <words>".
 16. Every person on a card or a commitment row is a display name (Vendor Sales, Dana Whitfield), never an email address.
+17. Every Waiting on others card has responses, who replied and who is still waiting, such as "Replied: none. Waiting: Vendor Sales.". The gate refuses a waiting card without it.
+
+## Examples
+
+These show the right outcome for cases that went wrong before. Follow the same pattern for similar mail.
+
+- Sent line "Re: Support rota Thursday" to Alice, text "Sorry, I can't cover the rota on Thursday after all. Please ask Bob instead.": no card. Reason "W3": "INFO: withdraws my own offer, nothing is asked of Alice".
+- Inbound line marked cut whose preview is only news ("Hope the week is going well. We spent most of the meeting on the lease..."): read the full mail, save it in bodies.json as {"I5": "full text"} and look again. The end says "One thing I do need from you: please send me your team's Q1 hiring plan by Friday EOD", so it gets a card with the ask "Send your team's Q1 hiring plan" and the due Friday.
+- Inbound line from Dana with promises 1 and noask, "I'll send you the signed partner contract by Friday.": no card. One Others owe me row (who "Dana Whitfield", what "Send the signed partner contract", due the Friday date) and the reason "INFO: promise only, tracked in Commitments".
+- Inbound line from Alice with promises 1, "Dana, I'll send you the signed contract on Friday.": the promise is to Dana, not the user. No row, reason "NOPROMISE: promise is made to Dana, not to you".
+- Sent line with promises 1, "I'll get back to you on the budget by Friday." to Bob: one Mine row, who "Bob Singh", what "Get back to Bob on the budget". The action comes first and names the other person, never "Bob: Get back on the budget".
+- Inbound mail that starts "Hi Kishan," and asks "Can you approve my travel request for the Denver workshop?" on the next line: the card ask is "Approve the Denver workshop travel request", never the greeting.
+- Sent request to Bob and Carol with replies -: a Waiting on others card with responses "Replied: none. Waiting: Bob Singh, Carol Reyes.".
+- Mail from vendor.sales@example.com: the card person is "Vendor Sales", never the address.
+- Inbound line "FYI, v2.4 shipped this morning. No action needed.": no card, reason "INFO: FYI only, says no action needed".
+- Two inbound lines with the same subject "Travel approval" that hold the same ask: one card for the newer, the older gets "DUP: same travel approval ask as the newer mail".
 
 ## Step 8E: Drafts
 

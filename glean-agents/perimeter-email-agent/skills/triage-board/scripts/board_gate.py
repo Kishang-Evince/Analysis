@@ -99,8 +99,6 @@ def code_problem(row, reason, scoped=False):
         return ' (REPLIED needs a sent message after the newest mail, this row has none)'
     if code in PROMISE_CODES and not row.get('promises'):
         return ' (KEPT and NOPROMISE are only for a line with promises, give this line a card or another code)'
-    if code == 'NOASK' and not row.get('asks'):
-        return ' (NOASK is only for a sent line marked ask, use another code)'
     if code in ('ACK', 'INFO') and row.get('asks'):
         if 'from' in row:
             if row.get('direct', True) and not row.get('sentAfter'):
@@ -201,6 +199,12 @@ def address_name_gaps(board):
     return gaps
 
 
+def responses_gaps(board):
+    """[('card', subject and note)] for every Waiting on others card without its Responses line (who replied, who is still waiting)."""
+    return [('card', f"{c.get('subject') or ''} (no responses, write who replied and who is still waiting)")
+            for c in (board.get('waiting') or []) if isinstance(c, dict) and not str(c.get('responses') or '').strip()] if isinstance(board, dict) else []
+
+
 def promise_labels(result, board):
     """The sent lines (W labels) whose promise is on a Mine row. They need no other reason. An inbound line in the same thread still
     needs a card or a reason, because a thread can hold an ask as well as a promise."""
@@ -280,6 +284,14 @@ def main():
         for label, subject in names:
             print(f'{label}|{t.clean(subject)}')
         print("Write each person's display name instead of the email address in board.json, then run the gate again.")
+        return 1
+    answers = responses_gaps(board)
+    if answers:
+        print(f'responses missing on {len(answers)} waiting cards')
+        for label, subject in answers:
+            print(f'{label}|{t.clean(subject)}')
+        print('Give each Waiting on others card its responses, such as "Replied: Bob Singh. Waiting: Carol Reyes." or "Replied: none. Waiting: Vendor Sales.", '
+              'in board.json, then run the gate again.')
         return 1
     promises = commitment_gaps(result, board, classified)
     if promises:

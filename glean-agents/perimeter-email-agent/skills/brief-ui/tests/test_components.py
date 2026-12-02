@@ -161,7 +161,7 @@ class Views(unittest.TestCase):
         mine = co.commit_view(dict(who='Dana Whitfield', what='Send the revised forecast to Dana', due='Oct 24', link='https://o.example/m1'), 'mine')
         self.assertEqual((mine['headline'], mine['sentence'], mine['link']), ('Send the revised forecast to Dana', 'You promised Dana Whitfield', 'https://o.example/m1'))
         bare = co.commit_view(dict(who='Dana Whitfield', what='Send the revised forecast', due='Oct 24'), 'mine')
-        self.assertEqual((bare['headline'], bare['link']), ('Dana: Send the revised forecast', ''))
+        self.assertEqual((bare['headline'], bare['link']), ('Send the revised forecast for Dana', ''))
         theirs = co.commit_view(dict(who='Ravi Shah', what='Approve the budget', link='http://insecure'), 'others')
         self.assertEqual((theirs['headline'], theirs['sentence'], theirs['link']), ('Ravi: Approve the budget', 'Ravi Shah promised you', ''))
         self.assertEqual(co.commit_view(dict(what='Ship it'), 'mine')['headline'], 'Ship it')
@@ -256,6 +256,27 @@ class Helpers(unittest.TestCase):
     def test_escape_and_not_given(self):
         self.assertEqual(co.esc('<a & "b">'), '&lt;a &amp; &quot;b&quot;&gt;')
         self.assertEqual(co.esc(''), 'not given')
+
+
+class CardOrderTests(unittest.TestCase):
+    def test_earliest_due_first_tags_break_ties_and_no_date_last(self):
+        data = {'waitingYou': [dict(subject='late plain', due='Dec 9, 2026 (Wed)'), dict(subject='no date vip', due='No due date', vip=True),
+                               dict(subject='soon plain', due='Dec 3, 2026 (Thu)'), dict(subject='topic later', due='Dec 8, 2026 (Tue)', topic='pricing'),
+                               dict(subject='overdue plain', due='Nov 30, 2026 (Mon), passed'), dict(subject='none plain', due='No due date')]}
+        got = [c['subject'] for c in co.order_cards(data)['waitingYou']]
+        self.assertEqual(got, ['overdue plain', 'soon plain', 'topic later', 'late plain', 'no date vip', 'none plain'])
+
+    def test_on_the_same_due_date_a_tagged_card_comes_first(self):
+        data = {'must': [dict(subject='plain', due='Dec 2, 2026 (Wed)'), dict(subject='vip', due='Dec 2, 2026 (Wed)', vip=True)]}
+        self.assertEqual([c['subject'] for c in co.order_cards(data)['must']], ['vip', 'plain'])
+
+    def test_waiting_on_others_puts_longest_wait_first_then_tagged(self):
+        data = {'waiting': [dict(subject='a', daysWaiting='1'), dict(subject='b', daysWaiting='5'), dict(subject='c', daysWaiting='1', vip=True)]}
+        self.assertEqual([c['subject'] for c in co.order_cards(data)['waiting']], ['b', 'c', 'a'])
+
+    def test_a_list_with_a_bad_card_is_left_alone(self):
+        data = {'must': [dict(subject='b', due='Dec 9, 2026'), 'oops', dict(subject='a', due='Dec 1, 2026')]}
+        self.assertEqual(co.order_cards(data)['must'][1], 'oops')
 
 
 if __name__ == '__main__':

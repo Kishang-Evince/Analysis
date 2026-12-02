@@ -325,6 +325,10 @@ class AskWordingTests(unittest.TestCase):
         'The figures from your team are due by Friday.',
         'Kannst du das Dokument pruefen.',
         'Pourriez-vous confirmer la date.',
+        'The contract needs your countersignature before Friday.',
+        "It's on you to present the Q4 results at Monday's all-hands.",
+        'Thoughts?',
+        '¿Podrías revisar el contrato antes del viernes?',
     ]
     NOT_ASKS = [
         'FYI, v2.4 shipped this morning. No action needed.',
@@ -335,6 +339,11 @@ class AskWordingTests(unittest.TestCase):
         'Kishan, looks like you might be double booked tomorrow afternoon.',
         "Read this week's top stories and tips.",
         'The agenda works for me.',
+        "Sorry, I can't cover the rota on Thursday after all. Please ask Bob instead.",
+        'Never mind, I found the file.',
+        'Please ignore my last mail, it went to the wrong list.',
+        'Here is the summary. Let me know if you have any questions.',
+        'Can you believe how fast this quarter went? Great work from the whole team.',
     ]
 
     def test_every_kind_of_ask_counts(self):
@@ -349,6 +358,18 @@ class AskWordingTests(unittest.TestCase):
 
     def test_the_no_action_guard_works_sentence_by_sentence(self):
         self.assertTrue(t.asks_something('Team, Kishan, can you update the runbook before the next release? The rest of you, FYI only.'))
+
+
+class SubjectAskTests(unittest.TestCase):
+    def test_an_ask_only_in_the_subject_counts(self):
+        m = inbound('P', '2026-11-04T09:00:00Z', subject='Please approve PO 4471')
+        m['bodyPreview'] = 'Hi Kishan, details are in the attached sheet. Bob'
+        self.assertTrue(t.triage([m])['conversations'][0]['asks'])
+
+    def test_a_plain_subject_adds_nothing(self):
+        m = inbound('S', '2026-11-04T09:00:00Z', subject='Re: Weekly numbers')
+        m['bodyPreview'] = 'Numbers attached.'
+        self.assertFalse(t.triage([m])['conversations'][0]['asks'])
 
 
 class FullTextTests(unittest.TestCase):

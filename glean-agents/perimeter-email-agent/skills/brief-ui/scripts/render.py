@@ -344,7 +344,7 @@ def main(argv):
             data = json.load(f)
         if isinstance(data, dict) and not co.text(data.get('asOf')).strip():
             data['asOf'] = co.today_str()
-        data = co.mark_vip_topics(data)
+        data = co.order_cards(co.mark_vip_topics(data))
         if mode == 'chat' and not op and isinstance(data, dict) and co.greeting_cards(data):
             for key, subject in co.greeting_cards(data):
                 print(f'ask is a greeting|{key}|{subject}')

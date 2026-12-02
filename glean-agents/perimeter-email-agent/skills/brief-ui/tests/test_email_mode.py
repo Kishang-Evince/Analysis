@@ -115,7 +115,8 @@ class EmailPage(unittest.TestCase):
         _, html, _ = run_email(board(commitments=dict(
             mine=[dict(who='Dana Whitfield', what='Send the revised forecast', due='Oct 24', status='Open', link='https://outlook.office.com/mail/c1')],
             others=[dict(who='Ravi Shah', what='Approve the budget', due='Oct 25', status='Waiting')])))
-        self.assertIn('Dana: Send the revised forecast', html)
+        self.assertIn('Send the revised forecast for Dana', html)
+        self.assertIn('Ravi: Approve the budget', html)
         self.assertIn('You promised Dana Whitfield &middot; Due Oct 24', html)
         self.assertIn('Ravi Shah promised you &middot; Due Oct 25', html)
         self.assertIn('href="https://outlook.office.com/mail/c1"', html)

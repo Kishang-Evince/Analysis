@@ -209,7 +209,7 @@ class CommitmentRows(unittest.TestCase):
             others=[dict(who='Ravi Shah', what='Approve the budget', due='Oct 25', status='Waiting')])))
 
     def test_row_names_the_person_in_the_headline_and_says_who_promised_whom(self):
-        self.assertIn('<b>Dana: Send the revised forecast</b>', self.html)
+        self.assertIn('<b>Send the revised forecast for Dana</b>', self.html)
         self.assertIn('You promised Dana Whitfield &middot; Due Oct 24', self.html)
         self.assertIn('Ravi Shah promised you &middot; Due Oct 25', self.html)
 

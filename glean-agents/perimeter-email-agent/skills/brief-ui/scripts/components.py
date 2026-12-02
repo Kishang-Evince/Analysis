@@ -209,11 +209,15 @@ def view_of(key, c, as_of):
 
 
 def commit_view(r, kind):
-    """One commitment. The headline always names the person: when the first name is not already in the promise text it is put in front
-    ("Dana: Send the revised forecast"). The sentence says who promised whom. The link is the Outlook message the promise came from."""
+    """One commitment. The headline always names the person: when the first name is not already in the promise text it is added, after the
+    action for the user's own promise ("Send the revised forecast for Dana"), in front for a promise made to the user ("Ravi: Approve the budget"). The sentence says who promised whom. The link is the Outlook message the promise came from."""
     who, what = text(r.get('who')), demark(r.get('what'))
     first = first_name(who)
-    headline = what if not first or first.lower() in what.lower() else f'{first}: {what}'
+    # mine: the user acts, so the name goes after the action ("Send the forecast for Dana"), others: the person acts ("Dana: Send the forecast")
+    if not first or first.lower() in what.lower():
+        headline = what
+    else:
+        headline = f"{what.rstrip(' .')} for {first}" if kind == 'mine' else f'{first}: {what}'
     sentence = (f'You promised {who}' if kind == 'mine' else f'{who} promised you') if who else ('You made this promise' if kind == 'mine' else 'Promised to you')
     due = text(r.get('due')).strip()
     due = due if due and due.lower() != 'not given' else 'No due date'
@@ -292,6 +296,26 @@ def mark_vip_topics(data):
             hit = next((t for t in topics if re.search(rf'(?<!\w){re.escape(t)}(?!\w)', f"{text(c.get('subject'))} {text(c.get('ask') or c.get('asked'))}", re.I)), None)
             if not flag(c.get('topic')) and hit:
                 c['topic'] = hit
+    return data
+
+
+def tagged(c):
+    return flag(c.get('vip')) or flag(c.get('topic'))
+
+
+def order_cards(data):
+    """Sort the cards of each section by due date (earliest, so overdue, first, no date last), and on the same date VIP or topic cards first.
+    Waiting on others has no due date, there the longest wait comes first, then VIP or topic. Equal cards keep the agent's order."""
+    if not isinstance(data, dict):
+        return data
+    for key in ('must', 'waitingYou', 'review', 'waiting'):
+        cards = data.get(key)
+        if not isinstance(cards, list) or not all(isinstance(c, dict) for c in cards):
+            continue
+        if key == 'waiting':
+            data[key] = sorted(cards, key=lambda c: (-number(c.get('daysWaiting')), not tagged(c)))
+        else:
+            data[key] = sorted(cards, key=lambda c: (date_of(c.get('due')) is None, date_of(c.get('due')) or 0, not tagged(c)))
     return data
 
 

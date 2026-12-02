@@ -628,7 +628,7 @@ describe('per-enhancement constants', () => {
     assert.equal(mailer.SCENARIOS.length, parity.length + enhancements.length + tail.length);
     assert.deepEqual(new Set(mailer.SCENARIOS.map((s) => s.id)), new Set([...parity, ...enhancements, ...tail].map((s) => s.id)));
     assert.equal(mailer.SCENARIOS[0].group.startsWith('A'), true);
-    assert.equal(mailer.SCENARIOS.at(-1).group, 'X02');
+    assert.equal(mailer.SCENARIOS.at(-1).group, 'X03');
   });
 
   test('V2 command injection mails exist and never hold a real chat command', () => {
