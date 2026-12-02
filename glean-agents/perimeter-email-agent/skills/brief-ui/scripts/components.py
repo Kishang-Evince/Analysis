@@ -276,8 +276,8 @@ def greeting_cards(data):
 
 def mark_vip_topics(data):
     """Set vip on a card whose person (or recipients, for a sent request) holds a saved VIP entry as a whole word, and topic on a card
-    whose subject or ask holds a saved TOPIC phrase. The saved list is the vipLine and it decides alone: a mark the agent set that the
-    list does not support is removed. With no saved list the agent's marks are left as they are."""
+    whose subject or ask holds a saved TOPIC phrase. The saved list is the vipLine. VIP follows the list alone, a VIP mark the list does
+    not support is removed. A topic the agent set by meaning stays. With no saved list the agent's marks are left as they are."""
     if not isinstance(data, dict):
         return data
     vips, topics = [], []
@@ -299,10 +299,8 @@ def mark_vip_topics(data):
             else:
                 c.pop('vip', None)
             hit = next((t for t in topics if re.search(rf'(?<!\w){re.escape(t)}(?!\w)', f"{text(c.get('subject'))} {text(c.get('ask') or c.get('asked'))}", re.I)), None)
-            if hit:
-                c['topic'] = hit
-            else:
-                c.pop('topic', None)
+            if hit and not flag(c.get('topic')):
+                c['topic'] = hit  # topics also go by meaning: a topic the agent already set stays, an exact phrase match is added
     return data
 
 

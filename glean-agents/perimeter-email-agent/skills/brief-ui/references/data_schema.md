@@ -5,7 +5,7 @@ One JSON object for both modes. Values are plain text, the script escapes them. 
 ```
 mode        "morning" or "end-of-day" (weekly is refused)
 asOf        optional. The date of the board, like "Nov 5, 2026". When it is missing the script writes today's date
-vipLine     text, optional. The "VIP and topics" line as plain text (no markdown marks, no semicolons). Join two or more entries with " | ", for example "VIP: dana | TOPIC: pricing sheet". The script sets vip and topic on every card from this line alone and removes a mark the line does not support. Shown above the title in chat only
+vipLine     text, optional. The "VIP and topics" line as plain text (no markdown marks, no semicolons). Join two or more entries with " | ", for example "VIP: dana | TOPIC: pricing sheet". The script sets vip from this line alone and removes a vip mark the line does not support. A topic you set by meaning stays, and the script adds a topic whose phrase is in the subject or ask. Shown above the title in chat only
 highlights  text, optional. Shown under the title in chat and in a row of the email
 must, waitingYou, review   lists of card
 waiting                    list of waitingCard

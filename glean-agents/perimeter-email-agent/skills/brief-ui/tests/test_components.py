@@ -199,13 +199,13 @@ class Views(unittest.TestCase):
         data = {'must': [{'person': 'Ann', 'subject': 'S', 'vip': True}]}
         self.assertIs(co.mark_vip_topics(data)['must'][0]['vip'], True)
 
-    def test_the_saved_list_removes_marks_it_does_not_support(self):
+    def test_the_saved_list_removes_vip_marks_it_does_not_support_but_keeps_topics(self):
         data = {'vipLine': 'VIP: dana | VIP: alice | TOPIC: Expense',
                 'waitingYou': [{'person': 'Carol Reyes (Manager)', 'subject': 'Travel approval', 'vip': True, 'topic': 'pricing sheet'},
                                {'person': 'Alice Morgan', 'subject': 'Expense report', 'vip': False}]}
         out = co.mark_vip_topics(data)['waitingYou']
         self.assertNotIn('vip', out[0])
-        self.assertNotIn('topic', out[0])
+        self.assertEqual(out[0]['topic'], 'pricing sheet')  # a topic set by meaning stays
         self.assertIs(out[1]['vip'], True)
         self.assertEqual(out[1]['topic'], 'Expense')
 
