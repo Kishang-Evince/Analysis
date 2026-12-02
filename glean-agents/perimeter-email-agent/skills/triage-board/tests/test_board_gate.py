@@ -512,3 +512,32 @@ class ResponsesGateTests(unittest.TestCase):
                          ['Offsite agenda (no responses, write who replied and who is still waiting)',
                           'Roadmap (no responses, write who replied and who is still waiting)'])
         self.assertEqual(g.responses_gaps({'waiting': [], 'must': [{'subject': 'x'}]}), [])
+
+
+class DupSenderTests(unittest.TestCase):
+    def test_dup_from_a_different_sender_is_refused(self):
+        a = inbound('A', '2026-11-04T10:00:00Z', subject='Travel approval', sender='alice@x.com')
+        c = inbound('C', '2026-11-04T09:00:00Z', subject='Travel approval', sender='carol@x.com')
+        res = result_of(a, c)
+        gaps = g.missing(res, {'A'}, {'I2': 'DUP: same travel approval ask as the newer mail'})
+        self.assertEqual(len(gaps), 1)
+        self.assertIn('same sender', gaps[0][1])
+
+    def test_dup_from_the_same_sender_passes(self):
+        a = inbound('A', '2026-11-04T10:00:00Z', subject='Travel approval', sender='alice@x.com')
+        b = inbound('B', '2026-11-04T09:00:00Z', subject='Travel approval', sender='alice@x.com')
+        self.assertEqual(g.missing(result_of(a, b), {'A'}, {'I2': 'DUP: same travel approval ask as the newer mail'}), [])
+
+
+class DueNowTests(unittest.TestCase):
+    def board(self, mode='morning'):
+        return {'mode': mode, 'asOf': 'Dec 2, 2026', 'waitingYou': [dict(subject='today', due='Dec 2, 2026 (Wed)'), dict(subject='later', due='Dec 4, 2026 (Fri)'),
+                                                                    dict(subject='late', due='Nov 30, 2026 (Mon), passed'), dict(subject='none', due='No due date')]}
+
+    def test_due_today_or_overdue_in_waiting_you_is_a_gap(self):
+        self.assertEqual([s.split(' (')[0] for _, s in g.due_now_gaps(self.board())], ['today', 'late'])
+
+    def test_end_of_day_or_no_as_of_is_not_checked(self):
+        self.assertEqual(g.due_now_gaps(self.board('end-of-day')), [])
+        b = self.board(); del b['asOf']
+        self.assertEqual(g.due_now_gaps(b), [])

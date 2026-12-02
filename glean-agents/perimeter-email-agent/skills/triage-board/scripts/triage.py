@@ -235,6 +235,8 @@ def triage(mail, today=None, read_days=7, bodies=None):
     for r in rows:
         key = norm_subject(r['subject'])
         r['sameSubjectAs'] = sorted(o['cid'] for o in rows if o is not r and norm_subject(o['subject']) == key)
+        # a duplicate is the same ask from the same person, a different sender with the same subject is its own ask
+        r['sameSenderAs'] = sorted(o['cid'] for o in rows if o['cid'] in r['sameSubjectAs'] and o['from'] == r['from'])
     awaiting = []
     for cid, msgs in sent.items():
         newest = max(msgs, key=when)

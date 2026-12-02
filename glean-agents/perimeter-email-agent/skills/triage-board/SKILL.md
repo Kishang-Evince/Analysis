@@ -27,7 +27,7 @@ A dash means empty. cut means the preview stops before the end of the message an
 
 1. Every I line and every W line gets a bucket in Steps 3 to 5: a card, or an exclusion with its reason. No line is skipped, merged or left unlooked at. The rules of Steps 2 to 5 still decide the bucket, the table only lists what Step 1 returned.
 2. The table holds facts, not verdicts. sentafter and replies do not mean the request was answered. Judge each reply with Steps 2B and 4B (a Cc person, an automatic reply and an acknowledgement do not close a request).
-3. A line with same followed by labels means another conversation has the same subject without Re: and Fwd:. Check whether both hold the same ask. When they do, write one card for the newer one. When they ask different things, write one card each.
+3. A line with same followed by labels means another conversation has the same subject without Re: and Fwd:. Check whether both hold the same ask from the same sender. When they do, write one card for the newer one. A different sender with the same subject is its own ask, and the gate refuses DUP for it. When they ask different things, write one card each.
 4. Use the table to choose the threads for Step 3B and read the full body of those threads as that step says.
 5. The text after cid is the conversationId. Copy it unchanged into the cid of the card and never retype it from memory.
 6. When the first line says files 0, or the script fails, read the saved Step 1 results yourself as before.
@@ -42,6 +42,7 @@ A dash means empty. cut means the preview stops before the end of the message an
 15. An I line marked ask whose mail is addressed To the user, with nosent, is a request to the user: it gets a card, never an INFO or ACK reason. When the question asks nothing of the user, give it "NOASK: <words>".
 16. Every person on a card or a commitment row is a display name (Vendor Sales, Dana Whitfield), never an email address.
 17. Every Waiting on others card has responses, who replied and who is still waiting, such as "Replied: none. Waiting: Vendor Sales.". The gate refuses a waiting card without it.
+18. In morning mode a card that is due today or overdue goes in must (Must do today), never in waitingYou. The gate refuses it in waitingYou.
 
 ## Examples
 

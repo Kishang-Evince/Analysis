@@ -9,7 +9,9 @@ a card in board.json (matched by cid), the category Brief: Ignored on the newest
 per missing row and exits 1. Exits 2 when board.json is missing. It judges nothing, it only finds rows that nobody looked at.
 Nothing is written or sent.
 """
+import datetime
 import glob
+import re
 import json
 import os
 import sys
@@ -95,6 +97,8 @@ def code_problem(row, reason, scoped=False):
         return ' (AUTO needs an automated sender or an automatic reply, this row is human)'
     if code == 'DUP' and not row.get('sameSubjectAs'):
         return ' (DUP needs another conversation with the same subject, this row has none)'
+    if code == 'DUP' and 'sameSenderAs' in row and not row['sameSenderAs']:
+        return ' (DUP needs the same subject from the same sender, a different person asking is its own ask and needs a card)'
     if code == 'REPLIED' and not (row.get('sentAfter') or row.get('repliesAfter')):
         return ' (REPLIED needs a sent message after the newest mail, this row has none)'
     if code in PROMISE_CODES and not row.get('promises'):
@@ -205,6 +209,34 @@ def responses_gaps(board):
             for c in (board.get('waiting') or []) if isinstance(c, dict) and not str(c.get('responses') or '').strip()] if isinstance(board, dict) else []
 
 
+MONTHS = {m: i for i, m in enumerate(('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'), 1)}
+
+
+def day_of(value):
+    """The first "Dec 4, 2026" style date in a text as a date, None when there is none."""
+    m = re.search(r'\b([A-Z][a-z]{2}) (\d{1,2}), (\d{4})', str(value or ''))
+    try:
+        return datetime.date(int(m.group(3)), MONTHS[m.group(1)], int(m.group(2))) if m and m.group(1) in MONTHS else None
+    except ValueError:
+        return None
+
+
+def due_now_gaps(board):
+    """[('card', subject and note)] for every Waiting on your response card that is due today or overdue in morning mode. It belongs in
+    Must do today. End-of-day mode and a board without asOf are not checked."""
+    if not isinstance(board, dict) or board.get('mode') == 'end-of-day' or day_of(board.get('asOf')) is None:
+        return []
+    today, gaps = day_of(board.get('asOf')), []
+    for c in board.get('waitingYou') or []:
+        if not isinstance(c, dict):
+            continue
+        due = str(c.get('due') or '')
+        day = day_of(due)
+        if re.search(r'passed\s*\Z', due) or (day is not None and day <= today):
+            gaps.append(('card', f"{c.get('subject') or ''} (due today or overdue, move this card from waitingYou to must)"))
+    return gaps
+
+
 def promise_labels(result, board):
     """The sent lines (W labels) whose promise is on a Mine row. They need no other reason. An inbound line in the same thread still
     needs a card or a reason, because a thread can hold an ask as well as a promise."""
@@ -284,6 +316,13 @@ def main():
         for label, subject in names:
             print(f'{label}|{t.clean(subject)}')
         print("Write each person's display name instead of the email address in board.json, then run the gate again.")
+        return 1
+    due_now = due_now_gaps(board)
+    if due_now:
+        print(f'sections need work on {len(due_now)} cards')
+        for label, subject in due_now:
+            print(f'{label}|{t.clean(subject)}')
+        print('Move each of these cards from waitingYou to must in board.json (a card due today or overdue is Must do today), then run the gate again.')
         return 1
     answers = responses_gaps(board)
     if answers:

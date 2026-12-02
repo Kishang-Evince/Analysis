@@ -276,7 +276,8 @@ def greeting_cards(data):
 
 def mark_vip_topics(data):
     """Set vip on a card whose person (or recipients, for a sent request) holds a saved VIP entry as a whole word, and topic on a card
-    whose subject or ask holds a saved TOPIC phrase. The saved list is the vipLine. Marks the agent already set stay."""
+    whose subject or ask holds a saved TOPIC phrase. The saved list is the vipLine and it decides alone: a mark the agent set that the
+    list does not support is removed. With no saved list the agent's marks are left as they are."""
     if not isinstance(data, dict):
         return data
     vips, topics = [], []
@@ -287,15 +288,21 @@ def mark_vip_topics(data):
             vips.append(value)
         elif value and kind.strip().upper() == 'TOPIC':
             topics.append(value)
+    if not vips and not topics:
+        return data
     for key, who in (('must', 'person'), ('waitingYou', 'person'), ('review', 'person'), ('waiting', 'recipients')):
         for c in data.get(key) or []:
             if not isinstance(c, dict):
                 continue
-            if not flag(c.get('vip')) and any(re.search(rf'(?<!\w){re.escape(v)}(?!\w)', text(c.get(who)), re.I) for v in vips):
+            if any(re.search(rf'(?<!\w){re.escape(v)}(?!\w)', text(c.get(who)), re.I) for v in vips):
                 c['vip'] = True
+            else:
+                c.pop('vip', None)
             hit = next((t for t in topics if re.search(rf'(?<!\w){re.escape(t)}(?!\w)', f"{text(c.get('subject'))} {text(c.get('ask') or c.get('asked'))}", re.I)), None)
-            if not flag(c.get('topic')) and hit:
+            if hit:
                 c['topic'] = hit
+            else:
+                c.pop('topic', None)
     return data
 
 

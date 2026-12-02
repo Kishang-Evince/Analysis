@@ -79,11 +79,11 @@ class EmailPage(unittest.TestCase):
 
     def test_vip_and_topic_pills_on_a_card_follow_the_section_colour_and_the_header_vip_tags_stay_yellow_but_highlights_are_not_tags(self):
         pill = 'font-size:11px;line-height:16px;font-weight:bold;padding:2px 10px;border-radius:99px;margin:0 6px 4px 0">'
-        _, html, _ = run_email(board(vipLine='VIP: dana', highlights='Three things matter', must=[card(vip=True, topic='renewal')],
-                                     waitingYou=[card(subject='Reply', vip=True)]))
+        _, html, _ = run_email(board(vipLine='VIP: carol | TOPIC: renewal', highlights='Three things matter', must=[card(subject='Renewal terms')],
+                                     waitingYou=[card(subject='Reply')]))
         self.assertIn(f'background:#FFE7DE;color:#B3261E;{pill}VIP</span>', html)
         self.assertIn(f'background:#FFE7DE;color:#B3261E;{pill}Topic: renewal</span>', html)
-        self.assertIn(f'background:#FFEFB4;color:#84440B;{pill}VIP: dana</span>', html)
+        self.assertIn(f'background:#FFEFB4;color:#84440B;{pill}VIP: carol</span>', html)
         self.assertNotIn(f'{pill}Three things matter</span>', html)
         self.assertIn('>Three things matter</li>', html)
 

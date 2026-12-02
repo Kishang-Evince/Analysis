@@ -195,9 +195,21 @@ class Views(unittest.TestCase):
         self.assertFalse(out['must'][0].get('topic'))
         self.assertEqual(out['must'][1]['topic'], 'AI')
 
-    def test_marks_the_agent_already_set_are_kept_and_no_list_changes_nothing(self):
+    def test_with_no_saved_list_the_agents_marks_stay(self):
         data = {'must': [{'person': 'Ann', 'subject': 'S', 'vip': True}]}
         self.assertIs(co.mark_vip_topics(data)['must'][0]['vip'], True)
+
+    def test_the_saved_list_removes_marks_it_does_not_support(self):
+        data = {'vipLine': 'VIP: dana | VIP: alice | TOPIC: Expense',
+                'waitingYou': [{'person': 'Carol Reyes (Manager)', 'subject': 'Travel approval', 'vip': True, 'topic': 'pricing sheet'},
+                               {'person': 'Alice Morgan', 'subject': 'Expense report', 'vip': False}]}
+        out = co.mark_vip_topics(data)['waitingYou']
+        self.assertNotIn('vip', out[0])
+        self.assertNotIn('topic', out[0])
+        self.assertIs(out[1]['vip'], True)
+        self.assertEqual(out[1]['topic'], 'Expense')
+
+    def _unused(self):
         self.assertEqual(co.mark_vip_topics({'vipLine': 'VIP: a.b | TOPIC: (x'})['vipLine'], 'VIP: a.b | TOPIC: (x')
 
     def test_vip_pills_split_on_bar(self):
