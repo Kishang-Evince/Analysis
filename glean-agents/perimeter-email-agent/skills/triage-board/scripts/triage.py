@@ -56,6 +56,40 @@ def load_mail(pattern):
     return list(by_key.values())
 
 
+PAGE_LIMITS = {'unread': 50, 'read': 100, 'sent': 100}  # the top of each Step 1 query
+
+
+def page_kind(found):
+    """unread, read or sent for the messages of one saved List messages result, '' for an empty result."""
+    if not found:
+        return ''
+    sent = sum(1 for m in found if not m.get('receivedDateTime'))
+    unread = sum(1 for m in found if m.get('receivedDateTime') and m.get('isRead') is False)
+    if sent * 2 > len(found):
+        return 'sent'
+    return 'unread' if unread * 2 > len(found) else 'read'
+
+
+def unpaged(pattern):
+    """[(kind, count)] for every saved result that is full (it holds the top of its query) and has no later result of the same kind or
+    an empty one after it. Such a result was cut at the limit and its next page was never fetched. The token itself is not saved, so a
+    full page counts as possibly cut until a later fetch of the same kind exists."""
+    files = []
+    for path in sorted(glob.glob(pattern), key=lambda p: (os.path.getmtime(p), p)):
+        try:
+            with open(path, encoding='utf-8') as fh:
+                found = []
+                find_messages(json.load(fh), found)
+        except (OSError, ValueError):
+            continue
+        files.append((page_kind(found), len(found)))
+    out = []
+    for i, (kind, n) in enumerate(files):
+        if kind and n >= PAGE_LIMITS[kind] and not any(k in (kind, '') for k, _ in files[i + 1:]):
+            out.append((kind, n))
+    return out
+
+
 def when(m):
     return str(m.get('receivedDateTime') or m.get('sentDateTime') or '')
 
@@ -324,7 +358,10 @@ def main():
     try:
         today, read_days = option(args, '--today', None), int(option(args, '--read-days', 7))
         bodies = load_bodies(os.environ.get('TRIAGE_BODIES', BODIES))
-        print('\n'.join(render(triage(load_mail(pattern), today=today, read_days=read_days, bodies=bodies), files)))
+        lines = render(triage(load_mail(pattern), today=today, read_days=read_days, bodies=bodies), files)
+        for kind, n in unpaged(pattern):
+            lines.insert(1, f'truncated {kind} {n}: this List messages result is full, fetch its next page with page_token and run the triage again')
+        print('\n'.join(lines))
     except ValueError as e:
         print(f'error: --today needs YYYY-MM-DD and --read-days a whole number ({e})')
         return 2

@@ -292,6 +292,14 @@ def main():
         print('ok no saved mail')
         return 0
     result = t.triage(t.load_mail(pattern), bodies=t.load_bodies(os.environ.get('TRIAGE_BODIES', t.BODIES)))
+    cut = t.unpaged(pattern)
+    if cut:
+        print(f'mailbox not complete, {len(cut)} List messages results are full')
+        for kind, n in cut:
+            print(f'{kind}|{n} messages, the page limit')
+        print('Call List messages again for each one with the same filters and the returned next_page_token as page_token, until no token comes back, '
+              'then run the triage and the gate again. If paging is not possible, write the truncated note and go on.')
+        return 1
     classified = load_json(os.environ.get('BOARD_GATE_CLASSIFIED', CLASSIFIED)) or {}
     total = len(labelled(result))
     cids = card_cids(board)

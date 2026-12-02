@@ -372,6 +372,30 @@ class SubjectAskTests(unittest.TestCase):
         self.assertFalse(t.triage([m])['conversations'][0]['asks'])
 
 
+class PagingTests(unittest.TestCase):
+    def files(self, d, pages):
+        for i, msgs in enumerate(pages):
+            mail_file(d, f'OUTLOOK_LIST_MESSAGES_{i}.json', msgs, mtime=1000 + i)
+        return os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json')
+
+    def unread(self, n, start=0):
+        return [inbound(f'C{start + i}', '2026-11-04T09:00:00Z') for i in range(n)]
+
+    def test_a_full_unread_page_with_no_next_page_is_cut(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(t.unpaged(self.files(d, [self.unread(50)])), [('unread', 50)])
+
+    def test_a_later_unread_page_or_an_empty_page_clears_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(t.unpaged(self.files(d, [self.unread(50), self.unread(11, 50)])), [])
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(t.unpaged(self.files(d, [self.unread(50), []])), [])
+
+    def test_a_short_page_is_complete(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(t.unpaged(self.files(d, [self.unread(49)])), [])
+
+
 class FullTextTests(unittest.TestCase):
     def test_bodies_replace_the_preview_and_mark_the_row_read(self):
         m = inbound('Q', '2026-11-04T09:00:00Z', subject='Q1 hiring plan')

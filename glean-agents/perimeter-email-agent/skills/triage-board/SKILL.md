@@ -11,7 +11,7 @@ Run python3 /home/user/skills/triage-board/scripts/triage.py with exactly this f
 
 ## The table
 
-First line: files N conversations C awaiting A.
+First line: files N conversations C awaiting A. A line that starts with truncated means one List messages result holds the full page (50 unread, 100 read or sent) and its next page was never fetched. Call List messages again with the same filters and the returned next_page_token as page_token until no token comes back, then run the script again. The gate refuses the board while a full page has no next fetch.
 
 Inbound lines, newest first, one per conversation:
 
