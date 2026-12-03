@@ -458,6 +458,52 @@ class OtherLanguageDateTests(unittest.TestCase):
             self.assertTrue(t.has_date(text), text)
 
 
+class ActionRequestReplyTests(unittest.TestCase):
+    ASK = 'Hi all, can each of you send me your Q1 vendor costs by Monday? Thanks, Kishan'
+
+    def test_a_short_yes_to_a_send_request_is_only_an_acknowledgement(self):
+        for reply in ('Yes', 'Yes, I will.', 'Yes, I will.\n\nThis electronic message is intended to be for the use only of the named recipient.', 'Sure, will send it', "Yes I'll send it"):
+            self.assertTrue(t.is_ack(reply, self.ASK), reply)
+
+    def test_yes_still_answers_a_yes_no_question_and_a_delivery_is_an_answer(self):
+        self.assertFalse(t.is_ack('Yes', 'Can you confirm the delivery date is Friday?'))
+        self.assertFalse(t.is_ack('Yes', None))
+        self.assertFalse(t.is_ack('Yes, attached. Total $12,400.', self.ASK))
+        self.assertFalse(t.is_ack('Q1 vendor costs: $8,900', self.ASK))
+
+
+class GroupThreadTests(unittest.TestCase):
+    """U7: a group request, short replies, then a follow up to one person in the same conversation."""
+    def thread(self):
+        group = sent('G', '2026-12-03T13:03:00Z', to=('k@gmail.com', 'kanji@gmail.com', 'd@corp.com', 'n@corp.com'), subject='Q1 vendor review')
+        group['bodyPreview'] = 'Hi all, can each of you send me your Q1 vendor costs by Monday? Thanks, Kishan'
+        r1 = inbound('G', '2026-12-03T13:04:00Z', subject='RE: Q1 vendor review', sender='kanji@gmail.com', read=True)
+        r1['from'] = {'emailAddress': {'address': 'kanji@gmail.com', 'name': 'Kishan Patel'}}
+        r1['bodyPreview'] = 'Yes, I will.'
+        r2 = inbound('G', '2026-12-03T13:05:00Z', subject='RE: Q1 vendor review', sender='n@corp.com', read=True)
+        r2['from'] = {'emailAddress': {'address': 'n@corp.com', 'name': 'Nirali Vaishnani'}}
+        r2['bodyPreview'] = 'Yes'
+        follow = sent('G', '2026-12-03T13:10:00Z', to=('kanji@gmail.com',), subject='Re: Q1 vendor review')
+        follow['bodyPreview'] = 'Thanks. Does that include the support contract renewal?'
+        return t.triage([group, r1, r2, follow])
+
+    def test_a_follow_up_to_one_person_keeps_the_group_request(self):
+        row = self.thread()['awaiting'][0]
+        self.assertEqual(row['to'], ['k@gmail.com', 'kanji@gmail.com', 'd@corp.com', 'n@corp.com'])
+        self.assertEqual(row['subject'], 'Q1 vendor review')
+        self.assertEqual(row['sent'], '2026-12-03T13:03:00Z')
+        self.assertEqual([(r['from'], r['ack']) for r in row['repliesAfter']], [('kanji@gmail.com', True), ('n@corp.com', True)])
+
+    def test_display_names_from_the_thread_are_kept(self):
+        out = self.thread()
+        self.assertEqual(out['awaiting'][0]['names'], {'kanji@gmail.com': 'Kishan Patel', 'n@corp.com': 'Nirali Vaishnani'})
+        self.assertIn('to k@gmail.com,Kishan Patel <kanji@gmail.com>,d@corp.com,Nirali Vaishnani <n@corp.com>', '\n'.join(t.render(out, 1)))
+
+    def test_a_promise_in_an_older_reply_of_the_thread_is_kept(self):
+        row = self.thread()['conversations'][0]
+        self.assertEqual(row['promises'], ['Yes, I will.'])
+
+
 class FullTextTests(unittest.TestCase):
     def test_bodies_replace_the_preview_and_mark_the_row_read(self):
         m = inbound('Q', '2026-11-04T09:00:00Z', subject='Q1 hiring plan')

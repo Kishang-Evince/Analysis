@@ -27,6 +27,16 @@ SECTIONS = ('must', 'waitingYou', 'waiting', 'review')
 IGNORED = 'Brief: Ignored'
 
 
+def duplicate_cards(board):
+    """[(cid, subjects)] of conversations that have more than one card across Sections 1 to 4. Step 9 allows one card per conversationId."""
+    seen = {}
+    for key in SECTIONS:
+        for c in board.get(key) or []:
+            if isinstance(c, dict) and c.get('cid'):
+                seen.setdefault(str(c['cid']), []).append(str(c.get('subject') or ''))
+    return [(cid, ' | '.join(subs)) for cid, subs in seen.items() if len(subs) > 1]
+
+
 def card_cids(board):
     """Conversation ids of every card in board.json, including the cards of items ignored in this chat."""
     cids = set()
@@ -546,6 +556,13 @@ def check():
     cids = card_cids(board)
     commit_cids = promise_cids(result, board)
     gaps = missing(result, cids, classified, is_scoped(board), promise_labels(result, board))
+    twins = duplicate_cards(board)
+    if twins:
+        print(f'refused {len(twins)} conversations with more than one card')
+        for cid, subjects in twins:
+            print(f'{cid}|{t.clean(subjects)}')
+        print('Keep one card per conversation (the inbound card when both qualify, with "Also waiting on: names."), merge the asks into it, then run the gate again.')
+        return 1
     noise = automated_cards(result, cids)
     if noise:
         print(f'refused {len(noise)} cards for automated mail')

@@ -798,3 +798,12 @@ class AutomatedReplyCardTests(unittest.TestCase):
                   'awaiting': [{'cid': 'C1', 'subject': 'Delivery confirmation', 'to': ['a@x.com']}]}
         self.assertEqual(g.automated_cards(result, {'C1'}), [])
         self.assertEqual([s for _, s in g.automated_cards(result, {'C1', 'C2'})], ['Weekly newsletter'])
+
+
+class OneCardPerConversationTests(unittest.TestCase):
+    def test_two_cards_for_one_conversation_are_named(self):
+        board = {'waiting': [{'cid': 'C1', 'subject': 'Re: Q1 vendor review'}, {'cid': 'C1', 'subject': 'Q1 vendor review'},
+                             {'cid': 'C2', 'subject': 'Vendor quote'}],
+                 'waitingYou': [{'cid': 'C3', 'subject': 'Contract'}], 'must': [{'cid': 'C3', 'subject': 'Contract'}]}
+        self.assertEqual(sorted(g.duplicate_cards(board)), [('C1', 'Re: Q1 vendor review | Q1 vendor review'), ('C3', 'Contract | Contract')])
+        self.assertEqual(g.duplicate_cards({'waiting': [{'cid': 'C2', 'subject': 'Vendor quote'}]}), [])

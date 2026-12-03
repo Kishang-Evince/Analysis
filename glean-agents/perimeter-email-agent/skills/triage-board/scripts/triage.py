@@ -106,6 +106,19 @@ def addresses(m, key):
     return [a for a in found if a]
 
 
+def display_names(msgs):
+    """{address: display name} from the senders and recipients of these messages, only names that are not the address itself."""
+    found = {}
+    for m in msgs:
+        for p in [m.get('from')] + list(m.get('toRecipients') or []) + list(m.get('ccRecipients') or []):
+            a = p.get('emailAddress') if isinstance(p, dict) else None
+            if isinstance(a, dict):
+                addr, name = str(a.get('address') or '').strip().lower(), str(a.get('name') or '').strip()
+                if addr and name and name.lower() != addr:
+                    found.setdefault(addr, name)
+    return found
+
+
 def norm_subject(value):
     return re.sub(r'^\s*((re|fw|fwd)\s*:\s*)+', '', str(value or ''), flags=re.I).strip().lower()
 
@@ -343,9 +356,23 @@ ACK_ONLY = re.compile(r"^(?:hi|hello|thanks|thank you|received|noted|got it|ok(?
 ANSWER_WORD = re.compile(r"\b(approved|approve it|done|signed|attached|here is|here's|here are|confirmed|agreed|yes|no|sent|delivered|completed|works for me|looks good)\b", re.I)
 
 
-def is_ack(text):
+ACTION_ASK = re.compile(r"\b(send|share|provide|deliver|forward|attach|upload|submit|email)\b", re.I)
+PROMISE_ONLY = re.compile(r"^(?:(?:yes|yep|yeah|sure|ok(?:ay)?)\b[ ,.!]*)?(?:(?:i|we)(?:'ll| will)(?: (?:send|share|provide|do|check|try|get))?(?: it| this| that)?(?: (?:soon|shortly|today|tomorrow|by \w+))?)?[ .!]*$", re.I)
+DISCLAIMER = re.compile(r"\b(this )?(electronic )?message is intended|confidential or privileged|originated from outside", re.I)
+
+
+def promise_only(reply):
+    """A short yes, or a yes with I will, with no number or attachment: a promise to do it, not the thing asked for."""
+    words = DISCLAIMER.split(own_text(reply))[0].strip()
+    return 0 < len(words) <= 40 and not re.search(r"\d|attach", words, re.I) and bool(PROMISE_ONLY.match(words))
+
+
+def is_ack(text, request=None):
     """True when every sentence of the writer's own words only acknowledges, and there are at most three short sentences. A reply
-    with an answer word ("Thanks, approved") is an answer."""
+    with an answer word ("Thanks, approved") is an answer. With the sent request, a short yes to a request to send something is
+    only a promise, so it is an acknowledgement too."""
+    if request and ACTION_ASK.search(str(request)) and promise_only(text):
+        return True
     if ANSWER_WORD.search(own_text(text)):
         return False
     parts = [x.strip(' ,!') for x in re.split(r'[.!\n]+', own_text(text)) if x.strip(' ,!')]
@@ -392,6 +419,12 @@ def https(value):
     return u if u.lower().startswith('https://') else ''
 
 
+def older_promises(msgs, newest):
+    """Promises in the earlier human mail of a thread ("Yes, I will." before someone else's "Yes"), the newest is read on its own."""
+    return [p for m in sorted(msgs, key=when) if m is not newest and not is_automated(address(m.get('from')), m.get('subject'))
+            for p in promise_sentences(m.get('bodyPreview'))]
+
+
 def triage(mail, today=None, read_days=7, bodies=None):
     me = owner(mail)
     mail = [m for m in mail if not own_brief(m, me)]
@@ -415,7 +448,8 @@ def triage(mail, today=None, read_days=7, bodies=None):
             'sentAfter': any(s > when(newest) for s in sent_times),
             'auto': is_automated(address(newest.get('from')), newest.get('subject')),
             'link': https(newest.get('webLink')),
-            'promises': promise_sentences(newest.get('bodyPreview')),
+            'promises': promise_sentences(newest.get('bodyPreview')) + older_promises(msgs, newest),
+            'olderPromises': older_promises(msgs, newest),
             'previewCut': len(str(newest.get('bodyPreview') or '')) >= 250,
             # the subject counts too, a request can sit only there ("Please approve PO 4471" with a body of details)
             'asks': asks_something(newest.get('bodyPreview')) or asks_something(norm_subject(newest.get('subject'))),
@@ -435,14 +469,24 @@ def triage(mail, today=None, read_days=7, bodies=None):
     awaiting = []
     for cid, msgs in sent.items():
         newest = max(msgs, key=when)
-        later = sorted((m for m in inbound.get(cid, []) if when(m) > when(newest)), key=when)
+        # every sent message that asks counts, a later follow up to one person must not hide the group request before it
+        asking = sorted([m for m in msgs if asks_something(m.get('bodyPreview'))], key=when) or [newest]
+        first = asking[0]
+        to = list(dict.fromkeys(a for m in asking for a in addresses(m, 'toRecipients')))
+        cc = [a for a in dict.fromkeys(a for m in asking for a in addresses(m, 'ccRecipients')) if a not in to]
+        later = sorted((m for m in inbound.get(cid, []) if when(m) > when(first)), key=when)
+
+        def request_for(reply):
+            before = [m for m in asking if when(m) < when(reply)]
+            return (before or asking)[-1].get('bodyPreview')
         awaiting.append({
             'cid': cid,
-            'subject': str(newest.get('subject') or ''),
-            'to': addresses(newest, 'toRecipients'),
-            'cc': addresses(newest, 'ccRecipients'),
-            'sent': when(newest),
-            'repliesAfter': [{'from': address(m.get('from')), 'received': when(m), 'ack': is_ack(m.get('bodyPreview')),
+            'subject': str(first.get('subject') or ''),
+            'to': to,
+            'cc': cc,
+            'sent': when(first),
+            'names': display_names(msgs + inbound.get(cid, [])),
+            'repliesAfter': [{'from': address(m.get('from')), 'received': when(m), 'ack': is_ack(m.get('bodyPreview'), request_for(m)),
                               'auto': is_automated(address(m.get('from')), m.get('subject'))} for m in later],
             'link': https(newest.get('webLink')),
             'promises': promise_sentences(newest.get('bodyPreview')),
@@ -473,7 +517,7 @@ def apply_bodies(result, bodies):
                 r['dated'] = has_date(plain(text)) or has_date(norm_subject(r['subject']))
                 r['meetPhrases'] = meeting_phrases(plain(text)) or meeting_phrases(norm_subject(r['subject']))
                 r['meetWeak'] = weak_phrases(plain(text)) + weak_phrases(norm_subject(r['subject']))
-                r['promises'] = promise_sentences(plain(text))
+                r['promises'] = promise_sentences(plain(text)) + r.get('olderPromises', [])
 
 
 def load_bodies(path):
@@ -490,6 +534,11 @@ def clean(value):
     return re.sub(r'\s+', ' ', str(value).replace('|', '/')).strip()
 
 
+def named(addrs, names):
+    """Recipients for the table, with the display name a thread gives ("Kishan Patel <kanji@gmail.com>"), so cards use the person's name."""
+    return ','.join(f"{clean(names[a])} <{a}>" if names and names.get(a) else a for a in addrs) or '-'
+
+
 def render(result, files):
     rows, awaiting = result['conversations'], result['awaiting']
     label = {r['cid']: f'I{i}' for i, r in enumerate(rows, 1)}
@@ -504,7 +553,7 @@ def render(result, files):
     for i, r in enumerate(awaiting, 1):
         replies = ','.join(f"{x['from'] or '-'}@{x['received']}{' auto' if x.get('auto') else ' ack' if x.get('ack') else ''}" for x in r['repliesAfter']) or '-'
         lines.append('|'.join([
-            f'W{i}', r['sent'], f"to {','.join(r['to']) or '-'}", f"cc {','.join(r['cc']) or '-'}", clean(r['subject']),
+            f'W{i}', r['sent'], f"to {named(r['to'], r.get('names'))}", f"cc {named(r['cc'], r.get('names'))}", clean(r['subject']),
             f'replies {replies}', 'ask' if r['asks'] else 'noask', f"promises {len(r['promises'])}", f"cid {r['cid']}"]))
     return lines
 
