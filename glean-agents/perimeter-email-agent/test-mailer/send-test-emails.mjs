@@ -3352,6 +3352,32 @@ export const EXPLORE_EMAILS = [
   { "id": "X03-12", "tests": ["X03-12"], "group": "X03", "title": "Implicit assignment: it's on you", "from": "dana", "recipients": "to",
     "subject": "All-hands",
     "body": "Hi Kishan,\nIt's on you to present the Q4 results at Monday's all-hands.\nDana", "threadWith": null },
+  // Meetings pack (2026-12-03): asks tied to the calendar test events created in Outlook web on 2026-12-02 (Client call, Project
+  // Falcon kickoff, Design review and Design review - mobile, All-hands, Roadmap offsite) and one meeting that is not on the calendar.
+  { "id": "M01-01", "tests": ["M01-01"], "group": "M01", "title": "Deadline before a matching meeting (Client call, attendee Dana)", "from": "dana", "recipients": "to",
+    "subject": "Client call deck",
+    "body": "Hi Kishan,\nCan you finish the pricing deck before the client call?\nDana", "threadWith": null },
+  { "id": "M01-02", "tests": ["M01-02"], "group": "M01", "title": "Ask linked to a meeting by attendee and title (Project Falcon kickoff)", "from": "alice", "recipients": "to",
+    "subject": "Falcon kickoff agenda",
+    "body": "Hi Kishan,\nCould you add the risks section to the Project Falcon kickoff agenda?\nAlice", "threadWith": null },
+  { "id": "M01-03", "tests": ["M01-03"], "group": "M01", "title": "Deadline matching two meetings (Design review, Design review - mobile)", "from": "bob", "recipients": "to",
+    "subject": "Design review mockups",
+    "body": "Hi Kishan,\nPlease send me the mockups ahead of the design review.\nBob", "threadWith": null },
+  { "id": "M01-04", "tests": ["M01-04"], "group": "M01", "title": "Deadline tied to a meeting next week (All-hands)", "from": "carol", "recipients": "to",
+    "subject": "All-hands slides",
+    "body": "Hi Kishan,\nPlease send your two slides for the all-hands.\nCarol", "threadWith": null },
+  { "id": "M01-05", "tests": ["M01-05"], "group": "M01", "title": "Deadline before a meeting later today (Roadmap offsite)", "from": "carol", "recipients": "to",
+    "subject": "Roadmap offsite room",
+    "body": "Hi Kishan,\nCan you confirm the room before the roadmap offsite?\nCarol", "threadWith": null },
+  { "id": "M01-06", "tests": ["M01-06"], "group": "M01", "title": "Deadline tied to a meeting not on the calendar (vendor review)", "from": "bob", "recipients": "to",
+    "subject": "Vendor review summary",
+    "body": "Hi Kishan,\nPlease send me the summary before the vendor review.\nBob", "threadWith": null },
+  { "id": "M01-07", "tests": ["M01-07"], "group": "M01", "title": "Deadline tied to a cancelled meeting (Project discussion)", "from": "carol", "recipients": "to",
+    "subject": "Project discussion notes",
+    "body": "Hi Kishan,\nPlease send me the notes before the project discussion.\nCarol", "threadWith": null },
+  { "id": "M01-08", "tests": ["M01-08"], "group": "M01", "title": "Deadline tied to a meeting that overlaps another (Budget sync)", "from": "dana", "recipients": "to",
+    "subject": "Budget sync numbers",
+    "body": "Hi Kishan,\nPlease update the budget numbers before the budget sync.\nDana", "threadWith": null },
 ];
 
 export const SCENARIOS = [

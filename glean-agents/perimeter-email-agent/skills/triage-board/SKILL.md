@@ -44,6 +44,8 @@ A dash means empty. cut means the preview stops before the end of the message an
 17. Every Waiting on others card has responses, who replied and who is still waiting, such as "Replied: none. Waiting: Vendor Sales.". The gate refuses a waiting card without it.
 18. In morning mode a card that is due today or overdue goes in must (Must do today), never in waitingYou. The gate refuses it in waitingYou.
 19. A due date is written only when the mail or the promise names one. An I line marked nodate gets the due No due date on its card, and a card or commitment row on a dated line gets the resolved date (or No due date (tied to: the words) for an event). The gate refuses an invented date and a dropped one.
+20. A card whose mail ties its deadline to a meeting (before the client call, ahead of the design review, for the all-hands, at Monday's all-hands) gets the meeting's start from Get calendar view as its due (Step 3E), Several meetings match when two or more meetings fit, or Meeting not found when none does. The gate checks this against the saved calendar results.
+21. The gate tidies each Meeting prep entry on its own (it removes blank lines and any working notes the sub-agent sent, and rewrites the first line as the meeting title with its date and time from the calendar) and adds lines: Alert lines (overlaps, back to back, nothing to prep), On the board lines (open cards whose person is an attendee or whose subject shares a word with the meeting) and Your promise lines. Keep them as they are and never write such lines yourself.
 
 ## Examples
 
@@ -59,6 +61,8 @@ These show the right outcome for cases that went wrong before. Follow the same p
 - Mail from vendor.sales@example.com: the card person is "Vendor Sales", never the address.
 - Inbound line "FYI, v2.4 shipped this morning. No action needed.": no card, reason "INFO: FYI only, says no action needed".
 - Two inbound lines with the same subject "Travel approval" that hold the same ask: one card for the newer, the older gets "DUP: same travel approval ask as the newer mail".
+- Inbound mail "Can you finish the pricing deck before the client call?" with a Client call on the calendar today at 10:00: the card due is that date and time (with passed when it is over), never No due date.
+- Inbound mail "Please send me the mockups ahead of the design review." with Design review and Design review - mobile on the calendar: the card due is Several meetings match.
 - Inbound mail "Please approve PO 4471" with the body "Details are in the attached sheet." (nodate): the card due is No due date, never a guessed date.
 - Inbound mail "The Northwind contract needs your countersignature before Friday." (dated): the card due is the Friday date, never No due date.
 

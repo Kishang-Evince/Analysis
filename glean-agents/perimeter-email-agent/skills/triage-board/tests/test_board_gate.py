@@ -10,7 +10,7 @@ SCRIPTS = os.path.join(HERE, '..', 'scripts')
 sys.path.insert(0, SCRIPTS)
 import board_gate as g  # noqa: E402
 import triage as t  # noqa: E402
-from test_triage import inbound, sent, mail_file  # noqa: E402
+from test_triage import inbound, sent, mail_file, calendar_file  # noqa: E402
 
 
 def result_of(*messages):
@@ -408,7 +408,7 @@ class CliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             proc = self.run_cli(d, board={'must': [{'cid': 'A'}]}, classified={'I2': 'INFO: newsletter, no ask'})
         self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertEqual(proc.stdout.strip(), 'ok 2 of 2 rows accounted')
+        self.assertEqual(proc.stdout.strip(), 'ok 2 of 2 rows accounted, calendar 0 events from 0 files in no folder')
 
     def test_no_board_exits_2(self):
         with tempfile.TemporaryDirectory() as d:
@@ -584,3 +584,92 @@ class DueGapTests(unittest.TestCase):
         good = {'commitments': {'others': [{'cid': 'Q', 'what': 'Share the notes', 'due': 'No due date (tied to: once they are final)'}]}}
         self.assertEqual(len(g.due_gaps(res, bad)), 1)
         self.assertEqual(g.due_gaps(res, good), [])
+
+
+
+class MeetingGateTests(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.mkdtemp()
+        self.events, _ = t.load_events([calendar_file(d)])
+        mails = [promise_in('C', 'Client call deck', 'Hi Kishan, can you finish the pricing deck before the client call? Dana', when='2026-12-02T09:00:00Z'),
+                 promise_in('D', 'Design review mockups', 'Hi Kishan, please send me the mockups ahead of the design review. Bob', when='2026-12-02T08:00:00Z'),
+                 promise_in('V', 'Vendor review summary', 'Hi Kishan, please send me the summary before the vendor review. Bob', when='2026-12-02T07:00:00Z')]
+        self.res = result_of(*mails)
+
+    def board(self, dues):
+        return {'waitingYou': [{'cid': cid, 'subject': cid, 'due': due} for cid, due in dues.items()]}
+
+    def test_wrong_meeting_dues_are_gaps(self):
+        gaps = g.meeting_due_gaps(self.res, self.board({'C': 'Meeting not found', 'D': 'Dec 3, 2026 (Thu)', 'V': 'Dec 4, 2026 (Fri)'}), self.events)
+        notes = ' '.join(n for _, n in gaps)
+        self.assertEqual(len(gaps), 3)
+        self.assertIn('use its start as the due', notes)
+        self.assertIn('write Several meetings match', notes)
+        self.assertIn('write Meeting not found', notes)
+
+    def test_calendar_dues_pass(self):
+        board = self.board({'C': 'Dec 3, 2026 (Thu) 10:00, passed', 'D': 'Several meetings match', 'V': 'Meeting not found'})
+        self.assertEqual(g.meeting_due_gaps(self.res, board, self.events), [])
+        self.assertEqual(g.meeting_due_gaps(self.res, self.board({'C': 'Meeting not found'}), []), [])
+
+    def test_meeting_lines_add_alerts_board_items_and_promises_once(self):
+        board = {'waitingYou': [{'person': 'Dana Whitfield (VP)', 'subject': 'Client call deck', 'due': 'Dec 3, 2026 (Thu)'},
+                                {'person': 'Bob Singh', 'subject': 'Design review mockups', 'due': 'Several meetings match'}],
+                 'commitments': {'mine': [{'who': 'Dana Whitfield', 'what': 'Send the revised forecast to Dana', 'due': 'Dec 4, 2026 (Fri)'}]},
+                 'meetings': {'entries': ["\nI'm checking the signed-in mailbox for the 14-day window.\nClient call (VIP) | Dec 3, 2026 10:00 to 11:00\nHigh confidence thread: pricing deck pending\nNo decisions, alerts, board links, or promises are present.",
+                                          'The meeting has no attendees, so no high-confidence links apply.\nInternal sync\nDec 3, 2026, 10:00 to 11:00\nLow confidence: Client call\nLink: https://o.example/x',
+                                          'Design review, Dec 3, 2026 14:00 to 15:00\nNo related email found'],
+                              'unsummarized': ['Design review - mobile, Dec 4, 2026 11:00 to 12:00', 'Offsite day, Dec 7, 2026', 'Vendor lunch, Dec 4, 2026 12:00 to 13:00']}}
+        g.meeting_lines(board, self.events)
+        g.meeting_lines(board, self.events)
+        client, sync, design = board['meetings']['entries']
+        self.assertTrue(client.startswith('Client call (VIP), Dec 3 10:00 to 11:00\n'))
+        self.assertNotIn("I'm checking", client)
+        self.assertNotIn('No decisions', client)
+        self.assertTrue(sync.startswith('Internal sync, Dec 3 10:00 to 11:00\n'))
+        self.assertTrue(sync.endswith('Link: https://o.example/x'))
+        self.assertEqual(board['meetings']['unsummarized'], ['Design review - mobile, Dec 4 11:00 to 12:00', 'Offsite day, Dec 7 all day', 'Vendor lunch, Dec 4, 2026 12:00 to 13:00'])
+        self.assertIn('Alert: overlaps Internal sync (10:00 to 11:00)', client)
+        self.assertIn('Alert: back to back with Project Falcon kickoff', client)
+        self.assertIn('On the board: Client call deck (Dana Whitfield (VP)), due Dec 3, 2026 (Thu)', client)
+        self.assertIn('Your promise: Send the revised forecast to Dana, due Dec 4, 2026 (Fri)', client)
+        self.assertEqual(client.count('Alert: overlaps'), 1)
+        self.assertIn('Alert: nothing to prep, only weak matches', sync)
+        self.assertIn('On the board: Design review mockups', design)
+        self.assertTrue(design.startswith('Design review, Dec 3 14:00 to 15:00\nNo related email found'))
+
+
+class MeetingRankTests(unittest.TestCase):
+    def test_subject_matches_rank_before_attendee_matches_and_notes_are_dropped(self):
+        d = tempfile.mkdtemp()
+        events, _ = t.load_events([calendar_file(d)])
+        board = {'waitingYou': [{'person': 'Bob Singh', 'subject': 'Team sync', 'due': 'Dec 2'},
+                                {'person': 'Alice Morgan', 'subject': 'Falcon kickoff agenda', 'due': 'No due date'}],
+                 'meetings': {'entries': ['\nThe mailbox shows one thread. I\u2019m reading it now.\nProject Falcon kickoff | Dec 3, 2026 09:00 to 10:00\n'
+                                          'The profile is Kishan Gajipara, and Sent Items returned one page.\nHigh: invite ready, no open items.'], 'unsummarized': []}}
+        g.meeting_lines(board, events)
+        entry = board['meetings']['entries'][0]
+        self.assertNotIn('\u2019m reading', entry)
+        self.assertNotIn('The profile is', entry)
+        self.assertIn('High: invite ready', entry)
+        self.assertLess(entry.index('Falcon kickoff agenda'), entry.index('Team sync'))
+
+
+class MeetingShapeTests(unittest.TestCase):
+    def test_vip_prefix_and_split_date_lines_are_understood(self):
+        d = tempfile.mkdtemp()
+        events, _ = t.load_events([calendar_file(d)])
+        board = {'waitingYou': [{'person': 'Dana Whitfield (VP)', 'subject': 'Client call deck', 'due': 'Dec 3'}],
+                 'meetings': {'entries': ['VIP: Client call\nDecember 3, 2026\n10:00 AM to 11:00 AM\nHigh: Client call\nInvite is in place.',
+                                          'Project Falcon kickoff (VIP)\nDec 3, 2026, 9:00 AM to 10:00 AM\nNo related email found',
+                                          'Internal sync\nClient call, low confidence: Teams invite sent to Dana.\nProject Falcon kickoff, low confidence: Teams invite.'],
+                              'unsummarized': []}}
+        g.meeting_lines(board, events)
+        client, falcon, sync = board['meetings']['entries']
+        self.assertTrue(client.startswith('Client call (VIP), Dec 3 10:00 to 11:00\nHigh: Client call\nInvite is in place.'))
+        self.assertIn('Alert: overlaps Internal sync (10:00 to 11:00)', client)
+        self.assertIn('On the board: Client call deck', client)
+        self.assertNotIn('December 3, 2026', client)
+        self.assertTrue(falcon.startswith('Project Falcon kickoff (VIP), Dec 3 09:00 to 10:00\nNo related email found'))
+        self.assertNotIn('9:00 AM to 10:00 AM', falcon)
+        self.assertIn('Alert: nothing to prep, only weak matches', sync)

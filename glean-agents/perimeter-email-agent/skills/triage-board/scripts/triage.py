@@ -212,6 +212,103 @@ def has_date(text):
     return bool(DATE_WORDS.search(own_text(text)))
 
 
+# a deadline tied to a meeting: "before the client call", "ahead of the design review", "for the all-hands", "at Monday's all-hands"
+MEET_TYPES = (r"meeting|call|sync|review|standup|stand-up|all-hands|allhands|kickoff|kick-off|offsite|off-site|session|workshop|retro|"
+              r"planning|demo|interview|lunch|briefing")
+MEET_PHRASE = re.compile(
+    r"\b(?:before|ahead of|prior to|for|at|after|during|in)\s+(the\s+|our\s+|my\s+|your\s+)?"
+    r"((?:mon|tues|wednes|thurs|fri|satur|sun)day'?s\s+|tomorrow'?s\s+|today'?s\s+|next week'?s\s+)?"
+    r"((?:[A-Za-z][\w-]*\s+){0,2}?(?:" + MEET_TYPES + r"))\b", re.I)
+GENERIC_TITLE_WORDS = {'meeting', 'call', 'sync', 'review', 'session', 'team', 'weekly', 'internal', 'project', 'the', 'and', 'with', 'for', 'day', 'a',
+                       'of', 'on', 'to', 'monthly', 'daily', 'quick', 'catch', 'up', 'chat'}
+
+
+def words(text):
+    return [w.replace('-', '') for w in re.findall(r"[a-z0-9][a-z0-9-]*", str(text or '').lower())]
+
+
+def meeting_phrases(text):
+    """The meeting names a writer ties something to, in order, lowercase ("client call", "design review"). A bare type word ("the sync",
+    "Monday's all-hands") counts only after an article or a day, a phrase without any meeting word never counts."""
+    out = []
+    for m in MEET_PHRASE.finditer(own_text(text)):
+        phrase = ' '.join(m.group(3).lower().split())
+        if len(phrase.split()) == 1 and not (m.group(1) or m.group(2)):
+            continue
+        if phrase not in out:
+            out.append(phrase)
+    return out
+
+
+CAL_GLOBS = ('/home/user/tool_output/**/*.json', '/home/user/.tool_approval_results/*.json')
+
+
+def find_events(obj, out):
+    """Every calendar-event-like object (a subject and a start with a dateTime), whatever the nesting of the saved result."""
+    if isinstance(obj, dict):
+        start = obj.get('start')
+        if 'subject' in obj and isinstance(start, dict) and start.get('dateTime'):
+            out.append(obj)
+            return
+        for v in obj.values():
+            find_events(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            find_events(v, out)
+
+
+def load_events(globs=None):
+    """(events, files) from every saved Get calendar view result. The file name is not relied on (Glean saves calendar results in
+    different folders), a file counts when it holds event-shaped objects. Cancelled events are left out, times stay in the
+    returned local time as YYYY-MM-DDTHH:MM."""
+    globs = globs or [g for g in os.environ.get('TRIAGE_CAL_GLOBS', os.pathsep.join(CAL_GLOBS)).split(os.pathsep) if g]
+    paths = sorted({p for g in globs for p in glob.glob(g, recursive=True)}, key=lambda p: (os.path.getmtime(p), p))
+    by_key, files = {}, []
+    for path in paths:
+        try:
+            with open(path, encoding='utf-8') as fh:
+                found = []
+                find_events(json.load(fh), found)
+        except (OSError, ValueError):
+            continue
+        if found:
+            files.append(path)
+        for e in found:
+            title = str(e.get('subject') or '').strip()
+            start = str((e.get('start') or {}).get('dateTime') or '')[:16]
+            end = str((e.get('end') or {}).get('dateTime') or '')[:16]
+            people = []
+            for a in e.get('attendees') or []:
+                if isinstance(a, dict):
+                    em = a.get('emailAddress') if isinstance(a.get('emailAddress'), dict) else a
+                    if str(em.get('address') or '').strip():
+                        people.append(str(em['address']).strip().lower())
+            by_key[(title.lower(), start)] = {
+                'title': title, 'start': start, 'end': end, 'allDay': e.get('isAllDay') is True,
+                'free': str(e.get('showAs') or '').lower() == 'free', 'attendees': people, 'link': https(e.get('webLink')),
+                'cancelled': e.get('isCancelled') is True or title.lower().startswith(('canceled:', 'cancelled:'))}
+    events = sorted((e for e in by_key.values() if not e['cancelled']), key=lambda e: (e['start'], e['title']))
+    return events, files
+
+
+def match_meetings(phrase, events):
+    """The events whose title holds every word of the phrase (hyphens ignored)."""
+    want = words(phrase)
+    return [e for e in events if want and all(w in words(e['title']) for w in want)]
+
+
+def busy(e):
+    return not e['allDay'] and not e['free']
+
+
+def clashes(e, events):
+    return [o for o in events if o is not e and busy(e) and busy(o) and o['start'] < e['end'] and e['start'] < o['end']]
+
+
+def back_to_back(e, events):
+    return [o for o in events if o is not e and busy(e) and busy(o) and (o['start'] == e['end'] or o['end'] == e['start'])]
+
+
 def sentences(text):
     return [s.strip() for s in re.split(r'(?<=[.!?])\s+|\n+', text) if s.strip()]
 
@@ -278,6 +375,7 @@ def triage(mail, today=None, read_days=7, bodies=None):
             'asks': asks_something(newest.get('bodyPreview')) or asks_something(norm_subject(newest.get('subject'))),
             'direct': not me or me in addresses(newest, 'toRecipients'),
             'dated': has_date(newest.get('bodyPreview')) or has_date(norm_subject(newest.get('subject'))),
+            'meetPhrases': meeting_phrases(newest.get('bodyPreview')) or meeting_phrases(norm_subject(newest.get('subject'))),
         })
         rows[-1]['ageDays'] = age_days(when(newest), today)
         rows[-1]['old'] = not rows[-1]['unread'] and rows[-1]['ageDays'] > read_days
@@ -325,6 +423,7 @@ def apply_bodies(result, bodies):
             if r['readFull']:
                 r['asks'] = asks_something(plain(text)) or ('from' in r and asks_something(norm_subject(r['subject'])))
                 r['dated'] = has_date(plain(text)) or has_date(norm_subject(r['subject']))
+                r['meetPhrases'] = meeting_phrases(plain(text)) or meeting_phrases(norm_subject(r['subject']))
                 r['promises'] = promise_sentences(plain(text))
 
 

@@ -300,6 +300,133 @@ def due_gaps(result, board):
     return gaps
 
 
+def meeting_due_gaps(result, board, events):
+    """[(label, subject and note)] for a card whose mail ties its deadline to a meeting ("before the client call") when the due does not
+    follow the calendar: one matching meeting needs its start date as the due, several need "Several meetings match", none needs
+    "Meeting not found". Without saved calendar results nothing is checked, and a "Calendar off" due always passes."""
+    if not events or not isinstance(board, dict):
+        return []
+    rows = {}
+    for label, row in labelled(result):
+        rows.setdefault(row['cid'], (label, row))
+    gaps = []
+    for key in ('must', 'waitingYou', 'review'):
+        for c in board.get(key) or []:
+            if not isinstance(c, dict) or str(c.get('cid')) not in rows:
+                continue
+            label, row = rows[str(c['cid'])]
+            phrases = row.get('meetPhrases') or []
+            due = str(c.get('due') or '')
+            if not phrases or 'calendar off' in due.lower():
+                continue
+            hits = t.match_meetings(phrases[0], events)
+            starts = sorted({e['start'] for e in hits})
+            subject = c.get('subject') or ''
+            if len(starts) == 1:
+                day = datetime.date.fromisoformat(starts[0][:10])
+                if day_of(due) != day:
+                    gaps.append((label, f"{subject} (the mail ties it to the {phrases[0]}, the calendar has {hits[0]['title']} on "
+                                        f"{day.strftime('%b')} {day.day}, {day.year} at {starts[0][11:]}, use its start as the due)"))
+            elif len(starts) > 1:
+                if 'several meetings match' not in due.lower():
+                    names = ', '.join(sorted({e['title'] for e in hits}))
+                    gaps.append((label, f"{subject} (the {phrases[0]} matches several meetings ({names}), write Several meetings match)"))
+            elif 'meeting not found' not in due.lower():
+                gaps.append((label, f"{subject} (no calendar meeting matches the {phrases[0]}, write Meeting not found)"))
+    return gaps
+
+
+MEETING_MARKS = ('Alert:', 'On the board:', 'Your promise:')
+
+
+def first_name_in(name, addresses):
+    """True when the first name of a person is one part of one of the addresses (dana in dana.whitfield.test@yopmail.com)."""
+    first = (re.findall(r"[a-z]+", str(name or '').lower()) or [''])[0]
+    return bool(first) and any(first in re.split(r'[._@+-]', a) for a in addresses)
+
+
+def related_cards(board, event):
+    """Cards linked to a meeting, the best first: a card whose subject shares a word with the meeting title (not a generic meeting
+    word) comes before a card whose person (or recipients) is an attendee by first name."""
+    key = {w for w in t.words(event['title']) if w not in t.GENERIC_TITLE_WORDS}
+    titled, people = [], []
+    for section, who in (('must', 'person'), ('waitingYou', 'person'), ('review', 'person'), ('waiting', 'recipients')):
+        for c in board.get(section) or []:
+            if not isinstance(c, dict):
+                continue
+            names = [n for n in re.split(r',| and ', str(c.get(who) or '')) if n.strip()]
+            if key & set(t.words(c.get('subject'))):
+                titled.append(c)
+            elif any(first_name_in(n, event['attendees']) for n in names):
+                people.append(c)
+    return titled + people
+
+
+# the sub-agent sometimes sends its working notes with the entry, they are no part of the briefing
+NARRATION = re.compile(r"\bI['\u2019]m\b|\bI['\u2019]ll\b|\bI['\u2019]ve\b|\bI am\b|\bI will\b|\bI have the\b|\bI found\b|\bI read\b|\bI opened\b|"
+                       r"^(retrying|checking |reading |looking |let me |the profile is |the mail scan found|the mailbox (has|shows)|the meeting has no attendees|a direct attendee thread was found|"
+                       r"no decisions, alerts)", re.I)
+TIME_LINE = re.compile(r"^(?:[A-Za-z]+ \d{1,2},?(?: \d{4})?,?\s*)?\d{1,2}(?::\d{2})?\s*(?:[AP]M)?\s*(?:to|-)\s*\d{1,2}(?::\d{2})?\s*(?:[AP]M)?$|"
+                       r"^[A-Za-z]+ \d{1,2},? \d{4}$|^all day$", re.I)
+
+
+def entry_event(lines, events):
+    """(index of the heading line, event) for the first line that starts with an event title, longest title first."""
+    for n, line in enumerate(lines):
+        low = re.sub(r"^vip:\s*", '', re.sub(r"\s*\((vip)\)", '', line.strip(), flags=re.I), flags=re.I).lower()
+        for e in sorted(events, key=lambda e: -len(e['title'])):
+            title = e['title'].strip().lower()
+            rest = low[len(title):]
+            if low.startswith(title) and (rest == '' or rest.lstrip().startswith(('|', ','))):
+                return n, e
+    return None, None
+
+
+def heading(e, vip):
+    day = datetime.date.fromisoformat(e['start'][:10])
+    stamp = 'all day' if e['allDay'] else f"{e['start'][11:]} to {e['end'][11:]}"
+    return f"{e['title']}{' (VIP)' if vip else ''}, {day.strftime('%b')} {day.day} {stamp}"
+
+
+def meeting_lines(board, events):
+    """Clean each Meeting prep entry (blank lines and the sub-agent's working notes out), rebuild its heading from the calendar
+    (title, then date and time, so the card shows the title) and add the lines the calendar and the board can prove: Alert lines
+    (overlaps, back to back, nothing to prep), On the board lines (related cards) and Your promise lines (Mine rows promised to an
+    attendee). Lines added earlier are replaced, so the gate can run again. Unsummarized meetings get the same heading."""
+    m = board.get('meetings') if isinstance(board, dict) else None
+    if not isinstance(m, dict):
+        return
+    commits = (board.get('commitments') or {}) if isinstance(board.get('commitments'), dict) else {}
+    for key in ('entries', 'unsummarized'):
+        entries = m.get(key)
+        if not isinstance(entries, list):
+            continue
+        for i, entry in enumerate(entries):
+            lines = [x.strip() for x in str(entry).split('\n') if x.strip() and not x.strip().startswith(MEETING_MARKS) and not NARRATION.match(x.strip())]
+            n, ev = entry_event(lines, events) if events else (None, None)
+            if ev is None:
+                entries[i] = '\n'.join(lines)
+                continue
+            vip = '(vip)' in lines[n].lower() or lines[n].lower().startswith('vip:')
+            body = [x for k, x in enumerate(lines) if k != n and not TIME_LINE.match(x)]
+            if key == 'unsummarized':
+                entries[i] = heading(ev, vip)
+                continue
+            cards = related_cards(board, ev)
+            promises = [r for r in commits.get('mine') or [] if isinstance(r, dict) and first_name_in(r.get('who'), ev['attendees'])]
+            add = [f"Alert: overlaps {o['title']} ({o['start'][11:]} to {o['end'][11:]})" for o in t.clashes(ev, events)]
+            add += [f"Alert: back to back with {o['title']}" for o in t.back_to_back(ev, events) if o not in t.clashes(ev, events)]
+            add += [f"On the board: {c.get('subject') or ''} ({c.get('person') or c.get('recipients') or ''}), due {c.get('due') or 'No due date'}"
+                    for c in cards[:3]]
+            add += [f"Your promise: {r.get('what') or ''}, due {r.get('due') or 'No due date'}" for r in promises[:2]]
+            weak = [x for x in body if re.match(r'(high|medium|low)\b', x, re.I) or re.search(r', (high|medium|low) confidence', x, re.I)]
+            if not cards and not promises and (not weak or all(x.lower().startswith('low') or ', low confidence' in x.lower() for x in weak)) and not ev['allDay']:
+                add.append('Alert: nothing to prep, ' + ('only weak matches' if weak else 'no related mail or open item'))
+            links = [x for x in body if x.lower().startswith('link:')]
+            body = [x for x in body if not x.lower().startswith('link:')]
+            entries[i] = '\n'.join([heading(ev, vip)] + body + add + links)
+
+
 def promise_labels(result, board):
     """The sent lines (W labels) whose promise is on a Mine row. They need no other reason. An inbound line in the same thread still
     needs a card or a reason, because a thread can hold an ask as well as a promise."""
@@ -395,7 +522,8 @@ def main():
             print(f'{label}|{t.clean(subject)}')
         print('Move each of these cards from waitingYou to must in board.json (a card due today or overdue is Must do today), then run the gate again.')
         return 1
-    dues = due_gaps(result, board)
+    events, cal_files = t.load_events()
+    dues = due_gaps(result, board) + meeting_due_gaps(result, board, events)
     if dues:
         print(f'due dates need work on {len(dues)} rows')
         for label, subject in dues:
@@ -418,8 +546,10 @@ def main():
         print('Write one commitment row per promise with the cid of its thread, or if the promise was kept or withdrawn later in the thread '
               'say so in classified.json as "KEPT: <words>" for that label, or "NOPROMISE: <words>" when the line holds no real promise, then run the gate again.')
         return 1
+    meeting_lines(board, events)
     write_excluded(os.environ.get('BOARD_GATE_BOARD', BOARD), board, excluded(result, cids, classified, commit_cids))
-    print(f'ok {total} of {total} rows accounted')
+    folders = sorted({os.path.dirname(f) for f in cal_files})
+    print(f"ok {total} of {total} rows accounted, calendar {len(events)} events from {len(cal_files)} files in {', '.join(folders) or 'no folder'}")
     return 0
 
 

@@ -437,5 +437,64 @@ class FullTextTests(unittest.TestCase):
             self.assertEqual(t.load_bodies(p), {'I1': 'text'})
 
 
+def event(subject, start, end, attendees=(), all_day=False, show='busy', cancelled=False):
+    return {'subject': subject, 'start': {'dateTime': start + ':00.0000000', 'timeZone': 'Asia/Kolkata'},
+            'end': {'dateTime': end + ':00.0000000', 'timeZone': 'Asia/Kolkata'}, 'isAllDay': all_day, 'isCancelled': cancelled,
+            'showAs': show, 'attendees': [{'name': a, 'address': a} for a in attendees],
+            'webLink': 'https://outlook.office365.com/owa/?itemid=x&path=/calendar/item'}
+
+
+CALENDAR = [event('Project Falcon kickoff', '2026-12-03T09:00', '2026-12-03T10:00', ['alice.morgan.test@yopmail.com', 'bob.singh.test@yopmail.com']),
+            event('Client call', '2026-12-03T10:00', '2026-12-03T11:00', ['dana.whitfield.test@yopmail.com']),
+            event('Internal sync', '2026-12-03T10:00', '2026-12-03T11:00'),
+            event('Design review', '2026-12-03T14:00', '2026-12-03T15:00'),
+            event('Design review - mobile', '2026-12-04T11:00', '2026-12-04T12:00'),
+            event('Offsite day', '2026-12-07T00:00', '2026-12-08T00:00', all_day=True, show='free'),
+            event('All-hands', '2026-12-07T15:00', '2026-12-07T16:00'),
+            event('Canceled: Project discussion', '2026-12-04T09:00', '2026-12-04T10:00', cancelled=True)]
+
+
+def calendar_file(directory, name='2fbe9c5f.json', events=None):
+    path = os.path.join(directory, name)
+    with open(path, 'w', encoding='utf-8') as fh:
+        json.dump({'result': {'value': CALENDAR if events is None else events, 'nextPageToken': None}}, fh)
+    return os.path.join(directory, '*.json')
+
+
+class MeetingTests(unittest.TestCase):
+    def test_meeting_phrases(self):
+        cases = {'Can you finish the deck before the client call?': ['client call'], 'Send the mockups ahead of the design review.': ['design review'],
+                 "Present the results at Monday's all-hands.": ['all-hands'], 'Please send it for review.': [], 'Confirm before the sync.': ['sync'],
+                 'Add risks to the Project Falcon kickoff agenda.': []}
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(t.meeting_phrases(text), want)
+
+    def test_events_are_found_by_shape_and_cancelled_ones_dropped(self):
+        with tempfile.TemporaryDirectory() as d:
+            events, files = t.load_events([calendar_file(d)])
+        self.assertEqual(len(files), 1)
+        self.assertEqual([e['title'] for e in events][:3], ['Project Falcon kickoff', 'Client call', 'Internal sync'])
+        self.assertNotIn('Canceled: Project discussion', [e['title'] for e in events])
+        self.assertEqual(events[1]['attendees'], ['dana.whitfield.test@yopmail.com'])
+        self.assertTrue(next(e for e in events if e['title'] == 'Offsite day')['allDay'])
+
+    def test_mail_files_hold_no_events(self):
+        with tempfile.TemporaryDirectory() as d:
+            mail_file(d, 'OUTLOOK_LIST_MESSAGES_1.json', [inbound('A', '2026-11-04T09:00:00Z')])
+            self.assertEqual(t.load_events([os.path.join(d, '*.json')]), ([], []))
+
+    def test_matching_clashes_and_back_to_back(self):
+        with tempfile.TemporaryDirectory() as d:
+            events, _ = t.load_events([calendar_file(d)])
+        title = {e['title']: e for e in events}
+        self.assertEqual([e['title'] for e in t.match_meetings('design review', events)], ['Design review', 'Design review - mobile'])
+        self.assertEqual([e['title'] for e in t.match_meetings('all-hands', events)], ['All-hands'])
+        self.assertEqual(t.match_meetings('vendor review', events), [])
+        self.assertEqual([e['title'] for e in t.clashes(title['Client call'], events)], ['Internal sync'])
+        self.assertEqual([e['title'] for e in t.back_to_back(title['Project Falcon kickoff'], events)], ['Client call', 'Internal sync'])
+        self.assertEqual(t.clashes(title['Offsite day'], events), [])
+
+
 if __name__ == '__main__':
     unittest.main()
