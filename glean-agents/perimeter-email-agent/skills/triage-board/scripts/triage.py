@@ -20,7 +20,8 @@ MAIL_GLOB = '/home/user/tool_output/OUTLOOK_LIST_MESSAGES_*/OUTLOOK_LIST_MESSAGE
 BODIES = '/home/user/output/bodies.json'
 BRIEF_PREFIXES = ('daily brief:', 'weekly brief:')
 AUTO_SENDER = re.compile(r'no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|notifications?@|newsletter|updates?(@|$)|[a-z]updates@')
-AUTO_SUBJECT = ('automatic reply', 'automatic response', 'autoreply', 'out of office', 'undeliverable', 'delivery status notification')
+AUTO_SUBJECT = ('automatic reply', 'automatic response', 'autoreply', 'out of office', 'undeliverable', 'delivery status notification',
+                'automatische antwort', 'r\u00e9ponse automatique', 'respuesta autom\u00e1tica', 'mail delivery failed', 'delivery failure')
 
 
 def is_automated(sender, subject):
@@ -434,7 +435,8 @@ def triage(mail, today=None, read_days=7, bodies=None):
             'to': addresses(newest, 'toRecipients'),
             'cc': addresses(newest, 'ccRecipients'),
             'sent': when(newest),
-            'repliesAfter': [{'from': address(m.get('from')), 'received': when(m), 'ack': is_ack(m.get('bodyPreview'))} for m in later],
+            'repliesAfter': [{'from': address(m.get('from')), 'received': when(m), 'ack': is_ack(m.get('bodyPreview')),
+                              'auto': is_automated(address(m.get('from')), m.get('subject'))} for m in later],
             'link': https(newest.get('webLink')),
             'promises': promise_sentences(newest.get('bodyPreview')),
             'asks': asks_something(newest.get('bodyPreview')),
@@ -493,7 +495,7 @@ def render(result, files):
             f"msgs {r['count']}", r['importance'], 'flag' if r['flag'] else 'noflag',
             'sentafter' if r['sentAfter'] else 'nosent', f'cats {clean(cats)}', f'same {same}', 'auto' if r['auto'] else 'human', f"age {r['ageDays']}d", 'old' if r['old'] else 'new', 'cut' if r['previewCut'] and not r.get('readFull') else 'full', 'ask' if r['asks'] else 'noask', 'dated' if r['dated'] else 'nodate', f"promises {len(r['promises'])}", f"cid {r['cid']}"]))
     for i, r in enumerate(awaiting, 1):
-        replies = ','.join(f"{x['from'] or '-'}@{x['received']}{' ack' if x.get('ack') else ''}" for x in r['repliesAfter']) or '-'
+        replies = ','.join(f"{x['from'] or '-'}@{x['received']}{' auto' if x.get('auto') else ' ack' if x.get('ack') else ''}" for x in r['repliesAfter']) or '-'
         lines.append('|'.join([
             f'W{i}', r['sent'], f"to {','.join(r['to']) or '-'}", f"cc {','.join(r['cc']) or '-'}", clean(r['subject']),
             f'replies {replies}', 'ask' if r['asks'] else 'noask', f"promises {len(r['promises'])}", f"cid {r['cid']}"]))

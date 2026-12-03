@@ -175,7 +175,7 @@ class TriageTests(unittest.TestCase):
         rows = {r['cid']: r for r in out['awaiting']}
         self.assertEqual(rows['W1']['to'], ['b@x.com', 'c@x.com'])
         self.assertEqual(rows['W1']['repliesAfter'], [])
-        self.assertEqual(rows['W2']['repliesAfter'], [{'from': 'd@x.com', 'received': '2026-11-04T11:00:00Z', 'ack': False}])
+        self.assertEqual(rows['W2']['repliesAfter'], [{'from': 'd@x.com', 'received': '2026-11-04T11:00:00Z', 'ack': False, 'auto': False}])
 
     def test_reports_facts_only_automatic_reply_stays_listed(self):
         out = t.triage([sent('W1', '2026-11-04T10:00:00Z'),
@@ -424,6 +424,14 @@ class GapFixTests(unittest.TestCase):
         self.assertFalse(t.is_ack('Thanks, approved.\nAlice'))
         self.assertFalse(t.is_ack('Thanks, done. Bob'))
         self.assertTrue(t.is_ack('Thanks, noted.\nAlice'))
+
+
+class AutoReplyTests(unittest.TestCase):
+    def test_automatic_replies_in_other_languages_are_automated(self):
+        self.assertTrue(t.is_automated('alice@x.com', 'Automatische Antwort: Budget'))
+        self.assertTrue(t.is_automated('bob@x.com', 'R\u00e9ponse automatique : Budget question'))
+        self.assertTrue(t.is_automated('system@x.com', 'Undeliverable: Delivery confirmation request'))
+        self.assertFalse(t.is_automated('alice@x.com', 'Re: Delivery confirmation request'))
 
 
 class FullTextTests(unittest.TestCase):

@@ -241,6 +241,18 @@ class HiddenSections(unittest.TestCase):
         self.assertIn('Must do today', html)
 
 
+class AnsweredRequests(unittest.TestCase):
+    def test_a_sent_request_with_nobody_left_waiting_moves_to_left_out(self):
+        done = dict(recipients='Alice Morgan', subject='Delivery confirmation request', daysWaiting=0, asked='Confirm the date.', sent='Dec 3',
+                    staleness='Recent', followUp='Not yet.', responses='Replied: Alice Morgan. Waiting: none.')
+        proc, html, summary = run_email(board(mode='morning', waiting=[done] + board()['waiting']))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(summary['sections']['waiting'], 1)
+        body, left = html.split('Left out of this brief', 1)
+        self.assertNotIn('Delivery confirmation request', body)
+        self.assertIn('Delivery confirmation request', left)
+
+
 class LeftOut(unittest.TestCase):
     def test_the_left_out_list_is_shown_with_subjects_reasons_and_outlook_links(self):
         proc, html, summary = run_email(board(must=[card(link='')], review=[], waiting=[],

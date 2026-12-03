@@ -69,7 +69,7 @@ NEGATORS = {'no', 'not', 'without', 'nothing', 'any', 'never'}
 REQUEST_NOTE = ' (this reason names a request or an ask, so the row needs a card)'
 CODE_NOTE = ' (start the reason with a code: ACK, INFO, DUP, REPLIED or LATER, then a colon)'
 INBOUND_ASK_NOTE = ' (this mail asks you for something, it needs a card, or NOASK: <words> when nothing is really asked of you)'
-SENT_ASK_NOTE = ' (this sent mail asks for something and has no reply yet, it needs a Waiting on others card, or NOASK: <words> when nothing is really asked)'
+SENT_ASK_NOTE = ' (this sent mail asks for something and has no real reply yet (an out of office or delivery failure is not one), it needs a Waiting on others card, or NOASK: <words> when nothing is really asked)'
 CUT_NOTE = ' (the preview was cut off, read the full message with Get email message and save its text in bodies.json under this label, then run the gate again)'
 
 
@@ -112,15 +112,15 @@ def code_problem(row, reason, scoped=False):
         return ' (DUP needs the same subject from the same sender, a different person asking is its own ask and needs a card)'
     if code == 'REPLIED' and not (row.get('sentAfter') or row.get('repliesAfter')):
         return ' (REPLIED needs a sent message after the newest mail, this row has none)'
-    if code == 'REPLIED' and 'repliesAfter' in row and row.get('asks') and row['repliesAfter'] and all(r.get('ack') for r in row['repliesAfter']):
-        return ' (the only replies acknowledge, an acknowledgement does not close a request, give it a Waiting on others card)'
+    if code == 'REPLIED' and 'repliesAfter' in row and row.get('asks') and row['repliesAfter'] and all(r.get('ack') or r.get('auto') for r in row['repliesAfter']):
+        return ' (the only replies acknowledge or are automatic (out of office, delivery failure), they do not close a request, give it a Waiting on others card)'
     if code in PROMISE_CODES and not row.get('promises'):
         return ' (KEPT and NOPROMISE are only for a line with promises, give this line a card or another code)'
     if code in ('ACK', 'INFO') and row.get('asks'):
         if 'from' in row:
             if row.get('direct', True) and not row.get('sentAfter'):
                 return INBOUND_ASK_NOTE
-        elif not row.get('repliesAfter') or all(r.get('ack') for r in row['repliesAfter']):
+        elif not row.get('repliesAfter') or all(r.get('ack') or r.get('auto') for r in row['repliesAfter']):
             return SENT_ASK_NOTE
     if code in ('INFO',) + PROMISE_CODES and row.get('previewCut') and not row.get('readFull'):
         return CUT_NOTE
@@ -152,7 +152,8 @@ def missing(result, cids, classified, scoped=False, accounted=frozenset()):
 
 def automated_cards(result, cids):
     """[(label, subject)] of cards written for automated mail (no-reply sender, newsletter, automatic reply). Such rows are noise, never a card."""
-    return [(label, row['subject']) for label, row in labelled(result) if row.get('auto') and row['cid'] in cids]
+    sent = {r['cid'] for r in result.get('awaiting') or []}  # an out of office or bounce in a sent request's thread: the card is the request
+    return [(label, row['subject']) for label, row in labelled(result) if row.get('auto') and row['cid'] in cids and row['cid'] not in sent]
 
 
 def commitment_counts(board):

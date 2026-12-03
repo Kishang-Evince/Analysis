@@ -249,6 +249,10 @@ def build_ctx(data):
         left_out(data, [c for c in lists['must'] if c not in late] + [c for c in lists['waiting'] if c not in stale], 'not overdue yet, shown in the morning brief')
         lists = dict(lists, must=late, waiting=stale, waitingYou=[], review=[])
         commit_rows, meet = {'mine': [], 'others': []}, None
+    answered = [c for c in lists['waiting'] if re.search(r'\bwaiting:\s*none\b', co.text(c.get('responses')), re.I)]
+    if answered:  # every recipient replied, the request is closed (Step 2B), never a Waiting on others card
+        left_out(data, answered, 'every recipient replied')
+        lists = dict(lists, waiting=[c for c in lists['waiting'] if c not in answered])
     hide = set(data.get('hide') or []) if isinstance(data.get('hide'), list) else set()
     for k in ('waitingYou', 'waiting', 'review'):  # a SHOW_ setting of no, Must do is never hidden
         if k in hide:

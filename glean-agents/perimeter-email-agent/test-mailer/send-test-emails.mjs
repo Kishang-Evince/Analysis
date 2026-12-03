@@ -3691,7 +3691,8 @@ export function buildMessage(scenario, ctx) {
     to: { to: [receiver] },
     cc: { to: [other], cc: [receiver] },
     bcc: { to: [other], bcc: [receiver] },
-    'to-multi': { to: unique([receiver, other, account.from]) },
+    // with --other the sender's own address stays out, so a reply-all never lands in a persona mailbox
+    'to-multi': { to: unique([receiver, other, ...(config.otherRecipient ? [] : [account.from])]) },
   }[scenario.recipients];
 
   const messageId = `<${runId}.${slug(scenario.id)}@mailer.test>`;

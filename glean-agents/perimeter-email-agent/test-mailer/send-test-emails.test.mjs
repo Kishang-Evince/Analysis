@@ -262,7 +262,8 @@ describe('buildMessage', () => {
     assert.deepEqual(bcc.to, ['o@x.co']);
     assert.deepEqual(bcc.bcc, ['user@company.test']);
     const multi = build(scenario({ recipients: 'to-multi' }), { config: { ...config, otherRecipient: 'o@x.co' } });
-    assert.deepEqual(multi.to, ['user@company.test', 'o@x.co', 'sender@company.test']);
+    assert.deepEqual(multi.to, ['user@company.test', 'o@x.co']);
+    assert.deepEqual(build(scenario({ recipients: 'to-multi' }), { config }).to, ['user@company.test', 'sender@company.test']);
     const multiSelf = build(scenario({ recipients: 'to-multi' }));
     assert.deepEqual(multiSelf.to, ['user@company.test', 'sender@company.test']);
   });

@@ -314,7 +314,7 @@ class RoundTwoTests(unittest.TestCase):
 
 
 class SentAskGateTests(unittest.TestCase):
-    NOTE = ' (this sent mail asks for something and has no reply yet, it needs a Waiting on others card, or NOASK: <words> when nothing is really asked)'
+    NOTE = g.SENT_ASK_NOTE
 
     def test_info_on_an_unanswered_sent_ask_is_refused(self):
         res = result_of(promise_sent('V', 'Vendor quote', 'Can you send the vendor quote by Thursday?'))
@@ -779,3 +779,22 @@ class PrepLineTests(unittest.TestCase):
         self.assertEqual(g.prep_line('The mailbox search returned one inbox continuation page. I\u2019m exhausting the inbox page before selecting threads.'), '')
         self.assertEqual(g.prep_line('The inbox has more than one page, so I\u2019m continuing the required pagination before matching threads.'), '')
         self.assertEqual(g.prep_line('Open: Attendance decision not available.'), 'Open: Attendance decision not available.')
+
+
+class AutomaticReplyTests(unittest.TestCase):
+    def test_an_out_of_office_or_bounce_never_answers_a_sent_request(self):
+        row = {'cid': 'W', 'subject': 'Delivery confirmation request', 'to': ['a@x.com'], 'asks': True,
+               'repliesAfter': [{'from': 'a@x.com', 'received': '2026-12-03T11:00:00Z', 'ack': False, 'auto': True}]}
+        self.assertEqual(g.code_problem(row, 'INFO: delivery failure leaves no live response path'), g.SENT_ASK_NOTE)
+        self.assertIn('acknowledge', g.code_problem(row, 'REPLIED: answered'))
+        row['repliesAfter'].append({'from': 'a@x.com', 'received': '2026-12-03T12:00:00Z', 'ack': False, 'auto': False})
+        self.assertEqual(g.code_problem(row, 'REPLIED: Alice confirmed the date'), '')
+
+
+class AutomatedReplyCardTests(unittest.TestCase):
+    def test_a_waiting_card_is_not_noise_when_its_thread_holds_an_automatic_reply(self):
+        result = {'conversations': [{'cid': 'C1', 'subject': 'Automatic reply: Delivery confirmation', 'from': 'a@x.com', 'auto': True},
+                              {'cid': 'C2', 'subject': 'Weekly newsletter', 'from': 'news@x.com', 'auto': True}],
+                  'awaiting': [{'cid': 'C1', 'subject': 'Delivery confirmation', 'to': ['a@x.com']}]}
+        self.assertEqual(g.automated_cards(result, {'C1'}), [])
+        self.assertEqual([s for _, s in g.automated_cards(result, {'C1', 'C2'})], ['Weekly newsletter'])
