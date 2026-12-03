@@ -175,7 +175,7 @@ class TriageTests(unittest.TestCase):
         rows = {r['cid']: r for r in out['awaiting']}
         self.assertEqual(rows['W1']['to'], ['b@x.com', 'c@x.com'])
         self.assertEqual(rows['W1']['repliesAfter'], [])
-        self.assertEqual(rows['W2']['repliesAfter'], [{'from': 'd@x.com', 'received': '2026-11-04T11:00:00Z'}])
+        self.assertEqual(rows['W2']['repliesAfter'], [{'from': 'd@x.com', 'received': '2026-11-04T11:00:00Z', 'ack': False}])
 
     def test_reports_facts_only_automatic_reply_stays_listed(self):
         out = t.triage([sent('W1', '2026-11-04T10:00:00Z'),
@@ -407,6 +407,23 @@ class DateWordTests(unittest.TestCase):
         for text in ['Please approve PO 4471.', 'Details are in the attached sheet.', 'Can you review the draft?', 'We met yesterday about Q1.']:
             with self.subTest(text=text):
                 self.assertFalse(t.has_date(text))
+
+
+class GapFixTests(unittest.TestCase):
+    def test_a_hint_ask_counts(self):
+        self.assertTrue(t.asks_something('I think the design still needs another pass. The API team is waiting on the mockups.'))
+        self.assertTrue(t.asks_something('The launch is blocked on your sign-off.'))
+
+    def test_a_past_mention_is_no_due_date(self):
+        self.assertFalse(t.has_date('The migration finished on Sunday with no customer impact.'))
+        self.assertFalse(t.has_date('We met last Monday about the budget.'))
+        self.assertTrue(t.has_date('Please send it by Friday.'))
+        self.assertTrue(t.has_date('The review was moved, it is now due Friday.'))
+
+    def test_an_answer_word_beats_thanks(self):
+        self.assertFalse(t.is_ack('Thanks, approved.\nAlice'))
+        self.assertFalse(t.is_ack('Thanks, done. Bob'))
+        self.assertTrue(t.is_ack('Thanks, noted.\nAlice'))
 
 
 class FullTextTests(unittest.TestCase):

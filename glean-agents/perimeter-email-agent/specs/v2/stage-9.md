@@ -339,7 +339,7 @@ Skip this step when CREATE_DRAFTS is no. Otherwise run it exactly as the section
 
 Step 8F: Meeting Prep
 
-Run it after Step 8E. Skip this step in an end-of-day run or when INCLUDE_CALENDAR is no. Otherwise call Outlook Get calendar view for today and the next business day. Skip cancelled and declined meetings, every other event counts as a meeting, with or without attendees. Take at most 5 meetings in start-time order (VIP ignored), list the rest in that order with title and time only. For each of the 5, call the meeting-prep sub-agent once, giving the meeting title, start, end, attendees and all-day flag, and the VIP entries from Step 3F if any. If a call fails, list that meeting without a summary and continue.
+Run it after Step 8E. Skip this step in an end-of-day run or when INCLUDE_CALENDAR is no. Otherwise call Outlook Get calendar view for today and the next business day. Skip cancelled and declined meetings, every other event counts as a meeting, with or without attendees. Take at most 8 meetings in start-time order (VIP ignored), list the rest in that order with title and time only. For each of the 8, call the meeting-prep sub-agent once, giving the meeting title, start, end, attendees and all-day flag, and the VIP entries from Step 3F if any. If a call fails, list that meeting without a summary and continue.
 
 Step 9: Present the Action Board
 

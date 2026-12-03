@@ -302,7 +302,7 @@ def gate_refusal(board_path):
     if not os.path.isfile(gate):
         return ''
     try:
-        proc = subprocess.run([sys.executable, gate], capture_output=True, text=True, timeout=60, env=dict(os.environ, BOARD_GATE_BOARD=board_path))
+        proc = subprocess.run([sys.executable, gate], capture_output=True, text=True, timeout=300, env=dict(os.environ, BOARD_GATE_BOARD=board_path))
     except (OSError, subprocess.SubprocessError):
         return ''
     return proc.stdout.strip() if proc.returncode == 1 else ''
@@ -344,7 +344,12 @@ def main(argv):
             data = json.load(f)
         if isinstance(data, dict) and not co.text(data.get('asOf')).strip():
             data['asOf'] = co.today_str()
-        data = co.order_cards(co.mark_vip_topics(data))
+        if isinstance(data, dict) and data.get('gate') == 'refused':
+            # the completeness gate refused this board: never draw or mail it, the agent must fix the rows and run the gate again
+            print('The board check refused this board, so it was not drawn and must not be sent:')
+            print(co.text(data.get('gateRefusal')))
+            return 3
+        data = co.order_cards(co.mark_vip_topics(co.join_people(data)))
         if mode == 'chat' and not op and isinstance(data, dict) and co.greeting_cards(data):
             for key, subject in co.greeting_cards(data):
                 print(f'ask is a greeting|{key}|{subject}')

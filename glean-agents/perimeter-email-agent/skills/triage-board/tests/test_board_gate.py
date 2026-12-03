@@ -634,7 +634,7 @@ class MeetingGateTests(unittest.TestCase):
         self.assertIn('On the board: Client call deck (Dana Whitfield (VP)), due Dec 3, 2026 (Thu)', client)
         self.assertIn('Your promise: Send the revised forecast to Dana, due Dec 4, 2026 (Fri)', client)
         self.assertEqual(client.count('Alert: overlaps'), 1)
-        self.assertIn('Alert: nothing to prep, only weak matches', sync)
+        self.assertIn('Alert: nothing to prep, no related mail or open item', sync)
         self.assertIn('On the board: Design review mockups', design)
         self.assertTrue(design.startswith('Design review, Dec 3 14:00 to 15:00\nNo related email found'))
 
@@ -672,4 +672,90 @@ class MeetingShapeTests(unittest.TestCase):
         self.assertNotIn('December 3, 2026', client)
         self.assertTrue(falcon.startswith('Project Falcon kickoff (VIP), Dec 3 09:00 to 10:00\nNo related email found'))
         self.assertNotIn('9:00 AM to 10:00 AM', falcon)
-        self.assertIn('Alert: nothing to prep, only weak matches', sync)
+        self.assertIn('Alert: nothing to prep, no related mail or open item', sync)
+
+
+class VerdictTests(unittest.TestCase):
+    def run_gate(self, classified):
+        d = tempfile.mkdtemp()
+        mail_file(d, 'OUTLOOK_LIST_MESSAGES_1.json', [inbound('A', '2026-11-04T10:00:00Z', subject='Audit evidence')])
+        board, cls = os.path.join(d, 'board.json'), os.path.join(d, 'classified.json')
+        with open(board, 'w') as f:
+            json.dump({'must': []}, f)
+        with open(cls, 'w') as f:
+            json.dump(classified, f)
+        env = dict(os.environ, TRIAGE_MAIL_GLOB=os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json'), BOARD_GATE_BOARD=board, BOARD_GATE_CLASSIFIED=cls,
+                   TRIAGE_CAL_GLOBS=os.path.join(d, 'none_*.json'))
+        proc = subprocess.run([sys.executable, os.path.join(SCRIPTS, 'board_gate.py')], capture_output=True, text=True, env=env)
+        with open(board) as f:
+            return proc.returncode, json.load(f)
+
+    def test_a_refusal_marks_the_board_refused_with_its_text(self):
+        code, board = self.run_gate({})
+        self.assertEqual((code, board['gate']), (1, 'refused'))
+        self.assertIn('missing 1 of 1 rows', board['gateRefusal'])
+
+    def test_a_pass_marks_the_board_ok_and_drops_an_old_refusal(self):
+        code, board = self.run_gate({'I1': 'INFO: audit status note, nothing asked'})
+        self.assertEqual((code, board['gate']), (0, 'ok'))
+        self.assertNotIn('gateRefusal', board)
+
+
+class AckReplyTests(unittest.TestCase):
+    def rows(self, reply):
+        req = promise_sent('D', 'Delivery confirmation request [E21-01]', 'Can you confirm the delivery date?', when='2026-11-04T09:00:00Z')
+        rep = promise_in('D', 'Re: Delivery confirmation request [E21-01]', reply, when='2026-11-04T11:00:00Z')
+        return result_of(req, rep)
+
+    def test_an_acknowledgement_does_not_close_a_sent_request(self):
+        res = self.rows("Received, I'll look at it. On it, will check.\nAlice")
+        w = res['awaiting'][0]
+        self.assertTrue(w['repliesAfter'][0]['ack'])
+        self.assertIn('Waiting on others card', g.code_problem(w, 'REPLIED: Alice replied to the request'))
+        self.assertEqual(g.code_problem(w, 'INFO: Alice acknowledged the request'), g.SENT_ASK_NOTE)
+
+    def test_an_answer_closes_it(self):
+        w = self.rows('Delivery is next Tuesday.\nAlice')['awaiting'][0]
+        self.assertFalse(w['repliesAfter'][0]['ack'])
+        self.assertEqual(g.code_problem(w, 'REPLIED: delivery date answered by Alice'), '')
+
+    def test_a_sent_row_is_in_commitments_only_for_its_own_promise(self):
+        res = self.rows("Received, I'll look at it. On it, will check.\nAlice")
+        board = {'commitments': {'others': [{'cid': 'D', 'who': 'Alice Morgan', 'what': 'Look at the delivery date'}], 'mine': []}}
+        rows = g.excluded(res, set(), {'W1': 'INFO: placeholder reason here'}, g.promise_cids(res, board))
+        self.assertNotIn('COMMIT', [r['code'] for r in rows if r['subject'].startswith('Delivery confirmation')])
+
+
+class MeetingDateConflictTests(unittest.TestCase):
+    def test_a_meeting_date_is_not_called_invented(self):
+        d = tempfile.mkdtemp()
+        events, _ = t.load_events([calendar_file(d)])
+        res = result_of(promise_in('C', 'Client call deck', 'Hi Kishan, can you finish the pricing deck before the client call? Dana'))
+        board = {'waitingYou': [{'cid': 'C', 'subject': 'Client call deck', 'due': 'Dec 3, 2026 (Thu), 10:00 AM'}]}
+        self.assertEqual(g.due_gaps(res, board), [])
+        self.assertEqual(g.meeting_due_gaps(res, board, events), [])
+
+
+class InviteLinkTests(unittest.TestCase):
+    def test_low_confidence_links_to_other_meeting_invites_are_dropped(self):
+        d = tempfile.mkdtemp()
+        events, _ = t.load_events([calendar_file(d)])
+        board = {'meetings': {'entries': ['Internal sync\nLow confidence, Client call: Teams invite sent to Dana. No decisions stated.\n'
+                                          'Low confidence | Project Falcon kickoff\nTeams kickoff invite is in place for Alice and Bob.\nHigh: budget numbers thread open'],
+                              'unsummarized': []}}
+        g.meeting_lines(board, events)
+        entry = board['meetings']['entries'][0]
+        self.assertNotIn('Client call', entry.split('Alert')[0])
+        self.assertNotIn('Teams kickoff invite', entry)
+        self.assertIn('High: budget numbers thread open', entry)
+
+
+class FullNameLinkTests(unittest.TestCase):
+    def test_a_first_name_alone_never_links_but_an_address_or_full_name_does(self):
+        self.assertFalse(g.full_name_in('Alice', ['alice.morgan.test@yopmail.com']))
+        self.assertTrue(g.full_name_in('Alice Morgan (VP)', ['alice.morgan.test@yopmail.com']))
+        self.assertFalse(g.full_name_in('Alice Chen', ['alice.morgan.test@yopmail.com']))
+        ev = {'title': 'Weekly sync', 'attendees': ['ravi.shah@corp.com']}
+        board = {'waitingYou': [{'cid': 'R', 'person': 'Ravi', 'subject': 'Numbers'}]}
+        self.assertEqual(len(g.related_cards(board, ev, {'R': {'ravi.shah@corp.com'}})), 1)
+        self.assertEqual(g.related_cards(board, ev, {}), [])

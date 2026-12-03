@@ -291,5 +291,13 @@ class CardOrderTests(unittest.TestCase):
         self.assertEqual(co.order_cards(data)['must'][1], 'oops')
 
 
+class JoinPeopleTests(unittest.TestCase):
+    def test_a_list_of_names_becomes_plain_text(self):
+        data = {'waiting': [{'recipients': ['Alice Morgan', 'Bob Singh']}], 'must': [{'person': 'Dana'}]}
+        out = co.join_people(data)
+        self.assertEqual(out['waiting'][0]['recipients'], 'Alice Morgan, Bob Singh')
+        self.assertEqual(out['must'][0]['person'], 'Dana')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -171,6 +171,7 @@ ASK_KINDS = {
                r"|finali[sz]e|decide|look over|take a look)(?=\s)",  # a following space keeps "Sign-off request" and "Review:" out
     'feedback': r"\b(your|any) (thoughts|feedback|input|insights|comments|views) on\b|\blet me know\b|\bget back to me\b|\bkeep me posted\b"
                 r"|\blooking forward to your (reply|thoughts|feedback|response)\b|\bwhen you (have|get) a (chance|moment|minute)\b|\bat your earliest convenience\b|\bjust checking in\b",
+    'hint': r"\b(?:waiting on|waiting for|blocked on|blocked by|depends on you|still need|is holding up|are holding up)\b",
     'other language': r"\b(bitte|kannst du|k(ö|oe)nnten Sie|k(ö|oe)nnen Sie|pouvez-vous|pourriez-vous|merci de|por favor|podr(í|i)as|puedes|potresti|per favore)\b",
 }
 ASKING = re.compile('|'.join(f'(?:{p})' for p in ASK_KINDS.values()), re.I)
@@ -207,9 +208,15 @@ DATE_WORDS = re.compile(
     r"|\b(montag|dienstag|mittwoch|donnerstag|freitag|lunes|martes|mi[eé]rcoles|jueves|viernes|lundi|mardi|mercredi|jeudi|vendredi)\b", re.I)
 
 
+# a sentence about something that already happened ("the migration finished on Sunday") names no due date
+PAST_EVENT = re.compile(r"\b(finished|completed|happened|went|took place|was held|were held|was|were|last|yesterday|ago|earlier this)\b", re.I)
+FUTURE_WORD = re.compile(r"\b(by|before|due|until|will|need|needs|please|can you|could you|deadline)\b", re.I)
+
+
 def has_date(text):
-    """True when the writer's own words name a due date or time (DATE_WORDS)."""
-    return bool(DATE_WORDS.search(own_text(text)))
+    """True when one sentence of the writer's own words names a due date or time (DATE_WORDS), leaving out sentences that only
+    report the past."""
+    return any(DATE_WORDS.search(x) and not (PAST_EVENT.search(x) and not FUTURE_WORD.search(x)) for x in sentences(own_text(text)))
 
 
 # a deadline tied to a meeting: "before the client call", "ahead of the design review", "for the all-hands", "at Monday's all-hands"
@@ -238,6 +245,16 @@ def meeting_phrases(text):
         if phrase not in out:
             out.append(phrase)
     return out
+
+
+WEAK_PREPOSITIONS = ('for', 'at', 'in', 'during', 'after')
+
+
+def weak_phrases(text):
+    """Meeting phrases led by for, at, in, during or after ("travel spend for the budget review"). They name a purpose as often as a
+    deadline, so they only count when the calendar holds a matching meeting."""
+    return [' '.join(m.group(3).lower().split()) for m in MEET_PHRASE.finditer(own_text(text))
+            if m.group(0).split()[0].lower() in WEAK_PREPOSITIONS]
 
 
 CAL_GLOBS = ('/home/user/tool_output/**/*.json', '/home/user/.tool_approval_results/*.json')
@@ -309,6 +326,27 @@ def back_to_back(e, events):
     return [o for o in events if o is not e and busy(e) and busy(o) and (o['start'] == e['end'] or o['end'] == e['start'])]
 
 
+# a reply that only acknowledges ("Received, I'll look at it", "Thanks, noted", "On it") does not answer or close a request
+ACK_ONLY = re.compile(r"^(?:hi|hello|thanks|thank you|received|noted|got it|ok(?:ay)?|sure|will do|on it|looking into it|acknowledged|will (?:check|look|revert|get back|review)"
+                      r"|i(?:'ll| will) (?:look|check|revert|get back|review)(?: (?:at|into|on))?(?: it| this| that)?(?: (?:soon|shortly|today|tomorrow|by \w+))?"
+                      r")\b", re.I)
+
+
+ANSWER_WORD = re.compile(r"\b(approved|approve it|done|signed|attached|here is|here's|here are|confirmed|agreed|yes|no|sent|delivered|completed|works for me|looks good)\b", re.I)
+
+
+def is_ack(text):
+    """True when every sentence of the writer's own words only acknowledges, and there are at most three short sentences. A reply
+    with an answer word ("Thanks, approved") is an answer."""
+    if ANSWER_WORD.search(own_text(text)):
+        return False
+    parts = [x.strip(' ,!') for x in re.split(r'[.!\n]+', own_text(text)) if x.strip(' ,!')]
+    if len(parts) > 1 and re.fullmatch(r"[A-Z][a-z]+", parts[-1]):
+        parts = parts[:-1]  # a one-word signature such as Alice
+    parts = [x for x in parts if not re.fullmatch(r"(hi|hello|dear)\s+\w+,?", x, re.I)]
+    return bool(parts) and len(parts) <= 3 and all(ACK_ONLY.match(x) and len(x) <= 40 for x in parts)
+
+
 def sentences(text):
     return [s.strip() for s in re.split(r'(?<=[.!?])\s+|\n+', text) if s.strip()]
 
@@ -376,6 +414,7 @@ def triage(mail, today=None, read_days=7, bodies=None):
             'direct': not me or me in addresses(newest, 'toRecipients'),
             'dated': has_date(newest.get('bodyPreview')) or has_date(norm_subject(newest.get('subject'))),
             'meetPhrases': meeting_phrases(newest.get('bodyPreview')) or meeting_phrases(norm_subject(newest.get('subject'))),
+            'meetWeak': weak_phrases(newest.get('bodyPreview')) + weak_phrases(norm_subject(newest.get('subject'))),
         })
         rows[-1]['ageDays'] = age_days(when(newest), today)
         rows[-1]['old'] = not rows[-1]['unread'] and rows[-1]['ageDays'] > read_days
@@ -395,7 +434,7 @@ def triage(mail, today=None, read_days=7, bodies=None):
             'to': addresses(newest, 'toRecipients'),
             'cc': addresses(newest, 'ccRecipients'),
             'sent': when(newest),
-            'repliesAfter': [{'from': address(m.get('from')), 'received': when(m)} for m in later],
+            'repliesAfter': [{'from': address(m.get('from')), 'received': when(m), 'ack': is_ack(m.get('bodyPreview'))} for m in later],
             'link': https(newest.get('webLink')),
             'promises': promise_sentences(newest.get('bodyPreview')),
             'asks': asks_something(newest.get('bodyPreview')),
@@ -424,6 +463,7 @@ def apply_bodies(result, bodies):
                 r['asks'] = asks_something(plain(text)) or ('from' in r and asks_something(norm_subject(r['subject'])))
                 r['dated'] = has_date(plain(text)) or has_date(norm_subject(r['subject']))
                 r['meetPhrases'] = meeting_phrases(plain(text)) or meeting_phrases(norm_subject(r['subject']))
+                r['meetWeak'] = weak_phrases(plain(text)) + weak_phrases(norm_subject(r['subject']))
                 r['promises'] = promise_sentences(plain(text))
 
 
@@ -453,7 +493,7 @@ def render(result, files):
             f"msgs {r['count']}", r['importance'], 'flag' if r['flag'] else 'noflag',
             'sentafter' if r['sentAfter'] else 'nosent', f'cats {clean(cats)}', f'same {same}', 'auto' if r['auto'] else 'human', f"age {r['ageDays']}d", 'old' if r['old'] else 'new', 'cut' if r['previewCut'] and not r.get('readFull') else 'full', 'ask' if r['asks'] else 'noask', 'dated' if r['dated'] else 'nodate', f"promises {len(r['promises'])}", f"cid {r['cid']}"]))
     for i, r in enumerate(awaiting, 1):
-        replies = ','.join(f"{x['from'] or '-'}@{x['received']}" for x in r['repliesAfter']) or '-'
+        replies = ','.join(f"{x['from'] or '-'}@{x['received']}{' ack' if x.get('ack') else ''}" for x in r['repliesAfter']) or '-'
         lines.append('|'.join([
             f'W{i}', r['sent'], f"to {','.join(r['to']) or '-'}", f"cc {','.join(r['cc']) or '-'}", clean(r['subject']),
             f'replies {replies}', 'ask' if r['asks'] else 'noask', f"promises {len(r['promises'])}", f"cid {r['cid']}"]))

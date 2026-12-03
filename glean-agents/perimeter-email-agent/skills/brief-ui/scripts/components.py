@@ -274,6 +274,17 @@ def greeting_cards(data):
     return out
 
 
+def join_people(data):
+    """A person or recipients value written as a list becomes one plain text ("Alice Morgan, Bob Singh"), never a printed list."""
+    if not isinstance(data, dict):
+        return data
+    for key, who in (('must', 'person'), ('waitingYou', 'person'), ('review', 'person'), ('waiting', 'recipients')):
+        for c in data.get(key) or []:
+            if isinstance(c, dict) and isinstance(c.get(who), list):
+                c[who] = ', '.join(text(x) for x in c[who] if text(x).strip())
+    return data
+
+
 def mark_vip_topics(data):
     """Set vip on a card whose person (or recipients, for a sent request) holds a saved VIP entry as a whole word, and topic on a card
     whose subject or ask holds a saved TOPIC phrase. The saved list is the vipLine. VIP follows the list alone, a VIP mark the list does

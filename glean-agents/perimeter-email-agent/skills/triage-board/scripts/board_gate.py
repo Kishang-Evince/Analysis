@@ -9,7 +9,9 @@ a card in board.json (matched by cid), the category Brief: Ignored on the newest
 per missing row and exits 1. Exits 2 when board.json is missing. It judges nothing, it only finds rows that nobody looked at.
 Nothing is written or sent.
 """
+import contextlib
 import datetime
+import io
 import glob
 import re
 import json
@@ -110,13 +112,15 @@ def code_problem(row, reason, scoped=False):
         return ' (DUP needs the same subject from the same sender, a different person asking is its own ask and needs a card)'
     if code == 'REPLIED' and not (row.get('sentAfter') or row.get('repliesAfter')):
         return ' (REPLIED needs a sent message after the newest mail, this row has none)'
+    if code == 'REPLIED' and 'repliesAfter' in row and row.get('asks') and row['repliesAfter'] and all(r.get('ack') for r in row['repliesAfter']):
+        return ' (the only replies acknowledge, an acknowledgement does not close a request, give it a Waiting on others card)'
     if code in PROMISE_CODES and not row.get('promises'):
         return ' (KEPT and NOPROMISE are only for a line with promises, give this line a card or another code)'
     if code in ('ACK', 'INFO') and row.get('asks'):
         if 'from' in row:
             if row.get('direct', True) and not row.get('sentAfter'):
                 return INBOUND_ASK_NOTE
-        elif not row.get('repliesAfter'):
+        elif not row.get('repliesAfter') or all(r.get('ack') for r in row['repliesAfter']):
             return SENT_ASK_NOTE
     if code in ('INFO',) + PROMISE_CODES and row.get('previewCut') and not row.get('readFull'):
         return CUT_NOTE
@@ -278,7 +282,8 @@ def due_gaps(result, board):
             if 'dated' not in row:
                 continue
             kind, whole = due_kind(c.get('due')), not row.get('previewCut') or row.get('readFull')
-            if kind == 'date' and not row['dated'] and whole:
+            # a date taken from a matched meeting ("before the budget sync") is backed by the calendar, meeting_due_gaps checks it
+            if kind == 'date' and not row['dated'] and whole and not row.get('meetPhrases'):
                 gaps.append((label, f"{c.get('subject') or ''} (due {c.get('due')} but the mail names no date, write No due date)"))
             elif kind == 'none' and row['dated']:
                 gaps.append((label, f"{c.get('subject') or ''} (the mail names a due date or time, resolve it to a date or write No due date (tied to: the words))"))
@@ -320,6 +325,8 @@ def meeting_due_gaps(result, board, events):
             if not phrases or 'calendar off' in due.lower():
                 continue
             hits = t.match_meetings(phrases[0], events)
+            if not hits and phrases[0] in (row.get('meetWeak') or []):
+                continue  # "for the budget review" names a purpose unless the calendar has that meeting
             starts = sorted({e['start'] for e in hits})
             subject = c.get('subject') or ''
             if len(starts) == 1:
@@ -345,9 +352,16 @@ def first_name_in(name, addresses):
     return bool(first) and any(first in re.split(r'[._@+-]', a) for a in addresses)
 
 
-def related_cards(board, event):
+def full_name_in(name, addresses):
+    """True when every part of a person's name (two parts or more, titles in brackets left out) is a part of one attendee address,
+    as dana and whitfield in dana.whitfield.test@yopmail.com. A first name alone never links."""
+    parts = re.findall(r"[a-z]+", re.sub(r"\(.*?\)", '', str(name or '')).lower())
+    return len(parts) >= 2 and any(all(p in re.split(r'[._@+-]', a) for p in parts) for a in addresses)
+
+
+def related_cards(board, event, addresses=None):
     """Cards linked to a meeting, the best first: a card whose subject shares a word with the meeting title (not a generic meeting
-    word) comes before a card whose person (or recipients) is an attendee by first name."""
+    word) comes before a card whose mail came from or went to an attendee address, or whose person's full name is in an attendee address."""
     key = {w for w in t.words(event['title']) if w not in t.GENERIC_TITLE_WORDS}
     titled, people = [], []
     for section, who in (('must', 'person'), ('waitingYou', 'person'), ('review', 'person'), ('waiting', 'recipients')):
@@ -357,7 +371,7 @@ def related_cards(board, event):
             names = [n for n in re.split(r',| and ', str(c.get(who) or '')) if n.strip()]
             if key & set(t.words(c.get('subject'))):
                 titled.append(c)
-            elif any(first_name_in(n, event['attendees']) for n in names):
+            elif (addresses or {}).get(str(c.get('cid')), set()) & set(event['attendees']) or any(full_name_in(n, event['attendees']) for n in names):
                 people.append(c)
     return titled + people
 
@@ -382,13 +396,31 @@ def entry_event(lines, events):
     return None, None
 
 
+def drop_invite_links(body, ev, events):
+    """Remove Low confidence links to another meeting's invite ("Low confidence, Client call: Teams invite sent"), with the status line
+    that follows such a link. They are recency matches, not prep material."""
+    others = [o['title'].lower() for o in events if o is not ev]
+    out, skip = [], False
+    for x in body:
+        low = x.lower()
+        if 'low' in low and 'confidence' in low and any(t in low for t in others):
+            skip = not any(t in low and ':' in low.split(t, 1)[1] for t in others)  # header alone, its status is on the next line
+            continue
+        if skip and ('invite' in low or 'no decisions' in low):
+            skip = False
+            continue
+        skip = False
+        out.append(x)
+    return out
+
+
 def heading(e, vip):
     day = datetime.date.fromisoformat(e['start'][:10])
     stamp = 'all day' if e['allDay'] else f"{e['start'][11:]} to {e['end'][11:]}"
     return f"{e['title']}{' (VIP)' if vip else ''}, {day.strftime('%b')} {day.day} {stamp}"
 
 
-def meeting_lines(board, events):
+def meeting_lines(board, events, addresses=None):
     """Clean each Meeting prep entry (blank lines and the sub-agent's working notes out), rebuild its heading from the calendar
     (title, then date and time, so the card shows the title) and add the lines the calendar and the board can prove: Alert lines
     (overlaps, back to back, nothing to prep), On the board lines (related cards) and Your promise lines (Mine rows promised to an
@@ -409,11 +441,12 @@ def meeting_lines(board, events):
                 continue
             vip = '(vip)' in lines[n].lower() or lines[n].lower().startswith('vip:')
             body = [x for k, x in enumerate(lines) if k != n and not TIME_LINE.match(x)]
+            body = drop_invite_links(body, ev, events)
             if key == 'unsummarized':
                 entries[i] = heading(ev, vip)
                 continue
-            cards = related_cards(board, ev)
-            promises = [r for r in commits.get('mine') or [] if isinstance(r, dict) and first_name_in(r.get('who'), ev['attendees'])]
+            cards = related_cards(board, ev, addresses)
+            promises = [r for r in commits.get('mine') or [] if isinstance(r, dict) and full_name_in(r.get('who'), ev['attendees'])]
             add = [f"Alert: overlaps {o['title']} ({o['start'][11:]} to {o['end'][11:]})" for o in t.clashes(ev, events)]
             add += [f"Alert: back to back with {o['title']}" for o in t.back_to_back(ev, events) if o not in t.clashes(ev, events)]
             add += [f"On the board: {c.get('subject') or ''} ({c.get('person') or c.get('recipients') or ''}), due {c.get('due') or 'No due date'}"
@@ -445,7 +478,7 @@ def excluded(result, cids, classified, commit_cids=frozenset()):
             code, reason = 'IGNORED', 'Ignored earlier'
         elif row.get('auto'):
             code, reason = 'AUTO', 'Automated mail'
-        elif label.startswith('W') and row['cid'] in commit_cids:
+        elif label.startswith('W') and row['cid'] in commit_cids and row.get('promises'):
             # only a sent line is listed as In Commitments, an inbound line keeps its own reason so a missed ask stays visible
             code, reason = 'COMMIT', 'Tracked under Commitments'
         else:
@@ -472,7 +505,7 @@ def load_json(path):
     return data if isinstance(data, dict) else None
 
 
-def main():
+def check():
     board = load_json(os.environ.get('BOARD_GATE_BOARD', BOARD))
     if board is None:
         print('no board.json found, write the board first')
@@ -546,11 +579,39 @@ def main():
         print('Write one commitment row per promise with the cid of its thread, or if the promise was kept or withdrawn later in the thread '
               'say so in classified.json as "KEPT: <words>" for that label, or "NOPROMISE: <words>" when the line holds no real promise, then run the gate again.')
         return 1
-    meeting_lines(board, events)
+    addresses = {}
+    for _, row in labelled(result):
+        addresses.setdefault(row['cid'], set()).update([row.get('from') or ''] + list(row.get('to') or []) + list(row.get('cc') or []))
+    meeting_lines(board, events, addresses)
     write_excluded(os.environ.get('BOARD_GATE_BOARD', BOARD), board, excluded(result, cids, classified, commit_cids))
     folders = sorted({os.path.dirname(f) for f in cal_files})
     print(f"ok {total} of {total} rows accounted, calendar {len(events)} events from {len(cal_files)} files in {', '.join(folders) or 'no folder'}")
     return 0
+
+
+def mark(code, text):
+    """Record the verdict in board.json: gate is ok or refused, and a refusal keeps its text. brief-ui refuses to draw or mail a board whose
+    gate says refused, so a refused board is never shipped, in chat or in the email."""
+    path = os.environ.get('BOARD_GATE_BOARD', BOARD)
+    board = load_json(path)
+    if board is None or code not in (0, 1):
+        return
+    board['gate'] = 'ok' if code == 0 else 'refused'
+    if code == 1:
+        board['gateRefusal'] = text.strip()
+    else:
+        board.pop('gateRefusal', None)
+    with open(path, 'w', encoding='utf-8', newline='') as fh:
+        json.dump(board, fh, ensure_ascii=False)
+
+
+def main():
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = check()
+    print(buf.getvalue(), end='')
+    mark(code, buf.getvalue())
+    return code
 
 
 if __name__ == '__main__':

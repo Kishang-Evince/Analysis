@@ -243,3 +243,16 @@ class Variants(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RefusedBoard(unittest.TestCase):
+    def test_a_board_the_gate_refused_is_never_rendered_or_mailed(self):
+        proc, html, _ = run_email(board(gate='refused', gateRefusal='due dates need work on 1 rows\nI3|Risk slide (no calendar meeting matches)'))
+        self.assertEqual(proc.returncode, 3)
+        self.assertIsNone(html)
+        self.assertIn('I3|Risk slide', proc.stdout)
+
+    def test_a_board_the_gate_passed_renders(self):
+        proc, html, _ = run_email(board(gate='ok'))
+        self.assertEqual(proc.returncode, 0)
+        self.assertIsNotNone(html)
