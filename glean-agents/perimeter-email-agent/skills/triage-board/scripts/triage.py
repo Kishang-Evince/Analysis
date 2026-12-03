@@ -173,7 +173,9 @@ ASK_KINDS = {
     'feedback': r"\b(your|any) (thoughts|feedback|input|insights|comments|views) on\b|\blet me know\b|\bget back to me\b|\bkeep me posted\b"
                 r"|\blooking forward to your (reply|thoughts|feedback|response)\b|\bwhen you (have|get) a (chance|moment|minute)\b|\bat your earliest convenience\b|\bjust checking in\b",
     'hint': r"\b(?:waiting on|waiting for|blocked on|blocked by|depends on you|still need|is holding up|are holding up)\b",
-    'other language': r"\b(bitte|kannst du|k(ö|oe)nnten Sie|k(ö|oe)nnen Sie|pouvez-vous|pourriez-vous|merci de|por favor|podr(í|i)as|puedes|potresti|per favore)\b",
+    'other language': r"\b(bitte|kannst du|k(ö|oe)nnten Sie|k(ö|oe)nnen Sie|pouvez-vous|pourriez-vous|merci de|por favor|podr(í|i)as|puedes|potresti|per favore"
+                      r"|puoi|potrebbe|potreste|pode|poderia|podes|kun je|kunt u|zou je|zou u)\b"
+                      r"|\uff1f|\u0915\u0943\u092a\u092f\u093e|\u0915\u094d\u092f\u093e \u0906\u092a|\u3044\u305f\u3060\u3051\u307e\u3059\u304b|\u304a\u9858\u3044\u3067\u304d\u307e\u3059\u304b|\u304f\u3060\u3055\u3044",
 }
 ASKING = re.compile('|'.join(f'(?:{p})' for p in ASK_KINDS.values()), re.I)
 # a deadline aimed at the reader is an ask unless the sentence is the writer's own promise ("I'll send you the file by Friday")
@@ -206,7 +208,12 @@ DATE_WORDS = re.compile(
     r"|\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\.? \d{1,2}\b"
     r"|\b\d{1,2}(st|nd|rd|th)?( of)? (jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\b"
     r"|\bthe \d{1,2}(st|nd|rd|th)\b|\b\d{1,2}/\d{1,2}\b|\b\d{1,2}(:\d{2})? ?(am|pm)\b|\b(in|within) (\d+|two|three|four|five|a few) (business )?(days|weeks)\b"
-    r"|\b(montag|dienstag|mittwoch|donnerstag|freitag|lunes|martes|mi[eé]rcoles|jueves|viernes|lundi|mardi|mercredi|jeudi|vendredi)\b", re.I)
+    r"|\b(montag|dienstag|mittwoch|donnerstag|freitag|lunes|martes|mi[eé]rcoles|jueves|viernes|lundi|mardi|mercredi|jeudi|vendredi)\b"
+    # Italian, Portuguese, Dutch day words and today or tomorrow in the languages the ask check knows, then Hindi and Japanese
+    r"|\b(luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|oggi|domani|segunda-feira|ter[cç]a-feira|quarta-feira|quinta-feira|sexta-feira"
+    r"|hoje|amanh[aã]|maandag|dinsdag|woensdag|donderdag|vrijdag|vandaag|morgen|heute|demain|aujourd'hui|hoy|ma[nñ]ana)\b"
+    r"|\u0906\u091c|\u0915\u0932|(\u0938\u094b\u092e|\u092e\u0902\u0917\u0932|\u092c\u0941\u0927|\u0917\u0941\u0930\u0941|\u0936\u0941\u0915\u094d\u0930)\u0935\u093e\u0930"
+    r"|\u4eca\u65e5|\u660e\u65e5|[\u6708\u706b\u6c34\u6728\u91d1]\u66dc\u65e5", re.I)
 
 
 # a sentence about something that already happened ("the migration finished on Sunday") names no due date

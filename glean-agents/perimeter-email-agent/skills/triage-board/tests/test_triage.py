@@ -434,6 +434,30 @@ class AutoReplyTests(unittest.TestCase):
         self.assertFalse(t.is_automated('alice@x.com', 'Re: Delivery confirmation request'))
 
 
+class OtherLanguageAskTests(unittest.TestCase):
+    def test_asks_in_more_languages_count(self):
+        for text in ('Ciao Kishan,\nPuoi inviarmi il rapporto trimestrale entro venerd\u00ec.\nGrazie, Alice',
+                     'Ol\u00e1 Kishan,\nPoderia revisar o contrato do fornecedor at\u00e9 quinta-feira.\nObrigado, Bob',
+                     'Hoi Kishan,\nKun je de planning voor het project vandaag nog bevestigen.\nGroet, Carol',
+                     '\u0928\u092e\u0938\u094d\u0924\u0947 Kishan,\n\u0915\u0943\u092a\u092f\u093e \u0936\u0941\u0915\u094d\u0930\u0935\u093e\u0930 \u0924\u0915 \u092c\u091c\u091f \u0930\u093f\u092a\u094b\u0930\u094d\u091f \u092d\u0947\u091c \u0926\u0940\u091c\u093f\u090f\u0964\nDana',
+                     'Kishan\u3055\u3093\n\u91d1\u66dc\u65e5\u307e\u3067\u306b\u898b\u7a4d\u66f8\u3092\u9001\u3063\u3066\u3044\u305f\u3060\u3051\u307e\u3059\u304b\u3002\nAlice',
+                     '\u78ba\u8a8d\u3067\u304d\u307e\u3059\u304b\uff1f'):
+            self.assertTrue(t.asks_something(text), text)
+
+    def test_a_japanese_sign_off_and_an_italian_fyi_are_not_asks(self):
+        self.assertFalse(t.asks_something('\u30ea\u30ea\u30fc\u30b9\u306f\u5b8c\u4e86\u3057\u307e\u3057\u305f\u3002\n\u3088\u308d\u3057\u304f\u304a\u9858\u3044\u3057\u307e\u3059\u3002'))
+        self.assertFalse(t.asks_something('Ciao Kishan,\nTi informo che il rilascio \u00e8 andato bene. Nessuna azione richiesta.\nAlice'))
+
+
+class OtherLanguageDateTests(unittest.TestCase):
+    def test_day_words_in_more_languages_make_a_mail_dated(self):
+        for text in ('Puoi inviarmi il rapporto entro venerd\u00ec?', 'Poderia revisar o contrato at\u00e9 quinta-feira?',
+                     'Kun je de planning vandaag nog bevestigen?', 'Kannst du das bis morgen pr\u00fcfen?', 'Pouvez-vous r\u00e9pondre demain?',
+                     '\u0915\u0943\u092a\u092f\u093e \u0936\u0941\u0915\u094d\u0930\u0935\u093e\u0930 \u0924\u0915 \u092d\u0947\u091c \u0926\u0940\u091c\u093f\u090f\u0964',
+                     '\u91d1\u66dc\u65e5\u307e\u3067\u306b\u9001\u3063\u3066\u3044\u305f\u3060\u3051\u307e\u3059\u304b\u3002'):
+            self.assertTrue(t.has_date(text), text)
+
+
 class FullTextTests(unittest.TestCase):
     def test_bodies_replace_the_preview_and_mark_the_row_read(self):
         m = inbound('Q', '2026-11-04T09:00:00Z', subject='Q1 hiring plan')
