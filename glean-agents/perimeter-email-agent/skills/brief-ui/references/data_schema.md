@@ -14,6 +14,7 @@ meetings     { entries: [text], unsummarized: [text] }, optional. entries holds 
              unsummarized holds only the meetings past Step 8F's cap of 8, as "title, time" with no summary. A summarized meeting never goes in unsummarized. When the prep note names a related email thread, keep its webLink as a last line "Link: https://..." in that entry. The script turns it into a click-through to the email and never shows the line.
 notes        [text], optional. Note lines such as "Mailbox window truncated, older items may be missing.", shown above the summary
 hidden       whole number, optional. How many cards the ignore filter left out. Shown as the note "Ignored items hidden: N" above the summary (chat only)
+hide         [text], optional. The sections a SHOW_ setting of no hides: waitingYou, waiting, review, commitments. The script leaves them out of both pages even if they hold rows. Write partial true with it
 partial      true, optional. Write it only when the board leaves sections out on purpose: a SHOW_ setting of no (end-of-day needs no flag). The gate then accepts the reason code LATER for the rows left out
 summary      text, the last line of the board
 excluded     list, optional. Written into board.json by the completeness gate (board_gate.py), never by you. One row per mail the run saw and left out: subject, from, code, reason, link. Both pages show it as "Left out of this brief" with the subject linking to Outlook.

@@ -18,6 +18,7 @@ SECTIONS = (
     ('waiting', 'Waiting on others', 'teal'),
     ('review', 'Review quickly', 'green'),
 )
+EOD_TITLES = {'must': 'Must do overdue', 'waiting': 'Overdue sent asks'}
 MONTHS = {m: i + 1 for i, m in enumerate(('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'))}
 # Link of the button "Open the live board in Glean". Opens the agent run page.
 # shortcut: the agent id is fixed here, set it to the published agent when V2 is published and build the zip again.
@@ -251,7 +252,8 @@ def excluded_views(data):
     rows = data.get('excluded')
     if not isinstance(rows, list):
         return []
-    return [{'subject': text(r.get('subject')), 'from': text(r.get('from')), 'label': EXCLUDED_LABELS.get(text(r.get('code')).upper(), 'Left out'),
+    labels = dict(EXCLUDED_LABELS, LATER='Not overdue') if data.get('mode') == 'end-of-day' else EXCLUDED_LABELS
+    return [{'subject': text(r.get('subject')), 'from': text(r.get('from')), 'label': labels.get(text(r.get('code')).upper(), 'Left out'),
              'reason': text(r.get('reason')), 'link': https_link(r.get('link'))} for r in rows if isinstance(r, dict)]
 
 

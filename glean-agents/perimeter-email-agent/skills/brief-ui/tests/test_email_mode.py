@@ -18,7 +18,7 @@ def card(**over):
 
 
 def board(**over):
-    base = dict(mode='end-of-day', asOf='Oct 23, 2026',
+    base = dict(mode='morning', asOf='Oct 23, 2026',
                 must=[card(link='https://outlook.office.com/mail/a'), card(person='Al Vo', subject='Budget')],
                 waitingYou=[], review=[card(person='Jo Kim', subject='Audit')],
                 waiting=[dict(recipients='Bob Singh', subject='Quote', daysWaiting=9, asked='Send it.', sent='Oct 14', staleness='Overdue', followUp='Nudge.')],
@@ -53,12 +53,12 @@ class EmailPage(unittest.TestCase):
             self.assertNotIn(css, self.html)
 
     def test_title_is_the_brief_type(self):
-        self.assertIn('>End-of-day <span', self.html)
+        self.assertIn('>Morning <span', self.html)
         self.assertIn('>brief</span></h1>', self.html)
-        self.assertIn('<title>Email Brief: End-of-day, Oct 23, 2026</title>', self.html)
+        self.assertIn('<title>Email Brief: Morning, Oct 23, 2026</title>', self.html)
 
     def test_kpi_tiles_are_static_and_correct(self):
-        for label, value in (('Must do overdue', 2), ('Overdue sent asks', 1), ('Oldest overdue', 7), ('Longest wait', 9)):
+        for label, value in (('Must do today', 2), ('VIP and topic items', 0), ('Waiting on others', 1), ('Oldest overdue', 7)):
             self.assertRegex(self.html, rf'{label}</span></td></tr><tr><td[^>]*>{value}')
         self.assertNotIn('href="#', self.html)
 
@@ -132,12 +132,12 @@ class EmailPage(unittest.TestCase):
 
     def test_kpi_tiles_match_the_card_radius_and_keep_labels_on_one_line(self):
         self.assertEqual(self.html.count('border-left:4px solid #B3261E;border-radius:16px'), 2)
-        self.assertIn('<span class="lab" style="letter-spacing:.5px;white-space:nowrap">Must do overdue</span>', self.html)
+        self.assertIn('<span class="lab" style="letter-spacing:.5px;white-space:nowrap">Must do today</span>', self.html)
 
     def test_a_zero_kpi_tile_keeps_its_tone_bar_and_greys_only_the_number(self):
         _, html, _ = run_email(board(waiting=[]))
         self.assertIn('border-left:4px solid #84440B;border-radius:16px', html)
-        self.assertRegex(html, r'Overdue sent asks</span></td></tr><tr><td[^>]*color:#727272">0<')
+        self.assertRegex(html, r'VIP and topic items</span></td></tr><tr><td[^>]*color:#727272">0<')
 
     def test_the_email_has_a_per_card_outlook_link_when_the_card_has_one(self):
         # only the first must-do card is given a link in board(); every other seeded card has none
@@ -178,7 +178,67 @@ class EmailPage(unittest.TestCase):
         self.assertEqual(self.summary['cards'], 4)
         self.assertEqual(self.summary['sections'], {'must': 2, 'waitingYou': 0, 'waiting': 1, 'review': 1})
         self.assertEqual((self.summary['commitment_rows'], self.summary['meeting_cards']), (1, 1))
-        self.assertEqual(self.summary['kpis'][0], {'label': 'Must do overdue', 'value': 2})
+        self.assertEqual(self.summary['kpis'][0], {'label': 'Must do today', 'value': 2})
+
+
+class EndOfDayOnly(unittest.TestCase):
+    def test_end_of_day_shows_only_overdue_must_and_waiting_sections(self):
+        proc, html, summary = run_email(board(mode='end-of-day', waitingYou=[card(person='Ed Ma', subject='Later ask')]))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        for t in ('Must do overdue', 'Overdue sent asks', 'Quote'):
+            self.assertIn(t, html)
+        for t in ('Must do today', 'Waiting on your response', 'Review quickly', 'Commitments', 'Meeting prep', 'Ship the deck', 'Weekly sync', 'Later ask', 'Audit'):
+            self.assertNotIn(t, html)
+        self.assertEqual((summary['commitment_rows'], summary['meeting_cards']), (0, 0))
+        self.assertEqual(summary['sections'], {'must': 2, 'waitingYou': 0, 'waiting': 1, 'review': 0})
+        self.assertIn('>End-of-day <span', html)
+        self.assertEqual([k['label'] for k in summary['kpis']], ['Must do overdue', 'Overdue sent asks', 'Oldest overdue', 'Longest wait'])
+
+    def test_a_row_left_for_later_reads_not_overdue_in_end_of_day(self):
+        row = dict(subject='Contrato', code='LATER', reason='due later')
+        _, html, _ = run_email(board(mode='end-of-day', excluded=[row]))
+        self.assertIn('Not overdue', html)
+        self.assertNotIn('Hidden by setting', html)
+        _, html, _ = run_email(board(excluded=[row]))
+        self.assertIn('Hidden by setting', html)
+
+    def test_end_of_day_drops_cards_due_today_and_recent_sent_asks_into_left_out(self):
+        b = board(mode='end-of-day', must=[card(subject='Late one'), card(subject='Today one', due='Oct 23, 2026 (Fri)')],
+                  waiting=[dict(recipients='Bob Singh', subject='Old ask', daysWaiting=9, asked='Send it.', sent='Oct 14', staleness='Overdue', followUp='Nudge.'),
+                           dict(recipients='Al Vo', subject='New ask', daysWaiting=1, asked='Send it.', sent='Oct 22', staleness='Recent', followUp='Not yet.')])
+        proc, html, summary = run_email(b)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(summary['sections'], {'must': 1, 'waitingYou': 0, 'waiting': 1, 'review': 0})
+        body, left = html.split('Left out of this brief', 1) if 'Left out of this brief' in html else html.split('LEFT OUT', 1)
+        self.assertIn('Late one', body)
+        self.assertIn('Old ask', body)
+        for t in ('Today one', 'New ask'):
+            self.assertNotIn(t, body)
+            self.assertIn(t, left)
+        self.assertIn('Not overdue', left)
+
+    def test_an_empty_end_of_day_board_says_all_clear(self):
+        proc, html, _ = run_email(board(mode='end-of-day', must=[], waiting=[]))
+        self.assertIn('All clear for the rest of today.', html)
+
+
+class HiddenSections(unittest.TestCase):
+    def test_hide_drops_the_named_sections_whatever_the_board_holds(self):
+        proc, html, summary = run_email(board(mode='morning', hide=['commitments', 'review']))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        body, left = html.split('Left out of this brief', 1)
+        for t in ('Review quickly', 'Commitments', 'Ship the deck', 'Audit'):
+            self.assertNotIn(t, body)
+        self.assertIn('Audit', left)
+        self.assertIn('Waiting on others', html)
+        self.assertEqual(summary['commitment_rows'], 0)
+        self.assertEqual(summary['sections']['review'], 0)
+        self.assertIn('section hidden by a SHOW_ setting', html.split('Left out of this brief', 1)[1])
+
+    def test_an_unknown_hide_entry_is_ignored(self):
+        proc, html, _ = run_email(board(mode='morning', hide=['must', 'nonsense']))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('Must do today', html)
 
 
 class LeftOut(unittest.TestCase):
@@ -225,7 +285,7 @@ class Variants(unittest.TestCase):
         empty = board(must=[], review=[], waiting=[], commitments=dict(mine=[], others=[]), meetings=dict(entries=[], unsummarized=[]))
         proc, html, _ = run_email(empty)
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn('All clear for the rest of today.', html)
+        self.assertIn('Inbox is clear.', html)
         for gone in ('Must do overdue', '>Glean Agent'):
             self.assertNotIn(gone, html)
 

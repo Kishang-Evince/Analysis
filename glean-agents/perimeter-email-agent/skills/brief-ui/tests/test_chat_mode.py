@@ -18,7 +18,7 @@ def card(**over):
 
 
 def board(**over):
-    base = dict(mode='end-of-day', asOf='Oct 23, 2026',
+    base = dict(mode='morning', asOf='Oct 23, 2026',
                 must=[card(link='https://outlook.office.com/mail/a'), card(person='Al Vo', subject='Budget'), card(person='Jo Kim', subject='Audit')],
                 waitingYou=[], waiting=[dict(recipients='Bob Singh', subject='Quote', daysWaiting=9, asked='Send it.', sent='Oct 14',
                                               staleness='Overdue', followUp='Nudge.', link='https://outlook.office.com/mail/w')],
@@ -54,11 +54,11 @@ class ChatPage(unittest.TestCase):
     def test_title_is_the_brief_type_and_page_is_a_full_document(self):
         self.assertEqual(self.proc.returncode, 0, self.proc.stderr)
         self.assertTrue(self.html.startswith('<!doctype html>'))
-        self.assertIn('<h1>End-of-day <em>brief</em></h1>', self.html)
+        self.assertIn('<h1>Morning <em>brief</em></h1>', self.html)
         self.assertNotIn('Outlook Action Board', self.html.split('<body')[1])
 
     def test_kpi_tiles_link_to_their_sections(self):
-        for label, value in (('Must do overdue', 3), ('Overdue sent asks', 1), ('Oldest overdue', 7), ('Longest wait', 9)):
+        for label, value in (('Must do today', 3), ('VIP and topic items', 0), ('Waiting on others', 1), ('Oldest overdue', 7)):
             self.assertRegex(self.html, rf'<span class="lab">{label}</span><b><span class="v"[^>]*>{value}')
         self.assertIn('href="#sec-must"', self.html)
         self.assertIn('href="#sec-waiting"', self.html)
@@ -151,14 +151,14 @@ class ChatPage(unittest.TestCase):
         self.assertEqual(self.summary['numbers'][0], {'n': 1, 'subject': 'Q3 numbers', 'section': 'must'})
         self.assertEqual(self.summary['numbers'][3], {'n': 4, 'subject': 'Quote', 'section': 'waiting'})
         self.assertEqual(self.summary['cards'], 4)
-        self.assertEqual(self.summary['kpis'][0], {'label': 'Must do overdue', 'value': 3})
+        self.assertEqual(self.summary['kpis'][0], {'label': 'Must do today', 'value': 3})
 
     def test_page_carries_what_the_script_needs_to_show_an_ignore_at_once(self):
         self.assertIn('id="ign" hidden', self.html)
         self.assertIn('id="igrid"', self.html)
         self.assertIn('id="ign-n"', self.html)
         self.assertIn('data-days="7"', self.html)
-        for calc in ('sec:must', 'sec:waiting', 'max:must', 'max:waiting'):
+        for calc in ('sec:must', 'sec:waiting', 'max:must', 'vip:1'):
             self.assertIn(f'data-calc="{calc}"', self.html)
         self.assertIn('Ignoring', self.html)
         self.assertIn("'Undo '+ns.join(',')", self.html)
@@ -292,7 +292,7 @@ class IgnoreUndo(unittest.TestCase):
         proc, html, summary, after = run_chat(board(), '--ignore', '2')
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(summary['cards'], 3)
-        self.assertRegex(html, r'<span class="lab">Must do overdue</span><b><span class="v"[^>]*>2')
+        self.assertRegex(html, r'<span class="lab">Must do today</span><b><span class="v"[^>]*>2')
         self.assertIn('id="igrid"', html)
         self.assertIn('class="ipick" value="1"', html)
         self.assertIn('id="undo-go"', html)
@@ -308,7 +308,7 @@ class IgnoreUndo(unittest.TestCase):
         self.assertEqual((len(restored['must']), restored['hidden']), (3, 0))
         self.assertIn('id="ign" hidden', html)
         self.assertNotIn('class="itile"', html)
-        self.assertRegex(html, r'<span class="lab">Must do overdue</span><b><span class="v"[^>]*>3')
+        self.assertRegex(html, r'<span class="lab">Must do today</span><b><span class="v"[^>]*>3')
 
     def test_hidden_note_shows(self):
         _, html, _, _ = run_chat(board(), '--ignore', '2')
@@ -320,7 +320,7 @@ class EmptyBoard(unittest.TestCase):
         empty = board(must=[], waiting=[], commitments=dict(mine=[], others=[]), meetings=dict(entries=[], unsummarized=[]))
         proc, html, summary, _ = run_chat(empty)
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn('All clear for the rest of today.', html)
+        self.assertIn('Inbox is clear.', html)
         for gone in ('id="toolbar"', 'class="kpis"', 'Open the live board in Glean'):
             self.assertNotIn(gone, html)
 

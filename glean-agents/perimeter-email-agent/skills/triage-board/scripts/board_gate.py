@@ -380,6 +380,19 @@ def related_cards(board, event, addresses=None):
 NARRATION = re.compile(r"\bI['\u2019]m\b|\bI['\u2019]ll\b|\bI['\u2019]ve\b|\bI am\b|\bI will\b|\bI have the\b|\bI found\b|\bI read\b|\bI opened\b|"
                        r"^(retrying|checking |reading |looking |let me |the profile is |the mail scan found|the mailbox (has|shows)|the meeting has no attendees|a direct attendee thread was found|"
                        r"no decisions, alerts)", re.I)
+WORKING = re.compile(r"\bI['\u2019]m \w+ing\b|\b(pagination|continuation page|next page token)\b|^(the (mailbox|inbox) (search|has)|after excluding)", re.I)
+CITE = re.compile(r"<cite>.*?</cite>|</?cite>", re.I)
+
+
+def prep_line(x):
+    """One line of a meeting prep entry without citation tags, or '' when it is a gate line we redraw or the sub-agent's working note."""
+    x = ' '.join(CITE.sub('', str(x)).split())
+    core = x.lstrip('-\u2022* ').strip()
+    if not core or x.startswith(MEETING_MARKS) or NARRATION.match(core) or WORKING.search(core):
+        return ''
+    return x
+
+
 TIME_LINE = re.compile(r"^(?:[A-Za-z]+ \d{1,2},?(?: \d{4})?,?\s*)?\d{1,2}(?::\d{2})?\s*(?:[AP]M)?\s*(?:to|-)\s*\d{1,2}(?::\d{2})?\s*(?:[AP]M)?$|"
                        r"^[A-Za-z]+ \d{1,2},? \d{4}$|^all day$", re.I)
 
@@ -434,7 +447,7 @@ def meeting_lines(board, events, addresses=None):
         if not isinstance(entries, list):
             continue
         for i, entry in enumerate(entries):
-            lines = [x.strip() for x in str(entry).split('\n') if x.strip() and not x.strip().startswith(MEETING_MARKS) and not NARRATION.match(x.strip())]
+            lines = [y for y in (prep_line(x) for x in str(entry).split('\n')) if y]
             n, ev = entry_event(lines, events) if events else (None, None)
             if ev is None:
                 entries[i] = '\n'.join(lines)
@@ -467,6 +480,9 @@ def promise_labels(result, board):
     return {label for label, row in labelled(result) if label.startswith('W') and row.get('promises') and row['cid'] in counts['mine']}
 
 
+ROW_LABEL = re.compile(r"\b[IW]\d{1,3}\b")
+
+
 def excluded(result, cids, classified, commit_cids=frozenset()):
     """The rows that have no card, for the list "Left out of this brief": subject, sender (the recipients for a sent row), a code, the reason and the Outlook link.
     The reason is the written one from classified.json without its code. Ignored mail and automated mail need no written reason."""
@@ -485,6 +501,7 @@ def excluded(result, cids, classified, commit_cids=frozenset()):
             raw = str(classified.get(label) or '').strip()
             code = code_of(raw) or ''
             reason = raw.split(':', 1)[1].strip() if ':' in raw else (raw or 'Left out')
+            reason = ' '.join(ROW_LABEL.sub('', reason).split()) or 'Left out'  # the table's row labels mean nothing to a reader
         who = row.get('from') if 'from' in row else ', '.join(row.get('to') or [])
         out.append({'subject': row['subject'], 'from': who or '', 'code': code, 'reason': reason, 'link': row.get('link') or ''})
     return out

@@ -64,9 +64,9 @@ These worked in earlier stages but no run since the last changes covered them.
 
 | # | Area | Case |
 |---|---|---|
-| U1 | Modes | End-of-day run |
-| U2 | Settings | A SHOW_ setting of no (partial board), DELIVERY chat only, CREATE_DRAFTS yes (reply drafts) |
-| U3 | Ignore | Ignore N, Ignore selected and Undo N on the new board |
+| U1 | Modes | End-of-day run. Tested 3 Dec in three runs. Fixed: Commitments and Meeting prep showed, the header said Must do today, due-today cards slipped in (the brief layout script now keeps only past-due cards and sent asks of 4 days or more), table row labels showed in left-out reasons. Open: the count line calls held-back asks noise, an attendance ask for a meeting that already passed may be left out |
+| U2 | Settings | A SHOW_ setting of no (partial board), DELIVERY chat only, CREATE_DRAFTS yes (reply drafts). Tested 3 Dec in one run. Passed: chat only sent no brief, Review quickly hidden, five reply drafts to the senders of the top five cards. Failed then fixed: Commitments showed with SHOW_COMMITMENTS no (board.json now has a hide list the brief layout script enforces, rerun confirmed it gone), citation tags in meeting prep (rerun confirmed gone), the sub-agent's working notes in meeting prep (filter widened after the rerun, not yet rerun). Note: one draft states a decision ("I approve the Denver travel request") |
+| U3 | Ignore | Ignore N, Ignore selected and Undo N on the new board. Tested 3 Dec, all passed: Ignore 2 removed Travel approval and its duplicate (tiles 11 to 10), Ignore selected removed two ticked cards at once and the agent marked their mail, Undo 1 restored Travel approval (tiles back to 11, 54 cards). Left marked as ignored in the test mailbox: Project discussion notes, Design review mockups |
 | U4 | Paging | More than 100 read or 100 sent messages in the window |
 | U5 | Replies | Out of office replies and delivery failures on sent requests, a reply only from a Cc person, reply all |
 | U6 | Languages | Asks in languages other than English, German, French and Spanish |

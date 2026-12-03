@@ -230,12 +230,35 @@ def apply_marks(data, mail):
 
 # ---- rendering ----------------------------------------------------------
 
+def left_out(data, cards, reason):
+    """Move cards the page will not show into the list "Left out of this brief", so nothing the gate counted disappears."""
+    if cards:
+        rows = data.get('excluded') if isinstance(data.get('excluded'), list) else []
+        data['excluded'] = rows + [{'subject': c.get('subject'), 'from': c.get('person') or c.get('recipients'), 'code': 'LATER',
+                                    'reason': reason, 'link': c.get('link')} for c in cards]
+
+
 def build_ctx(data):
     """The plain values both pages need, from a checked board."""
     lists, commit_rows, meet, notes = co.check(data)
     as_of = data.get('asOf')
+    eod = data['mode'] == 'end-of-day'
+    if eod:  # end-of-day shows only overdue Must do and overdue Waiting on others, whatever the model put in the board
+        late = [c for c in lists['must'] if co.days_of(c, as_of) > 0]
+        stale = [c for c in lists['waiting'] if co.number(c.get('daysWaiting')) >= 4]  # Step 4: Overdue is 4 days or more
+        left_out(data, [c for c in lists['must'] if c not in late] + [c for c in lists['waiting'] if c not in stale], 'not overdue yet, shown in the morning brief')
+        lists = dict(lists, must=late, waiting=stale, waitingYou=[], review=[])
+        commit_rows, meet = {'mine': [], 'others': []}, None
+    hide = set(data.get('hide') or []) if isinstance(data.get('hide'), list) else set()
+    for k in ('waitingYou', 'waiting', 'review'):  # a SHOW_ setting of no, Must do is never hidden
+        if k in hide:
+            left_out(data, lists[k], 'section hidden by a SHOW_ setting')
+            lists = dict(lists, **{k: []})
+    if 'commitments' in hide:
+        commit_rows = {'mine': [], 'others': []}
     n, sections, numbers = 0, [], []
     for key, title, tone in co.SECTIONS:
+        title = co.EOD_TITLES.get(key, title) if eod else title
         items = []
         for c in lists[key]:
             n += 1
@@ -244,8 +267,7 @@ def build_ctx(data):
         sections.append((key, title, tone, items))
     open_rows = lambda rows: [r for r in rows if co.text(r.get('status')).strip().lower() != 'completed']  # Step 6D drops a fulfilled promise
     commit = [co.commit_view(r, 'mine') for r in open_rows(commit_rows['mine'])] + [co.commit_view(r, 'others') for r in open_rows(commit_rows['others'])]
-    meet_views = co.meeting_views(meet)
-    eod = data['mode'] == 'end-of-day'
+    meet_views = co.meeting_views(meet) if meet else []
     empty = n == 0 and not commit and not meet_views
     must_n, wait_n = len(lists['must']), len(lists['waiting'])
     if empty:

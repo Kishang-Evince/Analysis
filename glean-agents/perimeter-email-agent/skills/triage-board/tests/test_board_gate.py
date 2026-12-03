@@ -759,3 +759,23 @@ class FullNameLinkTests(unittest.TestCase):
         board = {'waitingYou': [{'cid': 'R', 'person': 'Ravi', 'subject': 'Numbers'}]}
         self.assertEqual(len(g.related_cards(board, ev, {'R': {'ravi.shah@corp.com'}})), 1)
         self.assertEqual(g.related_cards(board, ev, {}), [])
+
+
+class RowLabelTests(unittest.TestCase):
+    def test_a_left_out_reason_never_shows_a_table_row_label(self):
+        self.assertEqual(g.ROW_LABEL.sub('', 'end-of-day omits I57 actionable thread'), 'end-of-day omits  actionable thread')
+        self.assertEqual(g.ROW_LABEL.sub('', 'see W12 and I3'), 'see  and ')
+        self.assertEqual(g.ROW_LABEL.sub('', 'PO 4471 for IT'), 'PO 4471 for IT')
+
+
+class PrepLineTests(unittest.TestCase):
+    def test_working_notes_and_citation_tags_never_reach_the_brief(self):
+        self.assertEqual(g.prep_line('- The mailbox search found a vendor thread. I\u2019m completing inbox pagination before deciding.'), '')
+        self.assertEqual(g.prep_line('After excluding bulk mail, the three strongest matches are quotes.'), '')
+        self.assertEqual(g.prep_line('- <cite>citation_0</cite>'), '')
+        self.assertEqual(g.prep_line('Medium confidence: Vendor scorecard <cite>citation_1</cite>'), 'Medium confidence: Vendor scorecard')
+        self.assertEqual(g.prep_line('On the board: Budget sync numbers'), '')
+        self.assertEqual(g.prep_line('High: Budget sync invitation'), 'High: Budget sync invitation')
+        self.assertEqual(g.prep_line('The mailbox search returned one inbox continuation page. I\u2019m exhausting the inbox page before selecting threads.'), '')
+        self.assertEqual(g.prep_line('The inbox has more than one page, so I\u2019m continuing the required pagination before matching threads.'), '')
+        self.assertEqual(g.prep_line('Open: Attendance decision not available.'), 'Open: Attendance decision not available.')
