@@ -425,6 +425,13 @@ def older_promises(msgs, newest):
             for p in promise_sentences(m.get('bodyPreview'))]
 
 
+def open_promises(msgs):
+    """How many promises in the thread's human mail have no later message from the same person, so nothing shows them kept."""
+    human = sorted((m for m in msgs if not is_automated(address(m.get('from')), m.get('subject'))), key=when)
+    return sum(len(promise_sentences(m.get('bodyPreview'))) for i, m in enumerate(human)
+               if not any(address(x.get('from')) == address(m.get('from')) for x in human[i + 1:]))
+
+
 def triage(mail, today=None, read_days=7, bodies=None):
     me = owner(mail)
     mail = [m for m in mail if not own_brief(m, me)]
@@ -450,6 +457,7 @@ def triage(mail, today=None, read_days=7, bodies=None):
             'link': https(newest.get('webLink')),
             'promises': promise_sentences(newest.get('bodyPreview')) + older_promises(msgs, newest),
             'olderPromises': older_promises(msgs, newest),
+            'openPromises': open_promises(msgs),
             'previewCut': len(str(newest.get('bodyPreview') or '')) >= 250,
             # the subject counts too, a request can sit only there ("Please approve PO 4471" with a body of details)
             'asks': asks_something(newest.get('bodyPreview')) or asks_something(norm_subject(newest.get('subject'))),

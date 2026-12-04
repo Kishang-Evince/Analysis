@@ -503,6 +503,9 @@ class GroupThreadTests(unittest.TestCase):
         row = self.thread()['conversations'][0]
         self.assertEqual(row['promises'], ['Yes, I will.'])
 
+    def test_a_promise_nobody_followed_up_is_open(self):
+        self.assertEqual(self.thread()['conversations'][0]['openPromises'], 1)
+
 
 class FullTextTests(unittest.TestCase):
     def test_bodies_replace_the_preview_and_mark_the_row_read(self):

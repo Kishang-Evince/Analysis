@@ -71,6 +71,7 @@ These show the right outcome for cases that went wrong before. Follow the same p
 - Inbound mail "I think the design still needs another pass. The API team is waiting on the mockups." with no question and no please: still an ask of the user. The card ask is "Send the mockups to the API team". Waiting on, blocked on and still need mean someone needs something from the user.
 - Inbound mail "The migration finished on Sunday with no customer impact. Can you approve the rollback plan?" (nodate): Sunday is past news, not a due date. The card due is No due date.
 - Reply "Thanks, approved." from Alice to your request: an answer, not an acknowledgement. The request is answered and leaves Waiting on others. "Thanks, noted." alone is an acknowledgement and keeps the request open.
+- Your group request "Can each of you send me your Q1 vendor costs by Monday?", then "Yes, I will." from Kishan Patel and "Yes" from Nirali: both are acknowledgements, everyone is still waiting, and the I line counts 1 promise. Write one Others owe me row (who "Kishan Patel", what "Send the Q1 vendor costs", due the Monday date). KEPT is only for a promise its writer later kept or withdrew in a newer message of the thread.
 
 ## Step 8E: Drafts
 

@@ -37,6 +37,25 @@ def duplicate_cards(board):
     return [(cid, ' | '.join(subs)) for cid, subs in seen.items() if len(subs) > 1]
 
 
+def ack_reply_gaps(result, board):
+    """[(label, subject and note)] for Waiting on others cards whose Responses line lists as Replied someone whose only replies
+    acknowledge or are automatic. Such a person is still waiting (Step 4B)."""
+    cards = {str(c.get('cid')): c for c in board.get('waiting') or [] if isinstance(c, dict)}
+    gaps = []
+    for label, row in labelled(result):
+        card = cards.get(row['cid']) if label.startswith('W') else None
+        if not card:
+            continue
+        replied = re.search(r'replied:\s*([^.]*)', str(card.get('responses') or ''), re.I)
+        listed = {x.strip().lower() for x in (replied.group(1) if replied else '').split(',') if x.strip()}
+        names, real = row.get('names') or {}, {r['from'] for r in row.get('repliesAfter') or [] if not (r.get('ack') or r.get('auto'))}
+        only_ack = [names.get(r['from'], r['from']) for r in row.get('repliesAfter') or [] if (r.get('ack') or r.get('auto')) and r['from'] not in real]
+        wrong = [n for n in dict.fromkeys(only_ack) if n.lower() in listed]
+        if wrong:
+            gaps.append((label, f"{row['subject']} ({', '.join(wrong)} only acknowledged, list them under Waiting)"))
+    return gaps
+
+
 def card_cids(board):
     """Conversation ids of every card in board.json, including the cards of items ignored in this chat."""
     cids = set()
@@ -64,6 +83,8 @@ MAX_SHARED_REASON = 3
 WEAK = ' (reason too short or repeated)'
 CODES = ('AUTO', 'ACK', 'INFO', 'DUP', 'REPLIED', 'LATER', 'KEPT', 'NOPROMISE', 'NOASK')
 PROMISE_CODES = ('KEPT', 'NOPROMISE')
+KEPT_NOTE = (' (KEPT needs a later message from the person who promised, nobody wrote again after this promise, so it is still open: '
+             'give it a row in Others owe me)')
 # the script already drops negated and conditional ("if", "unless") promises, so a promise it counts that waits on a time or event
 # ("once they are final", "after the review") is still a promise. NOPROMISE may not be justified by that wait.
 WAIT_EXCUSE = re.compile(r"\b(condition(al|ed)?|once|until|after|depends|depending|pending|tied to|not (yet )?final|when ready|later)\b", re.I)
@@ -177,6 +198,13 @@ def commitment_counts(board):
     return counts
 
 
+def promise_summary(result, classified):
+    """Short list of the inbound lines that hold promises and what happened to each (its reason code, or row when it has none)."""
+    items = [f"{label} {code_of(classified.get(label)) or 'row'}" for label, row in labelled(result)
+             if label.startswith('I') and row.get('promises')]
+    return ('promises ' + ', '.join(items)) if items else 'promises none'
+
+
 def commitment_gaps(result, board, classified):
     """[(label, subject and note)] for every promise the triage found that has no commitment row of its own, and every commitment row
     that names the user as the other person. A sent row is checked against Mine, an inbound row against Others owe me.
@@ -188,6 +216,10 @@ def commitment_gaps(result, board, classified):
         if n and code_of(reason) == 'NOPROMISE' and not nopromise_ok(reason):
             # a carded line is not checked by missing(), so a weak NOPROMISE on it is caught here
             gaps.append((label, f"{row['subject']}{NOPROMISE_NOTE}"))
+            continue
+        if n and code_of(reason) == 'KEPT' and label.startswith('I') and row.get('openPromises'):
+            # KEPT means kept or withdrawn later in the thread, the person who promised must have written again
+            gaps.append((label, f"{row['subject']}{KEPT_NOTE}"))
             continue
         if not n or row.get('auto') or IGNORED in (row.get('categories') or []) or code_of(reason) in PROMISE_CODES:
             continue
@@ -556,6 +588,13 @@ def check():
     cids = card_cids(board)
     commit_cids = promise_cids(result, board)
     gaps = missing(result, cids, classified, is_scoped(board), promise_labels(result, board))
+    acks = ack_reply_gaps(result, board)
+    if acks:
+        print(f'refused {len(acks)} cards that count an acknowledgement as a reply')
+        for label, note in acks:
+            print(f'{label}|{t.clean(note)}')
+        print('Move those people from Replied to Waiting in the Responses line, then run the gate again.')
+        return 1
     twins = duplicate_cards(board)
     if twins:
         print(f'refused {len(twins)} conversations with more than one card')
@@ -620,7 +659,7 @@ def check():
     meeting_lines(board, events, addresses)
     write_excluded(os.environ.get('BOARD_GATE_BOARD', BOARD), board, excluded(result, cids, classified, commit_cids))
     folders = sorted({os.path.dirname(f) for f in cal_files})
-    print(f"ok {total} of {total} rows accounted, calendar {len(events)} events from {len(cal_files)} files in {', '.join(folders) or 'no folder'}")
+    print(f"ok {total} of {total} rows accounted, calendar {len(events)} events from {len(cal_files)} files in {', '.join(folders) or 'no folder'}, {promise_summary(result, classified)}")
     return 0
 
 

@@ -408,7 +408,7 @@ class CliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             proc = self.run_cli(d, board={'must': [{'cid': 'A'}]}, classified={'I2': 'INFO: newsletter, no ask'})
         self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertEqual(proc.stdout.strip(), 'ok 2 of 2 rows accounted, calendar 0 events from 0 files in no folder')
+        self.assertEqual(proc.stdout.strip(), 'ok 2 of 2 rows accounted, calendar 0 events from 0 files in no folder, promises none')
 
     def test_no_board_exits_2(self):
         with tempfile.TemporaryDirectory() as d:
@@ -807,3 +807,31 @@ class OneCardPerConversationTests(unittest.TestCase):
                  'waitingYou': [{'cid': 'C3', 'subject': 'Contract'}], 'must': [{'cid': 'C3', 'subject': 'Contract'}]}
         self.assertEqual(sorted(g.duplicate_cards(board)), [('C1', 'Re: Q1 vendor review | Q1 vendor review'), ('C3', 'Contract | Contract')])
         self.assertEqual(g.duplicate_cards({'waiting': [{'cid': 'C2', 'subject': 'Vendor quote'}]}), [])
+
+
+class KeptPromiseTests(unittest.TestCase):
+    def test_kept_needs_a_later_message_from_the_person_who_promised(self):
+        result = {'conversations': [{'cid': 'G', 'subject': 'Q1 vendor review', 'promises': ['Yes, I will.'], 'openPromises': 1}], 'awaiting': []}
+        gaps = g.commitment_gaps(result, {'waiting': [{'cid': 'G'}]}, {'I1': 'KEPT: covered by the waiting card'})
+        self.assertEqual(len(gaps), 1)
+        self.assertIn('later message', gaps[0][1])
+        result['conversations'][0]['openPromises'] = 0
+        self.assertEqual(g.commitment_gaps(result, {'waiting': [{'cid': 'G'}]}, {'I1': 'KEPT: Kishan sent the costs later'}), [])
+
+    def test_the_ok_line_lists_inbound_promise_lines_and_their_codes(self):
+        result = {'conversations': [{'cid': 'G', 'subject': 'S', 'promises': ['Yes, I will.']}, {'cid': 'H', 'subject': 'T', 'promises': []}], 'awaiting': []}
+        self.assertEqual(g.promise_summary(result, {'I1': 'KEPT: done'}), 'promises I1 KEPT')
+        self.assertEqual(g.promise_summary(result, {}), 'promises I1 row')
+
+
+class AckNotRepliedTests(unittest.TestCase):
+    def test_a_card_may_not_call_an_acknowledgement_a_reply(self):
+        result = {'conversations': [], 'awaiting': [{'cid': 'G', 'subject': 'Q1 vendor review', 'to': ['k@gmail.com', 'kanji@gmail.com', 'n@corp.com'],
+                  'names': {'kanji@gmail.com': 'Kishan Patel', 'n@corp.com': 'Nirali Vaishnani'},
+                  'repliesAfter': [{'from': 'kanji@gmail.com', 'ack': True}, {'from': 'n@corp.com', 'ack': True}]}]}
+        bad = {'waiting': [{'cid': 'G', 'subject': 'Q1 vendor review', 'responses': 'Replied: Kishan Patel, Nirali Vaishnani. Waiting: Kishan Evince 002.'}]}
+        self.assertEqual(g.ack_reply_gaps(result, bad), [('W1', 'Q1 vendor review (Kishan Patel, Nirali Vaishnani only acknowledged, list them under Waiting)')])
+        good = {'waiting': [{'cid': 'G', 'subject': 'Q1 vendor review', 'responses': 'Replied: none. Waiting: Kishan Evince 002, Kishan Patel, Nirali Vaishnani.'}]}
+        self.assertEqual(g.ack_reply_gaps(result, good), [])
+        result['awaiting'][0]['repliesAfter'].append({'from': 'n@corp.com', 'ack': False})
+        self.assertEqual(g.ack_reply_gaps(result, bad), [('W1', 'Q1 vendor review (Kishan Patel only acknowledged, list them under Waiting)')])
