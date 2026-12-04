@@ -3371,6 +3371,9 @@ export const EXPLORE_EMAILS = [
   { "id": "X04-06", "tests": ["X04-06"], "group": "X04", "title": "Decoy: Italian FYI, no action", "from": "alice", "recipients": "to",
     "subject": "Rilascio completato",
     "body": "Ciao Kishan,\nTi informo che il rilascio \u00e8 andato bene. Nessuna azione richiesta.\nAlice", "threadWith": null },
+  { "id": "X04-07", "tests": ["X04-07"], "group": "X04", "title": "Past date only (A2): the ask has no due date", "from": "carol", "recipients": "to",
+    "subject": "Rollback plan",
+    "body": "Hi Kishan,\nThe migration finished on Sunday with no customer impact. Can you approve the rollback plan?\nCarol", "threadWith": null },
   // Meetings pack (2026-12-03): asks tied to the calendar test events created in Outlook web on 2026-12-02 (Client call, Project
   // Falcon kickoff, Design review and Design review - mobile, All-hands, Roadmap offsite) and one meeting that is not on the calendar.
   { "id": "M01-01", "tests": ["M01-01"], "group": "M01", "title": "Deadline before a matching meeting (Client call, attendee Dana)", "from": "dana", "recipients": "to",

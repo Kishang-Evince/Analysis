@@ -8,9 +8,9 @@ What is verified works is listed at the end, so this document stays about what d
 
 | # | Step | Why it matters |
 |---|---|---|
-| 1 | Commit the last round (refused board guard, acknowledgement handling, recipient names, meeting date fix) | Glean runs this code, the repository does not hold it yet |
-| 2 | Push the branch (two earlier commits plus this one) | The remote stops at the paging check |
-| 3 | Publish the Glean draft | The published version is older, scheduled runs use the published version |
+| 1 | Push the branch (all rounds up to the U7 fixes are committed) | The remote does not hold the fixes yet |
+| 2 | Publish the Glean draft | Scheduled runs use the published version, which is older |
+| 3 | Remove test data: calendar events, reply drafts, the leftover bulk paging mail | They show on boards and in a client demo |
 
 ## 2. Cases that are not satisfied
 
@@ -32,18 +32,18 @@ Each row says what happens today, how much it hurts and the fix we would make.
 |---|---|---|---|---|
 | M1 | More than 8 meetings today and next business day | Cap raised from 5 to 8 (Step 8F text fixed on 3 Dec, it still said "each of the 5"). Meetings past 8 show "Not summarized" | Low, by design | Done, deployed. Each extra meeting costs one sub-agent call |
 | M2 | A meeting that is not summarized | It carries no alert lines, an overlap shows only inside the other meeting's entry | Low | Add a short "overlaps ..." note to unsummarized lines |
-| M3 | A meeting with no attendees | The board check drops prep links that are only other calendar invites | Low | Done, deployed, waiting for a run |
-| M4 | "for the X" in an ask where X is a purpose, not a deadline ("travel spend for the budget review") | "for", "at", "in", "during" and "after" count as a meeting deadline only when a calendar event matches | Low | Done, deployed, waiting for a run |
-| M5 | Attendees who share a first name with a card's person | Related cards match by the mail address first, then by full name. A first name alone never links | Low | Done, waiting for deploy and a run |
+| M3 | A meeting with no attendees | The board check drops prep links that are only other calendar invites | Low | Done. Run on 3 Dec: the New York call (no attendees) had no invite links. A standup prep still linked an old cancellation notice |
+| M4 | "for the X" in an ask where X is a purpose, not a deadline ("travel spend for the budget review") | "for", "at", "in", "during" and "after" count as a meeting deadline only when a calendar event matches | Low | Done. Run on 3 Dec: "Q4 travel spend" shows No due date, not Meeting not found |
+| M5 | Attendees who share a first name with a card's person | Related cards match by the mail address first, then by full name. A first name alone never links | Low | Done, deployed, unit tested. Not seen in a run yet, it needs a meeting whose attendee shares a first name with a card |
 | M6 | Recurring meetings, all-day meetings, meetings in another time zone | Tested 3 Dec. The weekly series shows its Friday occurrence, the all-day event shows "all day", the New York 10:00 call shows 20:30 local. Two small issues: the standup prep links an old "Canceled: Standup" notice, and the New York call lists the Vendor review cards because both titles share "vendor" | Low | Drop cancellation notices from prep links. Accept the shared word match |
 
 ### Asks, replies and dates
 
 | # | Case | What happens today | Impact | Possible fix |
 |---|---|---|---|---|
-| A1 | An ask with no asking words ("The API team is waiting on the mockups") | The script now sees waiting on, blocked on and still need as asks. A worked example was added | Low | Done, waiting for deploy and a run |
-| A2 | An unrelated date in a mail ("the migration finished on Sunday") | A sentence that tells past news is no longer counted as dated. A worked example was added | Low | Done, waiting for deploy and a run |
-| A3 | A short reply that mixes thanks with an answer ("Thanks, approved") | An answer word (approved, done, signed, attached, yes, no) makes it an answer. A worked example was added | Low | Done, waiting for deploy and a run |
+| A1 | An ask with no asking words ("The API team is waiting on the mockups") | The script now sees waiting on, blocked on and still need as asks. A worked example was added | Low | Done. The 4 Dec 12:05 run missed the mail (it reached Outlook after the run read the mailbox). The 12:27 run passed: card "Send the mockups to the API team", confidence Medium |
+| A2 | An unrelated date in a mail ("the migration finished on Sunday") | A sentence that tells past news is no longer counted as dated. A worked example was added | Low | Done. Run on 4 Dec passed: "Rollback plan" card "Approve the rollback plan", Due: No due date |
+| A3 | A short reply that mixes thanks with an answer ("Thanks, approved") | An answer word (approved, done, signed, attached, yes, no) makes it an answer. A worked example was added | Low | Done, replaced on 3 Dec by an acknowledgement check that reads the request. "Yes, I will." to a send request stays an acknowledgement |
 | A4 | A prep line that contains "I'm" as real content | The gate's working note filter drops it | Very low | Narrow the filter to lines that describe the lookup |
 | A5 | Wording differs from run to run (due ranges, which related cards are listed, "tied to" wording) | The gate stops wrong answers, but text is not identical between runs | Low | Accept, it is model output |
 | A6 | Topics tagged by meaning | The model can tag loosely ("pricing memo" as pricing sheet) | Low, the client chose meaning over strict | Save more exact topic phrases if precision matters |
