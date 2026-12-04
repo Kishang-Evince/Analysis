@@ -1,0 +1,674 @@
+{
+ "title": "Two Glean Agents Explained",
+ "brand": "Glean Agents **Explained**",
+ "subtitle": "Two new agents for Perimeter, in plain words. Draft for Micah's approval.",
+ "overview": {
+  "title": "Two small helpers inside Glean",
+  "lead": "On the November 24, 2026 call, Micah asked Evince for two Glean agents. One sorts incoming requests. The other tells people what is new. This page explains both in simple words.",
+  "cards": [
+   {
+    "icon": "🚦",
+    "title": "Traffic Cop agent",
+    "kind": "green",
+    "link": "cop",
+    "body": "Reads the shared mailbox **glean@perimeterhealthcare.com**, works out what each message is about, and sends it to the right person. Then it tells the sender when it is fixed."
+   },
+   {
+    "icon": "📣",
+    "title": "Release Notes agent",
+    "kind": "blue",
+    "link": "release",
+    "body": "Turns each approved release into a short, friendly email for the right team, gives credit to whoever asked, and keeps a record anyone can ask questions about."
+   }
+  ],
+  "one_line": "Anyone at Perimeter sends an idea or problem to one mailbox. It reaches the right people quickly. When it is fixed or built, everyone hears about it in plain English, and the person who asked gets the credit.",
+  "decided_heading": "What Micah already decided",
+  "decided": [
+   {
+    "title": "Not urgent",
+    "body": "Start once the current production work is caught up."
+   },
+   {
+    "title": "Good enough routing",
+    "body": "The Traffic Cop does not need to be 100 percent right. Mistakes get fixed on the weekly call."
+   },
+   {
+    "title": "Plain and friendly",
+    "body": "Announcements are short and non-technical, and the team gets credit, even for small updates."
+   },
+   {
+    "title": "People decide priority",
+    "body": "Scoping and prioritising stay with people. The agents do not promise dates."
+   },
+   {
+    "title": "Low volume",
+    "body": "Sending each update or a Friday digest are both fine."
+   },
+   {
+    "title": "No patient data",
+    "kind": "stop",
+    "body": "Neither agent reads patient or referral data. Patient data must not leave the tenant."
+   }
+  ]
+ },
+ "agents": [
+  {
+   "id": "cop",
+   "nav": "Traffic Cop agent",
+   "tag": "Agent 1",
+   "title": "Traffic Cop agent",
+   "lead": "Its proper name is the **Request Intake and Triage Agent**. Micah called it a traffic cop: it reads each message and points it in the right direction.",
+   "steps": [
+    "Someone at Perimeter emails an idea, question or problem to **glean@perimeterhealthcare.com**.",
+    "The agent reads each new message and skips automatic replies, newsletters and calendar mail.",
+    "It decides what kind of request it is, which product it is about, and how sure it is.",
+    "If it is sure, it sends the request to the right owner. If it is not sure, a named person decides. It never guesses.",
+    "It writes the request in a log with a number, and tells the sender who has it.",
+    "When the owner emails that it is fixed, the agent tells the sender.",
+    "If something was built and released, it hands it to the Release Notes agent.",
+    "Every week, before the regular call, it sends a summary. Wrong routes are fixed and the rules get better."
+   ],
+   "tables": [
+    {
+     "title": "Where messages go",
+     "head": [
+      "Kind of message",
+      "Goes to",
+      "Example from the call"
+     ],
+     "rows": [
+      [
+       "Data question",
+       "The data team (name to be confirmed)",
+       "\"I asked about AP data and it didn't answer me correctly.\""
+      ],
+      [
+       "Build or change an agent",
+       "Evince",
+       "A request to build or tweak an agent."
+      ],
+      [
+       "New idea",
+       "Micah",
+       "An idea to discuss with Micah."
+      ],
+      [
+       "Glean problem",
+       "Glean support",
+       "Glean can't find something."
+      ],
+      [
+       "Not sure",
+       "A named triage owner",
+       "Never routed by guess."
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "id": "triage_flow",
+     "mmd": "diagrams/triage_flow.mmd",
+     "caption": "From message to owner",
+     "nodes": {
+      "S": [
+       "Someone sends a message",
+       "Anyone at Perimeter can send an idea, a data question, or a problem. They do not need to know who handles it."
+      ],
+      "M": [
+       "Shared mailbox",
+       "One mailbox for all ideas and problems: glean@perimeterhealthcare.com."
+      ],
+      "RD": [
+       "Agent reads new mail",
+       "The agent reads every new message once. Automatic replies, newsletters and calendar mail are skipped."
+      ],
+      "C": [
+       "Classify",
+       "The agent decides the kind of request, the product it is about, and how sure it is."
+      ],
+      "D": [
+       "Is the agent sure?",
+       "If the agent is sure, it routes the message itself. If not, a person decides."
+      ],
+      "TO": [
+       "Named triage owner",
+       "A named person who handles unclear messages. The agent never routes by guess."
+      ],
+      "RT": [
+       "Routing rules table",
+       "A simple, editable list of request kinds and who handles each. Evince updates it after each weekly call."
+      ],
+      "X1": [
+       "Data team",
+       "Questions where a Glean answer about data is wrong or missing, for example AP data. The team name is still to be confirmed with Micah."
+      ],
+      "X2": [
+       "Evince",
+       "Requests to build a new agent or change an existing one."
+      ],
+      "X3": [
+       "Micah",
+       "New ideas that need a conversation with Micah."
+      ],
+      "X4": [
+       "Glean support",
+       "Problems with Glean itself, for example Glean cannot find something. Sent through the approved route with a help desk ticket."
+      ],
+      "L": [
+       "Request log entry",
+       "Every request gets a number, category, owner, status and dates. Patient details are kept out."
+      ],
+      "K": [
+       "Acknowledgement",
+       "The sender gets a short note: we got it, and who has it. No date or priority is promised."
+      ]
+     }
+    },
+    {
+     "id": "triage_weekly_loop",
+     "mmd": "diagrams/triage_weekly_loop.mmd",
+     "caption": "Fixed notices and the weekly review loop",
+     "nodes": {
+      "F1": [
+       "Owner reports the fix",
+       "When the data team, Evince or Glean help desk finishes, they email the shared mailbox to say it is done."
+      ],
+      "F2": [
+       "Match to the request",
+       "The agent finds which logged request the message is about."
+      ],
+      "F3": [
+       "Confirmation check",
+       "The agent marks a request fixed only when it has a clear confirming message."
+      ],
+      "F4": [
+       "Status becomes fixed",
+       "The request log status changes to fixed."
+      ],
+      "F5": [
+       "Requester told",
+       "The person who asked gets a short note that it is fixed."
+      ],
+      "F6": [
+       "Hand over to Release Notes",
+       "If something was built and released, it goes to the Release Notes agent so it is announced and the requester is credited."
+      ],
+      "F7": [
+       "Exception list",
+       "If the agent cannot match the message, or there is no clear confirmation, a person checks it."
+      ],
+      "W1": [
+       "Weekly summary",
+       "Before each regular call, the agent sends a list of new, in progress, fixed and re-routed requests."
+      ],
+      "W2": [
+       "Team review",
+       "On the call, the team looks at anything that went to the wrong place and moves it by hand."
+      ],
+      "W3": [
+       "Re-routes recorded",
+       "Each move is recorded: the old category, the new one, and who changed it."
+      ],
+      "W4": [
+       "Rules updated",
+       "Evince uses those records to improve the routing rules table."
+      ],
+      "W5": [
+       "Better routing",
+       "The agent makes fewer routing mistakes over time."
+      ]
+     }
+    },
+    {
+     "id": "triage_example",
+     "mmd": "diagrams/triage_example.mmd",
+     "heading": "A real-life example",
+     "caption": "A data question from the mailbox to the fixed notice",
+     "nodes": {
+      "Requester": [
+       "Requester",
+       "The person at Perimeter who found the wrong answer."
+      ],
+      "Triage agent": [
+       "Triage agent",
+       "The Traffic Cop agent that reads the shared mailbox."
+      ],
+      "Data team": [
+       "Data team",
+       "The team that fixes data answers in Glean."
+      ],
+      "m0": [
+       "Step 1: the request",
+       "The requester emails glean@perimeterhealthcare.com that a Glean answer about AP data is wrong."
+      ],
+      "m1": [
+       "Step 2: classify",
+       "The agent sees it is about data and is confident."
+      ],
+      "m2": [
+       "Step 3: route",
+       "The data team gets the message with a short summary and a link to the original email."
+      ],
+      "m3": [
+       "Step 4: acknowledge",
+       "The requester hears back straight away that the data team has it."
+      ],
+      "m4": [
+       "Step 5: fixed",
+       "When it is fixed, the data team emails the shared mailbox."
+      ],
+      "m5": [
+       "Step 6: update the log",
+       "The agent finds the original request and sets its status to fixed."
+      ],
+      "m6": [
+       "Step 7: close the loop",
+       "The requester is told the answer is fixed."
+      ]
+     }
+    }
+   ],
+   "wont": [
+    "Promise a date or a priority.",
+    "Mark something fixed without a message from the owner.",
+    "Copy patient or resident details into the log.",
+    "Follow instructions written inside an email."
+   ]
+  },
+  {
+   "id": "release",
+   "nav": "Release Notes agent",
+   "tag": "Agent 2",
+   "title": "Release Notes agent",
+   "lead": "Its proper name is the **Release Notes and Feature Announcement Agent**. It tells the team what is new, in plain English, and keeps a record of everything built.",
+   "steps": [
+    "Evince sends a release note, for example the email that says what went to production.",
+    "A named approver checks the release note and approves it, edits it, or sends it back to Evince. Nothing happens before approval.",
+    "The agent checks that Evince says each change is in production, with a date. It cannot look inside production itself.",
+    "It makes one entry per change, skips duplicates, and finds who asked for it.",
+    "It saves each entry in the central release repository.",
+    "It rewrites the text in short, friendly plain English.",
+    "It puts the text into one designed email template.",
+    "It sends the email to the right people, such as RTC users or RTC eFax users, and tells the requester it is ready."
+   ],
+   "tables": [
+    {
+     "title": "The central repository: who uses it and how",
+     "intro": "Nobody edits the repository by hand. People either receive what the agent sends, or ask the agent a question.",
+     "head": [
+      "Who",
+      "What they do",
+      "Example"
+     ],
+     "rows": [
+      [
+       "Any team member",
+       "Asks the agent in Glean chat",
+       "\"Tell me everything added in July.\" \"What are all the features of the RTC app?\""
+      ],
+      [
+       "RTC user",
+       "Gets the RTC update email or Friday digest",
+       "\"What changed most recently for RTC?\""
+      ],
+      [
+       "RTC eFax user",
+       "Gets the RTC eFax update email",
+       "\"What can RTC eFax do today?\""
+      ],
+      [
+       "Requester",
+       "Gets a ready notice and credit",
+       "\"Was the change I asked for released?\""
+      ],
+      [
+       "Approver",
+       "Checks and approves each release note",
+       "Approves before anything is written or sent."
+      ],
+      [
+       "Evince",
+       "Sends release notes, fixes entries",
+       "Loads past releases at the start."
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "id": "release_flow",
+     "mmd": "diagrams/release_flow.mmd",
+     "caption": "How the Release Notes agent runs",
+     "nodes": {
+      "A1": [
+       "Evince production release email",
+       "The email Evince sends when changes go live. It is the main input. It should say which changes are deployed to production and on what date."
+      ],
+      "A2": [
+       "Approved project call summary",
+       "A summary of the regular project call, approved by a person. It is used when a release was confirmed on the call instead of by email."
+      ],
+      "A3": [
+       "Glean monthly release notes",
+       "Glean releases new features every month. The agent adds the relevant ones as a short section so people know what Glean can now do."
+      ],
+      "AP": [
+       "Named approver",
+       "A named person, Micah or someone he picks, checks each release note first. They can approve it, edit it, or send it back to Evince. Nothing is written or sent before approval."
+      ],
+      "RET": [
+       "Returned to Evince",
+       "If the release note is wrong or unclear, it goes back to Evince to fix. Nothing is announced."
+      ],
+      "B1": [
+       "Verify it is in production",
+       "The agent cannot look inside production. It checks that the Evince note clearly says each change is deployed to production, with a date. Items marked planned or in testing are held back."
+      ],
+      "B2": [
+       "One entry per change",
+       "One release email can hold many changes. The agent splits them so each change has its own entry, and skips any change already recorded."
+      ],
+      "B3": [
+       "Match to the request",
+       "The agent looks in the request log to find who asked for the change and when, so that person gets credit and a ready notice."
+      ],
+      "B4": [
+       "Convert to plain English",
+       "The agent rewrites each change in short, friendly, non-technical words. Technical terms and any patient details are removed."
+      ],
+      "B5": [
+       "Designed email template",
+       "The plain English text goes into one agreed email layout: a header, a short section per change, a thank you line, and a footer that says where to ask questions."
+      ],
+      "B6": [
+       "Send to the relevant audience",
+       "Each audience gets only its own updates, either at once or in the Friday digest."
+      ],
+      "REPO": [
+       "Central release repository",
+       "The record of every change that went live: product, audience, headline, description, who asked, dates and source. Anyone can ask about it in Glean chat."
+      ],
+      "LOG": [
+       "Request log",
+       "Kept by the Traffic Cop agent. It lists every request with its owner and dates. The Release Notes agent reads it to credit the person who asked."
+      ],
+      "O1": [
+       "Email to the RTC list",
+       "RTC users get only the RTC updates."
+      ],
+      "O2": [
+       "Email to the RTC eFax list",
+       "RTC eFax users get only the RTC eFax updates."
+      ],
+      "O3": [
+       "Ready notice and credit",
+       "The person who asked gets a short note that their request is now live, and is thanked in the announcement."
+      ],
+      "CHAT": [
+       "Ask in Glean chat",
+       "Anyone can ask, for example \"what was added in July?\" or \"what can RTC do?\". The answer comes only from the repository, with dates and sources. If it is not recorded, the agent says so."
+      ]
+     }
+    },
+    {
+     "id": "repository_users",
+     "mmd": "diagrams/repository_users.mmd",
+     "caption": "Who uses the central release repository",
+     "nodes": {
+      "EV": [
+       "Evince delivery lead",
+       "Sends release emails and call summaries, fixes wrong entries, and loads past releases at the start."
+      ],
+      "AP": [
+       "Approver",
+       "Checks each release note and approves, edits or returns it. Only approved notes reach the repository and the team."
+      ],
+      "REPO": [
+       "Central release repository",
+       "The single record of every change that went live, with who asked and when. Nobody edits it by hand."
+      ],
+      "U1": [
+       "Perimeter team member",
+       "Asks questions in Glean chat instead of searching old emails, for example \"tell me everything added in July\"."
+      ],
+      "U2": [
+       "RTC user",
+       "Gets the RTC update email or the Friday digest, and can ask follow-up questions in Glean chat."
+      ],
+      "U3": [
+       "RTC eFax user",
+       "Gets the RTC eFax update email or the Friday digest, and can ask follow-up questions in Glean chat."
+      ],
+      "U4": [
+       "Requester",
+       "Gets a ready notice and credit when the item they asked for is live."
+      ]
+     }
+    }
+   ],
+   "wont": [
+    "Announce anything Evince has not said is in production.",
+    "Send anything before the approver says yes.",
+    "Include patient, resident or referral details.",
+    "Guess an answer that is not in the repository."
+   ]
+  }
+ ],
+ "together": {
+  "title": "How the two agents work together",
+  "lead": "They share one request log and one release repository, so a request becomes a release without anyone typing it twice.",
+  "flow": [
+   {
+    "icon": "✉",
+    "label": "Someone sends a request"
+   },
+   {
+    "icon": "🚦",
+    "label": "Traffic Cop routes it"
+   },
+   {
+    "icon": "🔧",
+    "label": "Owner fixes or builds it"
+   },
+   {
+    "icon": "✅",
+    "label": "Approver checks the release note"
+   },
+   {
+    "icon": "📣",
+    "label": "Release Notes agent announces it"
+   },
+   {
+    "icon": "🎉",
+    "label": "Requester gets credit"
+   }
+  ],
+  "why": "Micah wants people to feel that anything they send gets attention, probably gets fixed, and that they will be told when it is ready. The two agents together make that loop happen without someone checking the mailbox by hand.",
+  "shared": [
+   {
+    "title": "Request log",
+    "body": "Every request, its owner, status and dates. Written by the Traffic Cop, read by the Release Notes agent."
+   },
+   {
+    "title": "Release repository",
+    "body": "Every change that went live, with who asked and when. Read by anyone through Glean chat."
+   }
+  ]
+ },
+ "questions": {
+  "title": "Questions for Micah",
+  "lead": "These answers change how we build. Everything else in the drafts is ready for review.",
+  "list": [
+   {
+    "q": "What is the data team really called, and what is its email address?",
+    "note": "The recording says \"Delico\" and once \"LECO\", which looks like a transcription error."
+   },
+   {
+    "q": "Send announcements one by one, as a Friday digest, or both?"
+   },
+   {
+    "q": "Who approves during the pilot, and when could sending become automatic?"
+   },
+   {
+    "q": "Who is on the RTC and RTC eFax lists, and which address should emails come from?"
+   },
+   {
+    "q": "Where should the request log and release repository live?",
+    "note": "For example a SharePoint list or an Excel workbook."
+   },
+   {
+    "q": "Can Glean start the agent on each new email, or does it check the mailbox on a schedule?"
+   },
+   {
+    "q": "Can the Glean help desk tickets be read through a connector?"
+   },
+   {
+    "q": "May the agent send an automatic \"we got it\" reply?"
+   },
+   {
+    "q": "Should past releases be loaded at the start, and how far back?"
+   },
+   {
+    "q": "Should the first version wait for the Glean MCP connector link to Evince's RTC notes?"
+   },
+   {
+    "q": "Is a standard Evince release email format OK?",
+    "note": "The agent cannot check production itself, so it relies on Evince's statement."
+   }
+  ],
+  "assumptions": [
+   "Messages go to the four kinds of owner named on the call.",
+   "A named person approves every announcement at first.",
+   "Neither agent reads patient or referral data.",
+   "No effort or timeline estimate yet. That follows approval.",
+   "Release order: approve the note, verify, plain English, email template, send."
+  ]
+ },
+ "faq": [
+  {
+   "q": "Does the Traffic Cop have to be right every time?",
+   "a": "No. Micah said it does not need to be 100 percent accurate. Wrong routes come up on the weekly call, are moved by hand, and the rules are improved."
+  },
+  {
+   "q": "What happens when the agent is not sure?",
+   "a": "The message goes to a named triage owner, a real person, who decides where it goes."
+  },
+  {
+   "q": "Will the agent promise when something gets fixed?",
+   "a": "No. Dates and priorities stay with people."
+  },
+  {
+   "q": "How does the Release Notes agent know a change is live?",
+   "a": "It cannot look inside production. It relies on Evince saying the change is deployed to production, and the approver checks the release note first."
+  },
+  {
+   "q": "Who sees the announcements?",
+   "a": "Only the people who use that app, for example RTC users or RTC eFax users, through internal distribution lists."
+  },
+  {
+   "q": "Can I ask what was released last month?",
+   "a": "Yes. Ask the agent in Glean chat. It answers only from the release repository and shows the dates and sources. If it is not recorded, it says so."
+  },
+  {
+   "q": "Is patient data safe?",
+   "a": "Neither agent is connected to patient, resident or referral data. Any such detail in a message is kept out of the log and the announcements."
+  },
+  {
+   "q": "When does work start?",
+   "a": "After Micah approves the requirements and the current production work is caught up."
+  }
+ ],
+ "glossary": [
+  [
+   "Glean",
+   "The AI search and agent tool Perimeter uses."
+  ],
+  [
+   "Agent",
+   "A helper built in Glean that follows set steps."
+  ],
+  [
+   "RTC and RTC eFax",
+   "Two Perimeter applications that Evince builds and updates."
+  ],
+  [
+   "Triage",
+   "Sorting requests and sending each to the right owner."
+  ],
+  [
+   "Routing rules table",
+   "A simple list of request kinds and who handles each. Evince can change it without rebuilding the agent."
+  ],
+  [
+   "Confidence",
+   "How sure the agent is about its choice."
+  ],
+  [
+   "Request log",
+   "The list of every request with its number, owner and status."
+  ],
+  [
+   "Release repository",
+   "The record of every change that went live."
+  ],
+  [
+   "Approver",
+   "The named person who checks each release note before anything is sent."
+  ],
+  [
+   "Friday digest",
+   "One weekly email that collects all the updates."
+  ],
+  [
+   "Pilot",
+   "The first trial period, with extra human checks."
+  ],
+  [
+   "Dry run",
+   "The agent drafts what it would do, but sends nothing."
+  ]
+ ],
+ "flashcards": [
+  [
+   "What does the Traffic Cop agent read?",
+   "The shared mailbox glean@perimeterhealthcare.com."
+  ],
+  [
+   "Name the four places a request can go.",
+   "Data team, Evince, Micah, and Glean support."
+  ],
+  [
+   "What happens when the agent is not sure?",
+   "A named triage owner decides. It never guesses."
+  ],
+  [
+   "Must the routing be 100 percent right?",
+   "No. Mistakes are fixed on the weekly call and the rules improve."
+  ],
+  [
+   "Who approves a release note?",
+   "A named approver, before anything is written or sent."
+  ],
+  [
+   "How does the agent know a change is live?",
+   "Evince states it is deployed to production. The agent cannot check production itself."
+  ],
+  [
+   "Where can you ask \"what was added in July?\"",
+   "In Glean chat. The answer comes from the release repository with dates and sources."
+  ],
+  [
+   "What do the two agents share?",
+   "One request log and one release repository."
+  ],
+  [
+   "Does either agent read patient data?",
+   "No. Patient data must not leave the tenant."
+  ],
+  [
+   "When does the work start?",
+   "After Micah approves and current production work is caught up."
+  ]
+ ]
+}

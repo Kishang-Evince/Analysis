@@ -1,0 +1,8 @@
+flowchart LR
+  EV["Evince delivery lead"] -->|"release emails and call summaries"| AP["Approver"]
+  AP -->|"approved release note"| REPO[("Central release repository")]
+  U1["Perimeter team member"] -->|"asks in Glean chat"| REPO
+  REPO -->|"answer with dates and sources"| U1
+  REPO -->|"RTC announcement"| U2["RTC user"]
+  REPO -->|"RTC eFax announcement"| U3["RTC eFax user"]
+  REPO -->|"ready notice and credit"| U4["Requester"]

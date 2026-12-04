@@ -1,0 +1,11 @@
+sequenceDiagram
+  actor R as Requester
+  participant A as Triage agent
+  participant D as Data team
+  R->>A: Emails the mailbox, the AP data answer is wrong
+  A->>A: Classifies as a data question
+  A->>D: Routes it with a short summary and a link
+  A->>R: Received, the data team has it
+  D->>A: Emails the mailbox, this is fixed
+  A->>A: Matches it to the request and marks it fixed
+  A->>R: Your answer has been fixed

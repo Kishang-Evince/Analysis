@@ -1,0 +1,14 @@
+flowchart TD
+  S["Perimeter team member sends an idea, question or problem"] --> M["Shared mailbox glean@perimeterhealthcare.com"]
+  M --> RD["Agent reads each new message and skips auto replies, newsletters and calendar mail"]
+  RD --> C["Classify: category, product, confidence"]
+  C --> D{"Confident?"}
+  D -->|no| TO["Named triage owner decides"]
+  TO --> RT
+  D -->|yes| RT["Choose the owner from the routing rules table"]
+  RT --> X1["Data team: data question"]
+  RT --> X2["Evince: build or change an agent"]
+  RT --> X3["Micah: new idea to discuss"]
+  RT --> X4["Glean support: Glean platform issue"]
+  RT --> L["Request log entry"]
+  RT --> K["Acknowledgement to the requester"]
