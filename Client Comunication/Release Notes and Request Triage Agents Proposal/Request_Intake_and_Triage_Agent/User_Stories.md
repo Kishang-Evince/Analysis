@@ -20,7 +20,7 @@ Roles used:
 
 | ID | Story | Acceptance criteria | Needs |
 | --- | --- | --- | --- |
-| RT-01 | As a Perimeter team member, I want to send an idea, question, or problem to one shared mailbox, so that I do not need to know who should receive it. | 1. The agent reads every new message in glean@perimeterhealthcare.com.<br>2. Automatic replies, newsletters, and calendar messages are skipped and not logged as requests.<br>3. Each message is read only once. | OQ6 trigger or schedule |
+| RT-01 | As a Perimeter team member, I want to send an idea, question, or problem to one shared mailbox, so that I do not need to know who should receive it. | 1. The agent reads every new message in glean@perimeterhealthcare.com.<br>2. Automatic replies, newsletters, and calendar messages are skipped and not logged as requests.<br>3. Each message is read only once. | Glean must support a new-mail trigger on the shared mailbox. To be confirmed in the Glean builder. |
 | RT-02 | As Micah, I want each message classified as a data question, an agent build or change, an idea to discuss, or a Glean support issue, so that it reaches the right party. | 1. Every request gets one category and a confidence level.<br>2. The product it concerns is recorded when it can be identified.<br>3. Messages that fit no category are marked unclear. | OQ1 data team name |
 | RT-03 | As Micah, I want the categories and receiving parties kept in an editable table, so that Evince can improve the rules after each weekly call without rebuilding the agent. | 1. The table holds category, keywords or description, receiving party, and address.<br>2. A change to the table takes effect on the next run.<br>3. The table has a version or change history. | Evince addition |
 | RT-04 | As a triage owner, I want low confidence or unclear requests sent to me, so that nothing is routed by guess. | 1. Requests below the confidence level go to the triage owner and not to a receiving party.<br>2. The message to the triage owner shows the best guess and the reason it was unsure.<br>3. The confidence level is set in the rules table. | Evince addition |
@@ -30,7 +30,7 @@ Roles used:
 | ID | Story | Acceptance criteria | Needs |
 | --- | --- | --- | --- |
 | RT-05 | As a receiving party, I want to receive the request with a short summary, category, confidence, and a link to the original, so that I can start without searching the mailbox. | 1. The routed message is sent only to the approved internal owner for that category.<br>2. It contains the summary, category, confidence, request number, and link to the original.<br>3. Patient and resident detail is left out of the summary. | |
-| RT-06 | As a requester, I want an acknowledgement that my message was received and who has it, so that I know it was not lost. | 1. The acknowledgement names the receiving party and the request number.<br>2. It does not promise a date or priority.<br>3. It is sent once per request. | OQ8 automatic acknowledgement allowed |
+| RT-06 | As a requester, I want an acknowledgement that my message was received and who has it, so that I know it was not lost. | 1. The acknowledgement is an email sent to the person who sent the message to glean@perimeterhealthcare.com.<br>2. It is a proper, polite message that names the receiving party and the request number.<br>3. It does not promise a date or priority.<br>4. It is sent once per request. | Decided |
 | RT-07 | As Micah, I want repeated requests about the same issue linked instead of logged again, so that the log stays accurate. | 1. A new message about an open issue is linked to the existing request.<br>2. The receiving party is told about the new message on the existing request.<br>3. A reviewer can unlink a wrong match. | Evince addition |
 
 ## Log, status, and notification
@@ -38,15 +38,14 @@ Roles used:
 | ID | Story | Acceptance criteria | Needs |
 | --- | --- | --- | --- |
 | RT-08 | As Micah, I want a log of every request with category, owner, status, and the dates received, routed, fixed, and released, so that I can see what flowed through. | 1. Each request has a request number.<br>2. Status history is kept.<br>3. Log text contains no patient or resident detail.<br>4. Only the Perimeter and Evince project team can open the log. | OQ5 where the log lives |
-| RT-09 | As a requester, I want to be told when my request is fixed, so that I feel my request got attention. | 1. The agent reads fix confirmations from the data team, Evince, and Glean help desk and matches each to a request.<br>2. A request is marked fixed only when a confirming message or matching release entry exists.<br>3. The requester receives a short fixed message.<br>4. A confirmation that cannot be matched goes to the exception list. | OQ7 help desk connector |
+| RT-09 | As a requester, I want to be told when my request is fixed, so that I feel my request got attention. | 1. The agent reads fix confirmations from the data team, Evince, and Glean help desk and matches each to a request.<br>2. A request is marked fixed only when a confirming message or matching release entry exists.<br>3. The requester receives a short fixed message.<br>4. A confirmation that cannot be matched goes to the exception list. | Assumption: help desk updates arrive by email in version one |
 | RT-10 | As a requester, I want to be told when what I asked for is released, so that I know I can use it. | 1. When a request is matched to a release entry, the requester is notified.<br>2. The released request is passed to the Release Notes and Feature Announcement Agent.<br>3. The status in the log changes to released. | Depends on RL-06 |
 
-## Weekly review and improvement
+## Review and improvement
 
 | ID | Story | Acceptance criteria | Needs |
 | --- | --- | --- | --- |
-| RT-11 | As Micah, I want a weekly summary before the regular project call, so that we can review what came in without checking the mailbox. | 1. The summary lists new, in progress, fixed, and re-routed requests.<br>2. It lists items that may be misrouted.<br>3. It is sent before the regular call. | |
-| RT-12 | As an Evince delivery lead, I want every manual re-route recorded, so that the rules can be improved. | 1. A re-route records the original category, the new category, and who changed it.<br>2. The weekly summary shows re-routes since the last call.<br>3. Re-routes can be exported to update the rules table. | |
+| RT-12 | As an Evince delivery lead, I want every manual re-route recorded, so that the rules can be improved. | 1. A re-route records the original category, the new category, and who changed it.<br>2. Re-routes since the last call can be listed for the regular call.<br>3. Re-routes can be exported to update the rules table. | |
 | RT-13 | As Micah, I want aging reminders for requests with no update, so that nothing sits unnoticed. | 1. The reminder period is set in the rules table.<br>2. The reminder goes to the receiving party, with the triage owner copied.<br>3. A reminder is sent once per period. | Evince addition |
 
 ## Safety and rollout

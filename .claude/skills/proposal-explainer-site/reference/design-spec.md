@@ -7,7 +7,8 @@ This is a record of what `scripts/template.html` does. Do not change it for a si
 - Two columns: a 270 px sticky side menu and a content column up to 980 px wide.
 - A round menu button fixed at the top left hides and shows the side menu. The choice is remembered. On phones the menu starts hidden and closes after a choice.
 - At 820 px wide or less the side menu becomes a strip above the content and the content has 16 px side gutters.
-- One section is visible at a time. The address hash (`#cop`) opens that section.
+- One page is visible at a time. The address hash (`#cop-faq`) opens that page.
+- The menu has a Home item and one folding group per agent. A tag above each page title names the agent, so the reader always knows whose data they are reading. Opening a page unfolds its group. On phones the groups sit in one scrolling strip.
 
 ## Colour and theme
 

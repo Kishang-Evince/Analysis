@@ -25,10 +25,16 @@ A busy, non-technical stakeholder who has not read the proposals. After five min
 - Do not use the words "leverage", "utilize", "seamless", "robust" or "cutting-edge".
 - Steps start with who or what acts: "The agent reads...", "Evince sends...".
 
+## Keeping the agents apart
+
+- Every question, term, FAQ and card belongs to exactly one agent. If both agents need it, write it twice in that agent's own words.
+- Home holds only what is truly shared: the agent cards, the big idea, the joint flow and the shared pieces.
+- Use the same section recipes for each agent so the two groups read alike.
+
 ## Section recipes
 
-- **Overview cards:** one per agent. Body is two sentences: what it reads or takes in, then what it gives back.
-- **One line idea:** the whole story from first request to credit in two sentences.
+- **Home agent cards:** one per agent. Body is two sentences: what it reads or takes in, then what it gives back.
+- **One line idea:** on Home, the whole story from first request to credit. On an agent page, that agent's story in two sentences.
 - **Decided:** decisions the client made on the call or in writing. Keep titles to 1 to 3 words.
 - **Steps:** 6 to 9. First step is the trigger. Last step is the result or the feedback loop.
 - **Tables:** at most two per agent. One routing or role table is usually enough.

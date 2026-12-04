@@ -15,7 +15,7 @@ Reads the ideas, questions, and problems the Perimeter team sends to the shared 
 
 | Primary owner | Micah Laughlin (Stratos Edge) as requirement owner, Evince Development and the data team as the main receiving parties, Perimeter team members as requesters |
 | --- | --- |
-| Trigger | Scheduled check of the intake mailbox at a short interval with an on-demand run, or event-based on a new message if Glean supports it for this mailbox. A weekly summary runs before the regular project call. |
+| Trigger | Event-based on each new message in the intake mailbox, with no schedule. |
 | Primary data sources | Shared intake mailbox (glean@perimeterhealthcare.com), routing rules table, request log, fix confirmation emails from the data team, Evince delivery updates, Glean help desk ticket updates, the release repository from the Release Notes and Feature Announcement Agent |
 | Compliance boundary | Internal requests that may mention patient or financial data. Content stays inside the Perimeter tenant and is minimised in the log and in forwarded messages. |
 Stated Requirements
@@ -30,7 +30,7 @@ Additional Technical Requirements
 | - A routing rules table that lives outside the agent text and can be edited by Evince without rebuilding the agent.<br>- A confidence level on every classification, with low confidence items sent to a human triage owner instead of a guessed party.<br>- A request log with a request number, category, owner, status, and dates for received, routed, fixed, and released.<br>- Capture of every manual correction so the rules can be improved.<br>- Duplicate detection so repeated requests about the same issue are linked instead of logged again.<br>- Linking to Glean help desk tickets when a request is a Glean platform issue. |
 Trigger
 
-Scheduled check of the intake mailbox at a short interval with an on-demand run, or event-based on a new message if Glean supports it for this mailbox. A weekly summary runs before the regular project call.
+Event-based on each new message in the intake mailbox, with no schedule.
 
 Data Sources and Connectors
 
@@ -64,13 +64,11 @@ Send the request to the chosen party with a short summary, the category, the con
 
 Send low confidence or unclear requests to the human triage owner for a decision.
 
-Send the requester a short acknowledgement that their message was received and who has it.
+Send an acknowledgement email to the person who sent the message to glean@perimeterhealthcare.com. It is a proper message that says their message was received and who has it.
 
 Read fix and delivery updates from the data team, Evince, and Glean help desk, match each to its request, and update the status.
 
 Tell the requester when their item is fixed or released, and pass released items to the Release Notes and Feature Announcement Agent.
-
-Before each regular project call, produce a weekly summary of new, in progress, fixed, and re-routed requests, and list items that appear misrouted.
 
 Record each manual re-route and use it to improve the routing rules.
 
@@ -80,11 +78,9 @@ Routed request message to the receiving party.
 
 Request log entry and status history.
 
-Acknowledgement to the requester.
+Acknowledgement email to the person who sent the message.
 
 Fixed or released notification to the requester.
-
-Weekly request summary with a list of possible misroutes.
 
 Routing correction record used to improve the rules.
 
@@ -129,17 +125,16 @@ flowchart TD
   RT --> X3["Micah: new idea to discuss"]
   RT --> X4["Glean support: Glean platform issue"]
   RT --> L["Request log entry"]
-  RT --> K["Acknowledgement to the requester"]
+  RT --> K["Acknowledgement email to the person who sent the message"]
 ```
 
 Operating Cycle
 
 | **When** | **What happens** |
 | --- | --- |
-| Each time the mailbox is checked (a short interval, or on a new message if Glean allows) | The agent reads new messages, skips automatic replies, newsletters and calendar mail, classifies each one, routes it, logs it, and acknowledges the sender. |
+| Each time a new message arrives | The agent reads new messages, skips automatic replies, newsletters and calendar mail, classifies each one, routes it, logs it, and acknowledges the sender. |
 | When a receiving party emails a fix or a Glean help desk ticket changes | The agent matches it to the request, marks it fixed only with a confirming message, tells the requester, and passes released items to the Release Notes and Feature Announcement Agent. |
-| Before each regular project call | The agent sends a weekly summary of new, in progress, fixed and re-routed requests, with items that look misrouted. |
-| On the call | The team reviews the summary. Wrong routes are moved by hand. |
+| On the regular call | The team raises any message that went to the wrong place. It is moved by hand. |
 | After the call | Evince records each manual re-route and updates the routing rules table. |
 | When a request has no update for the agreed period | The agent sends an aging reminder to the receiving party. |
 
@@ -152,9 +147,9 @@ flowchart LR
     F3 -->|yes| F4["Status becomes fixed"] --> F5["Requester told it is fixed"] --> F6["If released, pass to the Release Notes agent"]
     F3 -->|no| F7["Exception list for a person to check"]
   end
-  subgraph W["Every week"]
+  subgraph W["On the regular call"]
     direction LR
-    W1["Weekly summary before the call"] --> W2["Team reviews misroutes"] --> W3["Manual re-routes recorded"] --> W4["Evince updates the routing rules table"] --> W5["Better routing next week"]
+    W2["Team reviews misroutes"] --> W3["Manual re-routes recorded"] --> W4["Evince updates the routing rules table"] --> W5["Better routing next week"]
   end
 ```
 
@@ -174,10 +169,10 @@ How Users Interact with the Agent
 
 | **User** | **What they do** | **What the agent does** |
 | --- | --- | --- |
-| Requester | Emails the shared mailbox with an idea, question or problem. | Acknowledges it, names who has it, and later tells them it is fixed or released. |
+| Requester | Emails the shared mailbox with an idea, question or problem. | Gets an acknowledgement email that names who has it, and later is told it is fixed or released. |
 | Receiving party (data team, Evince, Glean support) | Receives the routed message, works on it, and emails the mailbox when it is fixed. | Reads the confirmation and updates the request status. |
 | Triage owner | Decides on messages the agent was not sure about. | Records the decision and routes the message. |
-| Micah | Reads the weekly summary and corrects misroutes on the call. | Records each correction and uses it to improve the rules. |
+| Micah | Raises misroutes on the regular call and corrects them by hand. | Records each correction and uses it to improve the rules. |
 | Evince delivery lead | Maintains the routing rules table and the agent. | Applies the updated rules on the next run. |
 
 Worked Example

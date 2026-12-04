@@ -1,8 +1,10 @@
 flowchart LR
-  EV["Evince delivery lead"] -->|"release emails and call summaries"| AP["Approver"]
-  AP -->|"approved release note"| REPO[("Central release repository")]
+  EV["Release note sender at Evince, who is also the approver"] -->|"sends the release note"| AG["Release Notes agent"]
+  AG -->|"plain English draft"| EV
+  EV -->|"approves the draft"| AG
+  AG -->|"saves the entry"| REPO[("Central release repository of formatted release notes")]
   U1["Perimeter team member"] -->|"asks in Glean chat"| REPO
-  REPO -->|"answer with dates and sources"| U1
-  REPO -->|"RTC announcement"| U2["RTC user"]
-  REPO -->|"RTC eFax announcement"| U3["RTC eFax user"]
-  REPO -->|"ready notice and credit"| U4["Requester"]
+  REPO -->|"plain English notes with dates and sources"| U1
+  AG -->|"RTC announcement"| U2["RTC user"]
+  AG -->|"RTC eFax announcement"| U3["RTC eFax user"]
+  AG -->|"ready notice and credit"| U4["Requester"]

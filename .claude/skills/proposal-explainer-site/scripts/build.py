@@ -7,6 +7,9 @@ Usage:
 SITE_JSON is the content file (see reference/site-schema.md).
 Mermaid .mmd paths inside it are relative to the folder that holds SITE_JSON.
 The output is OUT/index.html, one self-contained file (charts are inlined SVG).
+
+Structure (fixed): one Home page, then a group of 7 pages per agent.
+Every agent has its own overview, steps, charts, questions, FAQ, glossary and flashcards.
 """
 import argparse, html, json, os, re, shutil, subprocess, sys, tempfile
 
@@ -14,16 +17,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 # fixed rules: change them in SKILL.md and here together, never per project
 LIMITS = {
-    'overview_cards': (2, 3),
     'decided': (4, 6),
     'steps': (6, 9),
     'faq': (6, 8),
     'glossary': (10, 14),
     'flashcards': (8, 10),
     'wont': (3, 5),
+    'diagrams': (2, 3),
     'agents': (1, 4),
 }
 BAD_CHARS = ['—', ';']  # no em dash, no semicolon in any visible text
+PAGES = [('overview', 'Overview'), ('how', 'How it works'), ('diagrams', 'Diagrams'),
+         ('questions', 'Questions and assumptions'), ('faq', 'FAQ'), ('glossary', 'Glossary'), ('cards', 'Flashcards')]
 
 
 def e(t):
@@ -35,10 +40,10 @@ def rich(t):
     return re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', e(t))
 
 
-def check_count(name, n, warn):
+def check_count(name, n, warn, who=''):
     lo, hi = LIMITS[name]
     if not (lo <= n <= hi):
-        warn.append('%s has %d items, expected %d to %d' % (name, n, lo, hi))
+        warn.append('%s%s has %d items, expected %d to %d' % (who + ': ' if who else '', name, n, lo, hi))
 
 
 def collect_text(o):
@@ -103,6 +108,12 @@ def table(head, rows):
     return '<div class="table-wrap"><table>\n    <tr>%s</tr>\n    %s\n  </table></div>' % (th, body)
 
 
+def section(sid, tag, title, body, on=False, wide=False):
+    cls = ' '.join(c for c in ('on' if on else '', 'wide' if wide else '') if c)
+    return '<section id="%s"%s>\n  <span class="tag">%s</span>\n  <h1>%s</h1>\n  %s\n</section>' % (
+        e(sid), ' class="%s"' % cls if cls else '', e(tag), e(title), body)
+
+
 def build(spec_path, out_dir, mmdc, chrome):
     spec = json.load(open(spec_path))
     base = os.path.dirname(os.path.abspath(spec_path))
@@ -110,111 +121,78 @@ def build(spec_path, out_dir, mmdc, chrome):
     details = {}
     nav = []
     secs = []
-
-    def nav_btn(i, label, on=False):
-        nav.append('    <button data-tab="%s"%s>%s</button>' % (e(i), ' class="on"' if on else '', e(label)))
-
-    # 1 overview (always first, always present)
-    o = spec['overview']
-    check_count('overview_cards', len(o['cards']), warn)
-    check_count('decided', len(o['decided']), warn)
-    nav_btn('overview', 'Overview', True)
-    secs.append('''<section id="overview" class="on">
-  <span class="tag">Overview</span>
-  <h1>%s</h1>
-  <p class="lead">%s</p>
-  %s
-  <h2>The big idea in one line</h2>
-  <div class="card"><p>%s</p></div>
-  <h2>%s</h2>
-  %s
-</section>''' % (e(o['title']), rich(o['lead']), cards(o['cards']), rich(o['one_line']),
-                 e(o.get('decided_heading', 'What is already decided')), cards(o['decided'])))
-
-    # 2 one tab per agent
     agents = spec['agents']
     check_count('agents', len(agents), warn)
+
+    def btn(i, label, on=False):
+        return '<button data-tab="%s"%s>%s</button>' % (e(i), ' class="on"' if on else '', e(label))
+
+    # ---- Home: both agents side by side, plus how they fit together
+    h = spec['home']
+    nav.append('    ' + btn('home', 'Home', True))
+    home_cards = [dict(a['card'], title=a['nav'], link=a['id'] + '-overview') for a in agents]
+    body = '<p class="lead">%s</p>\n  %s\n  <h2>The big idea in one line</h2>\n  <div class="card"><p>%s</p></div>' % (
+        rich(h['lead']), cards(home_cards), rich(h['one_line']))
+    if len(agents) >= 2:
+        t = h['together']
+        flow = '<b>&rarr;</b>\n    '.join('<span>%s %s</span>' % (s['icon'], e(s['label'])) for s in t['flow'])
+        body += ('\n  <h2>How the agents work together</h2>\n  <p>%s</p>\n  <div class="flow">\n    %s\n  </div>\n'
+                 '  <div class="card green" style="margin-top:12px"><p>%s</p></div>\n  <h2>Shared pieces</h2>\n  %s'
+                 % (rich(t['lead']), flow, rich(t['why']), cards(t['shared'])))
+    secs.append(section('home', 'Home', h['title'], body, True))
+
+    # ---- one group of seven pages per agent
     for a in agents:
-        check_count('steps', len(a['steps']), warn)
-        check_count('wont', len(a['wont']), warn)
-        nav_btn(a['id'], a['nav'])
-        parts = ['<span class="tag">%s</span>' % e(a['tag']), '<h1>%s</h1>' % e(a['title']),
-                 '<p class="lead">%s</p>' % rich(a['lead']),
-                 '<h2>How it works, step by step</h2>',
-                 '<ol class="steps">\n' + '\n'.join('    <li>%s</li>' % rich(s) for s in a['steps']) + '\n  </ol>']
+        who = a['id']
+        for name in ('steps', 'decided', 'wont', 'faq', 'glossary', 'flashcards', 'diagrams'):
+            check_count(name, len(a[name]), warn, who)
+        nav.append('    <div class="grp"><div class="gl" role="button" tabindex="0" aria-expanded="true">%s</div><div class="gi">' % e(a['nav']))
+        for key, label in PAGES:
+            nav.append('      ' + btn('%s-%s' % (who, key), label))
+        nav.append('    </div></div>')
+        tag = a['nav']
+
+        # overview
+        secs.append(section(who + '-overview', tag, 'Overview: ' + a['nav'],
+                            '<p class="lead">%s</p>\n  <h2>In one line</h2>\n  <div class="card green"><p>%s</p></div>\n  <h2>What is already decided</h2>\n  %s\n  <h2>What it will not do</h2>\n  %s'
+                            % (rich(a['lead']), rich(a['one_line']), cards(a['decided']), cards([{'body': w} for w in a['wont']], 'stop'))))
+        # how it works
+        parts = ['<ol class="steps">\n' + '\n'.join('    <li>%s</li>' % rich(s) for s in a['steps']) + '\n  </ol>']
         for t in a.get('tables', []):
             parts.append('<h2>%s</h2>' % e(t['title']))
             if t.get('intro'):
                 parts.append('<p>%s</p>' % rich(t['intro']))
             parts.append(table(t['head'], t['rows']))
-        if a.get('diagrams'):
-            parts.append('<h2>Pictures</h2>')
-            for d in a['diagrams']:
-                parts.append(figure(d, base, mmdc, chrome, details))
-        parts.append('<h2>What it will not do</h2>')
-        parts.append(cards([{'body': w} for w in a['wont']], 'stop'))
-        secs.append('<section id="%s">\n  %s\n</section>' % (e(a['id']), '\n  '.join(parts)))
+        secs.append(section(who + '-how', tag, 'How it works', '\n  '.join(parts)))
+        # diagrams
+        figs = '\n  '.join(figure(d, base, mmdc, chrome, details) for d in a['diagrams'])
+        secs.append(section(who + '-diagrams', tag, 'Diagrams', '<p class="lead">Click any box to see what it means.</p>\n  ' + figs, wide=True))
+        # questions
+        q = a['questions']
+        qs = '\n'.join('    <li>%s%s</li>' % (rich(i['q']), ' <small>%s</small>' % rich(i['note']) if i.get('note') else '') for i in q['list'])
+        qbody = '<p class="lead">%s</p>\n  <h2>Still open</h2>\n  <ol class="qs">\n%s\n  </ol>' % (rich(q['lead']), qs)
+        if q.get('answered'):
+            qbody += '\n  <h2>Already answered</h2>\n  ' + cards([{'title': i['q'], 'body': i['a'], 'kind': 'green'} for i in q['answered']])
+        qbody += '\n  <h2>Our assumptions</h2>\n  ' + cards([{'body': x} for x in q['assumptions']], 'warn')
+        secs.append(section(who + '-questions', tag, 'Questions and assumptions', qbody))
+        # faq
+        fq = '\n  '.join('<details><summary>%s</summary><p>%s</p></details>' % (e(i['q']), rich(i['a'])) for i in a['faq'])
+        secs.append(section(who + '-faq', tag, 'FAQ', fq))
+        # glossary
+        secs.append(section(who + '-glossary', tag, 'Glossary', table(['Word', 'Simple meaning'], a['glossary'])))
+        # flashcards
+        fc = '\n    '.join('<button class="fc" type="button"><div class="fc-in"><div class="fc-f">%s</div><div class="fc-b">%s</div></div></button>'
+                           % (e(x), e(y)) for x, y in a['flashcards'])
+        secs.append(section(who + '-cards', tag, 'Flashcards', '<p class="lead">Click a card to flip it.</p>\n  <div class="flash">\n    %s\n  </div>' % fc))
 
-    # 3 together (only when there are two or more agents)
-    if len(agents) >= 2:
-        t = spec['together']
-        nav_btn('together', 'How they work together')
-        flow = '<b>&rarr;</b>\n    '.join('<span>%s %s</span>' % (s['icon'], e(s['label'])) for s in t['flow'])
-        secs.append('''<section id="together">
-  <span class="tag">The full journey</span>
-  <h1>%s</h1>
-  <p class="lead">%s</p>
-  <div class="flow">
-    %s
-  </div>
-  <h2>Why this matters</h2>
-  <div class="card green"><p>%s</p></div>
-  <h2>Shared pieces</h2>
-  %s
-</section>''' % (e(t['title']), rich(t['lead']), flow, rich(t['why']), cards(t['shared'])))
-
-    # 4 questions and assumptions
-    q = spec['questions']
-    nav_btn('questions', 'Questions and assumptions')
-    qs = '\n'.join('    <li>%s%s</li>' % (rich(i['q']), ' <small>%s</small>' % rich(i['note']) if i.get('note') else '') for i in q['list'])
-    secs.append('''<section id="questions">
-  <span class="tag">Before we build</span>
-  <h1>%s</h1>
-  <p class="lead">%s</p>
-  <ol class="qs">
-%s
-  </ol>
-  <h2>Our assumptions</h2>
-  %s
-</section>''' % (e(q['title']), rich(q['lead']), qs, cards([{'body': a} for a in q['assumptions']], 'warn')))
-
-    # 5 faq
-    check_count('faq', len(spec['faq']), warn)
-    nav_btn('faq', 'FAQ')
-    fq = '\n  '.join('<details><summary>%s</summary><p>%s</p></details>' % (e(i['q']), rich(i['a'])) for i in spec['faq'])
-    secs.append('<section id="faq">\n  <span class="tag">FAQ</span>\n  <h1>Common questions</h1>\n  %s\n</section>' % fq)
-
-    # 6 glossary
-    check_count('glossary', len(spec['glossary']), warn)
-    nav_btn('glossary', 'Glossary')
-    secs.append('<section id="glossary">\n  <span class="tag">Glossary</span>\n  <h1>Words used in the proposals</h1>\n  %s\n</section>'
-                % table(['Word', 'Simple meaning'], spec['glossary']))
-
-    # 7 flashcards (always last)
-    check_count('flashcards', len(spec['flashcards']), warn)
-    nav_btn('cards', 'Flashcards')
-    fc = '\n    '.join('<button class="fc" type="button"><div class="fc-in"><div class="fc-f">%s</div><div class="fc-b">%s</div></div></button>'
-                       % (e(a), e(b)) for a, b in spec['flashcards'])
-    secs.append('<section id="cards">\n  <span class="tag">Study</span>\n  <h1>Flashcards</h1>\n  <p class="lead">Click a card to flip it.</p>\n  <div class="flash">\n    %s\n  </div>\n</section>' % fc)
-
-    # rules that apply to all visible text
+    # ---- rules that apply to all visible text
     for t in collect_text(spec):
         for bad in BAD_CHARS:
             if bad in t:
                 warn.append('forbidden character %r in: %s' % (bad, t[:60]))
-    # every diagram node needs a description
+    # ---- every diagram box needs a description
     for a in agents:
-        for d in a.get('diagrams', []):
+        for d in a['diagrams']:
             src = open(os.path.join(base, d['mmd'])).read()
             if 'sequenceDiagram' in src:
                 n_msgs = len([l for l in src.splitlines() if re.search(r'-{1,2}>>', l)])
@@ -234,7 +212,8 @@ def build(spec_path, out_dir, mmdc, chrome):
             .replace('{{MAIN}}', '\n\n'.join(secs)).replace('{{DETAILS_JSON}}', json.dumps(details)))
     os.makedirs(out_dir, exist_ok=True)
     open(os.path.join(out_dir, 'index.html'), 'w').write(page)
-    print('wrote %s (%d KB), %d side menu items' % (os.path.join(out_dir, 'index.html'), len(page) // 1024, len(nav)))
+    items = 1 + len(PAGES) * len(agents)
+    print('wrote %s (%d KB), %d side menu items in %d groups' % (os.path.join(out_dir, 'index.html'), len(page) // 1024, items, len(agents)))
     for w in warn:
         print('WARNING:', w)
     return 1 if warn else 0

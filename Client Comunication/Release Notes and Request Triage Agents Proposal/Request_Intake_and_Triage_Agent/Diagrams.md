@@ -4,7 +4,7 @@ The charts are written in Mermaid. View them in Markdown preview with a Mermaid 
 
 ## From message to owner
 
-The agent reads each new message in the shared mailbox, skips automatic replies, newsletters and calendar mail, and classifies the message by category, product and confidence. A confident message is routed using the routing rules table. A message the agent is not sure about goes to the named triage owner. Each request gets a log entry and an acknowledgement to the sender.
+The agent reads each new message in the shared mailbox, skips automatic replies, newsletters and calendar mail, and classifies the message by category, product and confidence. A confident message is routed using the routing rules table. A message the agent is not sure about goes to the named triage owner. Each request gets a log entry, and the person who sent the message gets an acknowledgement email.
 
 ```mermaid
 flowchart TD
@@ -20,12 +20,12 @@ flowchart TD
   RT --> X3["Micah: new idea to discuss"]
   RT --> X4["Glean support: Glean platform issue"]
   RT --> L["Request log entry"]
-  RT --> K["Acknowledgement to the requester"]
+  RT --> K["Acknowledgement email to the person who sent the message"]
 ```
 
-## Fixed notices and the weekly review loop
+## Fixed notices and the review loop
 
-When a receiving party emails a fix, the agent matches it to the request, marks it fixed only with a confirming message, tells the requester, and passes released items to the Release Notes agent. Each week a summary goes out before the regular call, misroutes are corrected by hand, and Evince updates the routing rules table.
+When a receiving party emails a fix, the agent matches it to the request, marks it fixed only with a confirming message, tells the requester, and passes released items to the Release Notes agent. On the regular call, misroutes are raised and corrected by hand, each correction is recorded, and Evince updates the routing rules table.
 
 ```mermaid
 flowchart LR
@@ -35,9 +35,9 @@ flowchart LR
     F3 -->|yes| F4["Status becomes fixed"] --> F5["Requester told it is fixed"] --> F6["If released, pass to the Release Notes agent"]
     F3 -->|no| F7["Exception list for a person to check"]
   end
-  subgraph W["Every week"]
+  subgraph W["On the regular call"]
     direction LR
-    W1["Weekly summary before the call"] --> W2["Team reviews misroutes"] --> W3["Manual re-routes recorded"] --> W4["Evince updates the routing rules table"] --> W5["Better routing next week"]
+    W2["Team reviews misroutes"] --> W3["Manual re-routes recorded"] --> W4["Evince updates the routing rules table"] --> W5["Better routing next week"]
   end
 ```
 

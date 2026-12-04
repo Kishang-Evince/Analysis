@@ -4,50 +4,55 @@ The charts are written in Mermaid. View them in Markdown preview with a Mermaid 
 
 ## How the agent runs
 
-Evince sends a release note. A named approver checks it and approves it, edits it, or returns it to Evince. After approval the agent verifies that Evince states each change is deployed to production, creates one entry per change, matches it to the logged request, converts it to plain English, puts it into the designed email template, and sends it to the relevant audience. Entries are saved in the central release repository, and anyone can ask about them in Glean chat.
+Evince sends a release note. The agent splits it into one entry per change, matches each to the logged request, and formats it as a properly formatted release note. It then converts the note to plain English and puts it into the designed email template. The draft goes back to the person who sent the release note. If they approve it, the agent sends it to the relevant audience and saves the formatted release note in the central release repository. If they do not approve it, nothing is sent and the draft goes back for changes. When someone asks in Glean chat, the agent shares the stored note as plain English.
 
 ```mermaid
 flowchart LR
   subgraph IN["Inputs"]
     direction TB
-    A1["Evince production release email"]
-    A2["Approved project call summary"]
+    A1["Release note from Evince, sent by an authorised person"]
+    A2["Project call summary"]
     A3["Glean monthly release notes"]
   end
-  AP{"Named approver checks and approves the release note"}
-  RET["Returned to Evince"]
   subgraph AG["Release Notes agent"]
     direction TB
-    B1["Verify Evince states each change is deployed to production"] --> B2["One entry per change, skip duplicates"] --> B3["Match to the request, find who asked"] --> B4["Convert to plain English"] --> B5["Put into the designed email template"] --> B6["Send to the relevant audience"]
+    B1["One entry per change, skip duplicates"] --> B2["Match to the request, find who asked"] --> BF["Format as a properly formatted release note"] --> B3["Convert to plain English"] --> B4["Put into the designed email template"]
   end
-  REPO[("Central release repository")]
+  RV{"Sender reviews the draft and approves it?"}
+  CH["Not approved: nothing is sent, the draft goes back for changes"]
+  B5["Send to the relevant audience"]
+  REPO[("Central release repository of formatted release notes")]
   LOG["Request log from the Request Intake and Triage Agent"]
   O1["Email to the RTC list"]
   O2["Email to the RTC eFax list"]
   O3["Ready notice and credit to the requester"]
   CHAT["Team member asks in Glean chat"]
-  IN --> AP
-  AP -->|returned or rejected| RET
-  AP -->|approved| B1
-  LOG --> B3
-  B3 -.->|saves the entry| REPO
-  B6 --> O1
-  B6 --> O2
-  B6 --> O3
-  CHAT <-->|"answer with dates and sources"| REPO
+  IN --> B1
+  LOG --> B2
+  B4 --> RV
+  RV -->|yes| B5
+  RV -->|no| CH
+  CH -->|edited| RV
+  B5 -.->|saves the entry| REPO
+  B5 --> O1
+  B5 --> O2
+  B5 --> O3
+  CHAT <-->|"plain English answer with dates and sources"| REPO
 ```
 
 ## Who uses the central repository
 
-Evince feeds the process, the approver releases the note into the repository, and everyone else reads from it. Team members ask questions in Glean chat and get answers with dates and sources. RTC and RTC eFax users receive their own announcements. Requesters get a ready notice and credit.
+The release note sender at Evince is also the approver. They send the note, review the plain English draft, and approve it. The agent then announces it to RTC and RTC eFax users, tells the requester, and saves the properly formatted release note. Team members read the repository by asking questions in Glean chat and get plain English notes with dates and sources.
 
 ```mermaid
 flowchart LR
-  EV["Evince delivery lead"] -->|"release emails and call summaries"| AP["Approver"]
-  AP -->|"approved release note"| REPO[("Central release repository")]
+  EV["Release note sender at Evince, who is also the approver"] -->|"sends the release note"| AG["Release Notes agent"]
+  AG -->|"plain English draft"| EV
+  EV -->|"approves the draft"| AG
+  AG -->|"saves the entry"| REPO[("Central release repository of formatted release notes")]
   U1["Perimeter team member"] -->|"asks in Glean chat"| REPO
-  REPO -->|"answer with dates and sources"| U1
-  REPO -->|"RTC announcement"| U2["RTC user"]
-  REPO -->|"RTC eFax announcement"| U3["RTC eFax user"]
-  REPO -->|"ready notice and credit"| U4["Requester"]
+  REPO -->|"plain English notes with dates and sources"| U1
+  AG -->|"RTC announcement"| U2["RTC user"]
+  AG -->|"RTC eFax announcement"| U3["RTC eFax user"]
+  AG -->|"ready notice and credit"| U4["Requester"]
 ```

@@ -15,24 +15,25 @@ Turns proposal documents into one self-contained `index.html` that a non-technic
 
 ## Fixed structure (do not add or remove menu items)
 
-The side menu always has these items in this order. Count is `5 + N + 1 if N is 2 or more`, where N is the number of agents (or features) being explained. N is 1 to 4.
+The side menu has a **Home** item, then one **group of 7 pages per agent**. Each agent's data is kept separate: its own overview, steps, charts, questions, FAQ, glossary and flashcards. The item count is `1 + 7 x N`, where N is the number of agents (or features) explained. N is 1 to 4. With two agents the menu has 15 items.
 
-| Order | Menu item | Present | Content |
-| --- | --- | --- | --- |
-| 1 | Overview | always | 2 to 3 cards, one line idea, 4 to 6 decided points |
-| 2 to N+1 | One item per agent | always | 6 to 9 steps, tables, 2 to 3 clickable charts, 3 to 5 "will not do" |
-| next | How they work together | only if N is 2 or more | one flow row, why it matters, shared pieces |
-| next | Questions and assumptions | always | all open questions, all assumptions |
-| next | FAQ | always | 6 to 8 questions |
-| next | Glossary | always | 10 to 14 terms |
-| last | Flashcards | always | 8 to 10 cards |
+| Menu item | Where | Content |
+| --- | --- | --- |
+| Home | once | One card per agent, the big idea in one line. With 2 or more agents it also shows how they work together and the shared pieces |
+| Overview | each agent | One line idea, 4 to 6 decided points, 3 to 5 "will not do" |
+| How it works | each agent | 6 to 9 steps, then at most 2 tables |
+| Diagrams | each agent | 2 to 3 clickable, zoomable charts |
+| Questions and assumptions | each agent | Still open, already answered, and assumptions (parked items) |
+| FAQ | each agent | 6 to 8 questions |
+| Glossary | each agent | 10 to 14 terms |
+| Flashcards | each agent | 8 to 10 cards |
 
-With two agents the menu has 8 items. Do not invent extra tabs such as Timeline, Pricing or Team. If the source has no timeline, the site has none.
+Each agent group in the menu can be folded. Do not invent extra pages such as Timeline, Pricing or Team. If the source has no timeline, the site has none. Never put one agent's question, term or card on another agent's pages. Facts that belong to both live on Home.
 
 ## Process
 
 1. **Read everything first.** Read every proposal, the user stories, the diagram sources, the requirements summary and the transcript if there is one. Do not start writing from memory of an earlier chat.
-2. **Plan.** List the agents, the open questions and the assumptions straight from the sources. Decide the diagrams: for each agent, one main flow, one second chart only if it adds something (who uses it, or a weekly loop), and one worked-example sequence chart. Keep each to 14 boxes or fewer.
+2. **Plan.** List the agents, then for each agent its own open questions, answered questions and assumptions straight from the sources. Split a shared question into one per agent. Decide the diagrams: for each agent, one main flow, one second chart only if it adds something (who uses it, or a weekly loop), and one worked-example sequence chart. Keep each to 14 boxes or fewer.
 3. **Write the Mermaid files** following `reference/content-rules.md` (Mermaid section). Use short stable ids such as `A1`, `B3`.
 4. **Write `site.json`** following the schema and the writing rules. Every box in every chart needs a description in `nodes`.
 5. **Build.**
@@ -46,7 +47,7 @@ With two agents the menu has 8 items. Do not invent extra tabs such as Timeline,
 ## Verification checklist
 
 - Build exits 0 with no warnings.
-- The side menu has the expected number of items.
+- The side menu has `1 + 7 x N` items in N groups, and each group folds.
 - Click one box in each chart. A details panel under the chart shows a title and a description.
 - Zoom in with the plus button, then Fit. Drag a zoomed chart. The page does not grow sideways.
 - The menu button hides and shows the side menu.
@@ -72,4 +73,4 @@ With two agents the menu has 8 items. Do not invent extra tabs such as Timeline,
 - `reference/site-schema.md` describes `site.json`.
 - `reference/content-rules.md` holds the thinking and writing rules and the Mermaid rules.
 - `reference/design-spec.md` records the fixed design.
-- `examples/perimeter-agents/` is a complete worked example (two agents, 8 menu items, 5 charts, 49 clickable boxes). Copy it as a starting point.
+- `examples/perimeter-agents/` is a complete worked example (two agents, 15 menu items, 5 charts, 49 clickable boxes). Copy it as a starting point.
