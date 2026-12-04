@@ -11,6 +11,8 @@ Agent proposals in this folder:
 
 Diagrams with descriptions (Mermaid): [Release Notes diagrams](Release_Notes_and_Feature_Announcement_Agent/Diagrams.md), [Request Intake diagrams](Request_Intake_and_Triage_Agent/Diagrams.md)
 
+Feasibility check on Glean, its agents and the tools: [Feasibility Check](Feasibility_Check.md)
+
 User stories with acceptance criteria: [Release Notes stories](Release_Notes_and_Feature_Announcement_Agent/User_Stories.md), [Request Intake stories](Request_Intake_and_Triage_Agent/User_Stories.md)
 
 Both follow the same layout as the Month-End Financial Workbook Processing Agent and the General-Ledger Upload and Reconciliation Agent proposals.
