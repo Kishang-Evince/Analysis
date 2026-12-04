@@ -499,6 +499,14 @@ class GroupThreadTests(unittest.TestCase):
         self.assertEqual(out['awaiting'][0]['names'], {'kanji@gmail.com': 'Kishan Patel', 'n@corp.com': 'Nirali Vaishnani'})
         self.assertIn('to k@gmail.com,Kishan Patel <kanji@gmail.com>,d@corp.com,Nirali Vaishnani <n@corp.com>', '\n'.join(t.render(out, 1)))
 
+    def test_a_recipient_is_named_from_any_mail_in_the_window(self):
+        ask = sent('N', '2026-12-03T13:03:00Z', to=('k@gmail.com',), subject='Numbers')
+        ask['bodyPreview'] = 'Can you send me the numbers?'
+        other = inbound('O', '2026-12-02T09:00:00Z', subject='Hello', sender='k@gmail.com')
+        other['from'] = {'emailAddress': {'address': 'k@gmail.com', 'name': 'Kishan Evince 002'}}
+        row = t.triage([ask, other])['awaiting'][0]
+        self.assertEqual(row['names'], {'k@gmail.com': 'Kishan Evince 002'})
+
     def test_a_promise_in_an_older_reply_of_the_thread_is_kept(self):
         row = self.thread()['conversations'][0]
         self.assertEqual(row['promises'], ['Yes, I will.'])
@@ -506,6 +514,11 @@ class GroupThreadTests(unittest.TestCase):
     def test_the_thread_knows_your_request_had_a_date(self):
         self.assertTrue(self.thread()['conversations'][0]['requestDated'])
         self.assertTrue(self.thread()['conversations'][0]['answersRequest'])
+
+    def test_the_table_names_who_made_each_promise(self):
+        out = self.thread()
+        self.assertEqual(out['conversations'][0]['promisers'], ['kanji@gmail.com'])
+        self.assertIn('promises 1 by Kishan Patel', '\n'.join(t.render(out, 1)))
 
     def test_a_promise_nobody_followed_up_is_open(self):
         self.assertEqual(self.thread()['conversations'][0]['openPromises'], 1)

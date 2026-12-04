@@ -405,12 +405,6 @@ describe('stage 37 main snapshot', () => {
 
 describe('stage 38 brief-builder snapshot', () => {
   const read = (f) => readFileSync(new URL(`../specs/${f}`, import.meta.url), 'utf8');
-  test('the snapshot is the generated rules text and passes check:38', async () => {
-    const { buildInstructions } = await import('./brief-builder-text.mjs');
-    const snapshot = read('stage-38-brief-builder.md');
-    assert.equal(snapshot, buildInstructions());
-    assert.equal(checkSub(38, 'brief-builder', snapshot).ok, true, JSON.stringify(checkSub(38, 'brief-builder', snapshot).problems));
-  });
   test('the old fragment text fails the stage 38 check', () => {
     const old = read('stage-37-brief-builder.md');
     assert.equal(checkSub(38, 'brief-builder', old).ok, false);

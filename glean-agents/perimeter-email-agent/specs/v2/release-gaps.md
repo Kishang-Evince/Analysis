@@ -1,10 +1,12 @@
 # Outlook Action Board V2: open cases before release
 
-Status on 3 Dec 2026, after the regression runs of 2 and 3 Dec. Everything below was seen in a real Preview run and the emailed brief, or is a case no run has covered yet. Older stage limits are in limitations.md, client items to discuss are in next-goals.md.
+Status on 4 Dec 2026, after the regression runs of 2, 3 and 4 Dec. Everything below was seen in a real Preview run and the emailed brief, or is named as not covered by a run. Older stage limits are in limitations.md, client items to discuss are in next-goals.md.
 
 What is verified works is listed at the end, so this document stays about what does not.
 
 ## 1. Release steps still open
+
+The order of work for the points still open is in pending-fixes-plan.md.
 
 | # | Step | Why it matters |
 |---|---|---|
@@ -58,9 +60,9 @@ Each row says what happens today, how much it hurts and the fix we would make.
 | R4 | "Mailbox window truncated" note | It appeared once in a run where the paging check did not refuse | Low | Check that run's page counts when it repeats |
 | R5 | Personal schedules made with Set schedule | Not visible from the builder, only the default schedule (08:00 weekdays) was checked | Low | Each user checks their own schedule after publishing |
 
-## 3. Cases not tested in this round
+## 3. Cases tested in the last round (U1 to U7)
 
-These worked in earlier stages but no run since the last changes covered them.
+These worked in earlier stages but no run since the last changes covered them. All seven were run on 3 and 4 Dec, each row says what failed, the fix and the final result. One part stays untested: Sent Items past 100 messages (U4).
 
 | # | Area | Case |
 |---|---|---|
@@ -70,7 +72,7 @@ These worked in earlier stages but no run since the last changes covered them.
 | U4 | Paging | More than 100 read or 100 sent messages in the window. Read inbox tested 3 Dec: 80 bulk asks added and the whole inbox marked read, the gate accounted 169 of 169 rows (both pages) with no truncation note. Sent Items past 100 not tested (needs about 100 mails sent from Outlook). The 80 bulk mails were then moved to Deleted Items |
 | U5 | Replies | Out of office replies and delivery failures on sent requests, a reply only from a Cc person, reply all. Tested 3 Dec. Passed: reply all (Bob replied, Alice and Carol still waiting), a Cc only reply keeps the request open ("Answered by Bob Singh"). Failed then fixed: the out of office and delivery failure requests were left out as "no live response path" (the triage table now marks automatic replies and the gate treats them as no reply, and the gate no longer calls a sent request's card noise when its thread holds an automatic reply), a request with every recipient replied still had a card ("Waiting: none", the brief layout script now moves it to the left out list). Rerun passed: out of office card reads "Out of office until Dec 7, 2026. Delegate: Bob Singh", the delivery failure request has its card (its responses line was not read), E18-04 is gone, E21-01 reads "Replied: none. Waiting: Alice Morgan". Open: the Cc only card does not name Alice as still waiting |
 | U6 | Languages | Asks in languages other than English, German, French and Spanish. Tested 3 Dec with Italian, Portuguese, Dutch, Hindi and Japanese asks and an Italian no action decoy: all five asks got a card with the right ask, the decoy was left out. The triage table now knows asks in these languages. Failed then fixed: every foreign card read "No due date (tied to: Friday)" because the date check knew only English, German, French and Spanish day words, it now knows Italian, Portuguese, Dutch, Hindi and Japanese day words and today or tomorrow. Rerun passed: Dutch and Portuguese due Dec 3 (today), Italian, Hindi and Japanese due Dec 4 (Friday), decoy left out. Open: the Weekly ops standup prep linked the Italian decoy as a low confidence recency match |
-| U7 | Real mailboxes | Only test personas were used, real colleagues with display names and long threads were not. Tested 3 Dec with a group request to four real mailboxes, two short replies ("Yes, I will.", "Yes") with disclaimers and outside sender banners, and a follow up to one person. First run passed display names and the promise, failed two ways, both fixed: a "Yes" reply counted as an answer (acknowledgement check now reads the request), one conversation had two cards (the gate now allows one card per conversation). Rerun (7:06 PM brief): one card, "Yes" replies no longer count as answers. Then fixed and rerun (7:24 PM brief): the triage row now covers every asking sent message of a conversation (one card "Send Q1 vendor costs by Monday", "Replied: none. Waiting: Kishan Evince 002, Kishan Patel, Dharmesh Patt, Nirali Vaishnani"), display names come from the thread (no "Kanji Yadav"). Then fixed: KEPT on an inbound promise needs a later message from the person who promised, and the gate refuses a card that lists someone who only acknowledged under Replied. Final run (Dec 4, 10:40 AM brief, gate ok 117 of 117) passed: one card "Replied: none. Waiting: Kishan Evince 002, Kishan Patel, Dharmesh Patt, Nirali Vaishnani", Commitments has "Kishan Patel promised you, Send the Q1 vendor costs". Then fixed (Dec 4): a promise answering your dated request may not say No due date, it may not be marked NOPROMISE while nobody followed it up (the agent did that once to avoid the date rule, seen as "I1 NOPROMISE" in the gate summary), and every To recipient without a real reply must be named under Waiting. Final run (11:22 AM brief, gate ok 117 of 117): "Kishan Patel promised you, Send the Q1 vendor costs, Due Monday", E17-03 "Answered by Bob Singh. Waiting: Alice Morgan." Open, cosmetic: the due reads Monday instead of Dec 7, 2026 (Mon), the card header says Kishan Evince 002 while Waiting says Kishan Evdpl |
+| U7 | Real mailboxes | Only test personas were used, real colleagues with display names and long threads were not. Tested 3 Dec with a group request to four real mailboxes, two short replies ("Yes, I will.", "Yes") with disclaimers and outside sender banners, and a follow up to one person. First run passed display names and the promise, failed two ways, both fixed: a "Yes" reply counted as an answer (acknowledgement check now reads the request), one conversation had two cards (the gate now allows one card per conversation). Rerun (7:06 PM brief): one card, "Yes" replies no longer count as answers. Then fixed and rerun (7:24 PM brief): the triage row now covers every asking sent message of a conversation (one card "Send Q1 vendor costs by Monday", "Replied: none. Waiting: Kishan Evince 002, Kishan Patel, Dharmesh Patt, Nirali Vaishnani"), display names come from the thread (no "Kanji Yadav"). Then fixed: KEPT on an inbound promise needs a later message from the person who promised, and the gate refuses a card that lists someone who only acknowledged under Replied. Final run (Dec 4, 10:40 AM brief, gate ok 117 of 117) passed: one card "Replied: none. Waiting: Kishan Evince 002, Kishan Patel, Dharmesh Patt, Nirali Vaishnani", Commitments has "Kishan Patel promised you, Send the Q1 vendor costs". Then fixed (Dec 4): a promise answering your dated request may not say No due date, it may not be marked NOPROMISE while nobody followed it up (the agent did that once to avoid the date rule, seen as "I1 NOPROMISE" in the gate summary), and every To recipient without a real reply must be named under Waiting. Final run (11:22 AM brief, gate ok 117 of 117): "Kishan Patel promised you, Send the Q1 vendor costs, Due Monday", E17-03 "Answered by Bob Singh. Waiting: Alice Morgan." Cosmetic items then fixed and verified on 4 Dec (1:14 PM brief, gate ok 119 of 119): the due reads "December 7, 2026 (Mon)" (the gate refuses a bare weekday, its first date pattern was too narrow and refused one board, then widened), names under Replied and Waiting match the card recipients, no "Re:" in Waiting on others subjects, commitment rows in the chat board show their text on full lines (checked on a rendered sample at the chat panel width) |
 
 ## 4. Test data left in the test mailbox
 
@@ -82,7 +84,7 @@ These worked in earlier stages but no run since the last changes covered them.
 
 None of these affect the release. They can be removed before a client demo.
 
-## 5. Verified in runs on 2 and 3 Dec
+## 5. Verified in runs on 2, 3 and 4 Dec
 
 - Asks: wording kinds, subject only asks, decoys (no action needed, sign off offers, rhetorical questions, asks to someone else), withdrawals.
 - Full text check for cut off previews.
@@ -94,3 +96,12 @@ None of these affect the release. They can be removed before a client demo.
 - Waiting on others: per recipient replies, acknowledgements keep a request open, answers close it, withdrawn asks, the Responses line.
 - Meeting prep: clean titles, overlap, back to back and nothing to prep alerts, related cards ranked by subject first, the sub-agent's working notes removed.
 - A board the gate refuses is never drawn or emailed, and the refused rows are listed.
+- End-of-day brief: only past-due Must do cards and sent asks waiting 4 days or more, no Commitments or Meeting prep, held-back mail listed as Not overdue.
+- Settings: sections hidden by a SHOW_ setting of no, chat only sends no email, reply drafts to the senders on the thread.
+- Ignore N, Ignore selected and Undo N, with the tiles and card count updating.
+- Paging of the read inbox past 100 messages.
+- Out of office replies and delivery failures keep a request waiting, reply all, a reply only from a Cc person.
+- Asks and due dates in Italian, Portuguese, Dutch, Hindi and Japanese.
+- Real mailboxes: display names from the thread, one card for a group request, acknowledgements never counted as replies, a promise to your request keeps its full date.
+- Asks with no asking words, and a past date that is not a due date.
+- The board check refuses a board with an acknowledgement listed as a reply, two cards for one conversation, a recipient left out of Waiting, a dismissed open promise, a bare weekday due or a name spelled two ways.

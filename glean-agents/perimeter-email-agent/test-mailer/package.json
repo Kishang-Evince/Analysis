@@ -11,6 +11,7 @@
     "list": "node send-test-emails.mjs --list",
     "send": "node --env-file-if-exists=.env send-test-emails.mjs",
     "dry-run": "node --env-file-if-exists=.env send-test-emails.mjs --dry-run",
+    "ids": "node set-request-ids.mjs",
     "test": "node --test",
     "coverage": "node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=70 --test-coverage-functions=80",
     "seed:a1": "node --env-file-if-exists=.env send-test-emails.mjs --group A1 --yes",

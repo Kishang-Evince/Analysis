@@ -76,6 +76,27 @@ def card_name_gaps(result, board):
     return gaps
 
 
+def promiser_gaps(result, board):
+    """[(label, note)] for Others owe me rows that name someone other than the person who made the promise in that thread."""
+    c = board.get('commitments') if isinstance(board, dict) else None
+    others = [r for r in (c.get('others') or []) if isinstance(r, dict)] if isinstance(c, dict) else []
+    gaps = []
+    for label, row in labelled(result):
+        addrs = row.get('promisers') or []
+        if not label.startswith('I') or not addrs:
+            continue
+        names = row.get('names') or {}
+        known = [names.get(a) or a for a in addrs]
+
+        def fits(who):
+            w = re.sub(r"\(.*?\)", '', str(who or '')).strip().lower()
+            return any(w == str(names.get(a, '')).lower() or w == a or full_name_in(w, [a]) for a in addrs)
+        for r in others:
+            if str(r.get('cid')) == row['cid'] and not fits(r.get('who')):
+                gaps.append((label, f"{row['subject']} (the promise was made by {', '.join(dict.fromkeys(known))}, not {r.get('who')})"))
+    return gaps
+
+
 def promise_due_gaps(result, board):
     """[(label, note)] for Others owe me rows of an inbound line whose promises carry no date of their own while your request in
     the thread has one, yet the row says No due date. "Yes, I will." to "send me the costs by Monday" is due Monday."""
@@ -495,7 +516,7 @@ def related_cards(board, event, addresses=None):
 NARRATION = re.compile(r"\bI['\u2019]m\b|\bI['\u2019]ll\b|\bI['\u2019]ve\b|\bI am\b|\bI will\b|\bI have the\b|\bI found\b|\bI read\b|\bI opened\b|"
                        r"^(retrying|checking |reading |looking |let me |the profile is |the mail scan found|the mailbox (has|shows)|the meeting has no attendees|a direct attendee thread was found|"
                        r"no decisions, alerts)", re.I)
-WORKING = re.compile(r"\bI['\u2019]m \w+ing\b|\b(pagination|continuation page|next page token)\b|^(the (mailbox|inbox) (search|has)|after excluding)", re.I)
+WORKING = re.compile(r"\bI['\u2019]m (completing|reading|checking|fetching|looking|searching|opening|exhausting|continuing|paging|selecting|scanning|retrying|retrieving|loading|reviewing|verifying|gathering|pulling|matching|now)\b|\b(pagination|continuation (page|token)|next page token)\b|^(the (mailbox|inbox) (search|has)|after excluding)", re.I)
 CITE = re.compile(r"<cite>.*?</cite>|</?cite>", re.I)
 
 
@@ -542,6 +563,38 @@ def drop_invite_links(body, ev, events):
     return out
 
 
+LINK_HEAD = re.compile(r"^(high|medium|low)\b|\b(high|medium|low) confidence\b|\|\s*(high|medium|low)\b", re.I)
+
+
+def own_invite(block, title):
+    """True when a link carries the meeting's own title and its status only says the meeting is scheduled or has Teams details."""
+    head = LINK_HEAD.sub('', block[0]).strip(' :|-').lower()
+    return bool(title) and head == title.strip().lower() and bool(re.search(r"\b(scheduled|teams (meeting )?details|meeting details)\b", ' '.join(block[1:]), re.I))
+
+
+def drop_weak_links(body, title=''):
+    """Remove the linked threads that are no prep material, each with its status lines: a Low confidence link (recency only), a
+    link to a cancellation notice and the meeting's own invite."""
+    blocks, loose = [], []
+    for x in body:
+        if LINK_HEAD.search(x):
+            blocks.append([x])
+        elif x.lower().startswith('link:') or not blocks:
+            loose.append((len(blocks), x))
+        else:
+            blocks[-1].append(x)
+    keep = [b for b in blocks if not (re.search(r"\blow\b", LINK_HEAD.search(b[0]).group(0), re.I)
+                                      or re.search(r"\bcancel(l?ed|lation)\b", ' '.join(b), re.I)
+                                      or re.search(r"\binvit(e|ation)\b", b[0], re.I)
+                                      or re.search(r"\binvit(e|ation)\b[^.]*\bsent\b", ' '.join(b), re.I)
+                                      or own_invite(b, title))]
+    lead = [x for at, x in loose if at == 0 and not x.lower().startswith('link:')]
+    if any(re.search(r"\binvit(e|ation)\b[^.]*\bsent\b", x, re.I) for x in lead):
+        lead = []  # the sub-agent described the meeting's own invite without a title line
+    return lead + [x for b in keep for x in b] + \
+           [x for at, x in loose if at > 0 or x.lower().startswith('link:')]
+
+
 def heading(e, vip):
     day = datetime.date.fromisoformat(e['start'][:10])
     stamp = 'all day' if e['allDay'] else f"{e['start'][11:]} to {e['end'][11:]}"
@@ -569,9 +622,9 @@ def meeting_lines(board, events, addresses=None):
                 continue
             vip = '(vip)' in lines[n].lower() or lines[n].lower().startswith('vip:')
             body = [x for k, x in enumerate(lines) if k != n and not TIME_LINE.match(x)]
-            body = drop_invite_links(body, ev, events)
+            body = drop_weak_links(drop_invite_links(body, ev, events), ev['title'])
             if key == 'unsummarized':
-                entries[i] = heading(ev, vip)
+                entries[i] = '\n'.join([heading(ev, vip)] + [f"Alert: overlaps {o['title']} ({o['start'][11:]} to {o['end'][11:]})" for o in t.clashes(ev, events)])
                 continue
             cards = related_cards(board, ev, addresses)
             promises = [r for r in commits.get('mine') or [] if isinstance(r, dict) and full_name_in(r.get('who'), ev['attendees'])]
@@ -662,7 +715,8 @@ def check():
     gaps = missing(result, cids, classified, is_scoped(board), promise_labels(result, board))
     for check_name, found in (('promise rows that need your request\'s date', promise_due_gaps(result, board)),
                               ('cards that leave out someone still waiting', waiting_name_gaps(result, board)),
-                              ('cards that spell a name two ways', card_name_gaps(result, board))):
+                              ('cards that spell a name two ways', card_name_gaps(result, board)),
+                              ('commitment rows that name the wrong person', promiser_gaps(result, board))):
         if found:
             print(f'refused {len(found)} {check_name}')
             for label, note in found:

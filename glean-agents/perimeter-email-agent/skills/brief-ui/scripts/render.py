@@ -284,7 +284,7 @@ def build_ctx(data):
         headline = f'Needs you today: {must_n}. Waiting on others: {wait_n}. Start with the first card.'
     return {'mode': data['mode'], 'as_of': co.text(as_of), 'headline': headline, 'vip': co.vip_pills(data.get('vipLine')),
             'highlights': data.get('highlights'), 'kpis': co.kpis(data, lists), 'sections': sections, 'commit': commit, 'meet': meet_views,
-            'notes': notes, 'summary': co.text(data.get('summary')), 'empty': empty, 'excluded': co.excluded_views(data), 'total': n, 'numbers': numbers,
+            'notes': notes, 'summary': re.sub(r'(\d+) noise\b', r'\1 with no ask or left for later', co.text(data.get('summary'))), 'empty': empty, 'excluded': co.excluded_views(data), 'total': n, 'numbers': numbers,
             'empty_text': 'All clear for the rest of today.' if eod else 'Inbox is clear.'}
 
 

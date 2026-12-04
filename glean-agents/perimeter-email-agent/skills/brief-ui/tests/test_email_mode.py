@@ -262,6 +262,13 @@ class WaitingSubjects(unittest.TestCase):
         self.assertIn('>Quote<', html)
 
 
+class CountLine(unittest.TestCase):
+    def test_the_count_line_never_calls_held_back_mail_noise(self):
+        _, html, _ = run_email(board(mode='morning', summary='Inbound: 70 emails excluded (0 already replied to, 70 noise). Outbound: 10 sent emails excluded (informational, no ask).'))
+        self.assertNotIn('noise', html)
+        self.assertIn('70 with no ask or left for later', html)
+
+
 class LeftOut(unittest.TestCase):
     def test_the_left_out_list_is_shown_with_subjects_reasons_and_outlook_links(self):
         proc, html, summary = run_email(board(must=[card(link='')], review=[], waiting=[],

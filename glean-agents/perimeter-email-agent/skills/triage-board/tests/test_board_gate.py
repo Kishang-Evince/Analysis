@@ -646,12 +646,12 @@ class MeetingRankTests(unittest.TestCase):
         board = {'waitingYou': [{'person': 'Bob Singh', 'subject': 'Team sync', 'due': 'Dec 2'},
                                 {'person': 'Alice Morgan', 'subject': 'Falcon kickoff agenda', 'due': 'No due date'}],
                  'meetings': {'entries': ['\nThe mailbox shows one thread. I\u2019m reading it now.\nProject Falcon kickoff | Dec 3, 2026 09:00 to 10:00\n'
-                                          'The profile is Kishan Gajipara, and Sent Items returned one page.\nHigh: invite ready, no open items.'], 'unsummarized': []}}
+                                          'The profile is Kishan Gajipara, and Sent Items returned one page.\nHigh: agenda ready, no open items.'], 'unsummarized': []}}
         g.meeting_lines(board, events)
         entry = board['meetings']['entries'][0]
         self.assertNotIn('\u2019m reading', entry)
         self.assertNotIn('The profile is', entry)
-        self.assertIn('High: invite ready', entry)
+        self.assertIn('High: agenda ready', entry)
         self.assertLess(entry.index('Falcon kickoff agenda'), entry.index('Team sync'))
 
 
@@ -893,3 +893,63 @@ class FullDateFormsTests(unittest.TestCase):
             self.assertTrue(g.FULL_DATE.search(due), due)
         for due in ('Monday', 'By Monday from your request', 'next week', 'Dec 7'):
             self.assertFalse(g.FULL_DATE.search(due), due)
+
+
+class WeakPrepLinkTests(unittest.TestCase):
+    def test_cancellation_and_low_confidence_links_are_dropped_with_their_status(self):
+        body = ['Medium: Canceled: Vendor call', 'The related vendor call was canceled. No decisions are recorded.', 'Open: Confirm whether this meeting is distinct.',
+                'High: Budget sync numbers', 'Dana asked for the numbers before the sync.',
+                'Rilascio completato (low confidence)', 'Release completed successfully. Nothing remains open.',
+                'Medium confidence: Standup cancellation recorded. No decisions or open actions are documented.',
+                'Link: https://outlook.office.com/mail/x']
+        self.assertEqual(g.drop_weak_links(body), ['High: Budget sync numbers', 'Dana asked for the numbers before the sync.', 'Link: https://outlook.office.com/mail/x'])
+
+    def test_a_real_line_with_i_am_doing_something_is_kept(self):
+        self.assertEqual(g.prep_line('Open: Bob wrote "I\u2019m waiting on the signed contract".'), 'Open: Bob wrote "I\u2019m waiting on the signed contract".')
+        self.assertEqual(g.prep_line('The inbox has more than one page, so I\u2019m continuing the required pagination.'), '')
+        self.assertEqual(g.prep_line('I\u2019m exhausting the inbox page before selecting threads.'), '')
+
+
+class UnsummarizedOverlapTests(unittest.TestCase):
+    def test_an_unsummarized_meeting_keeps_its_overlap_alert(self):
+        d = tempfile.mkdtemp()
+        events, _ = t.load_events([calendar_file(d)])
+        clash = next(e for e in events if t.clashes(e, events))
+        board = {'meetings': {'entries': [], 'unsummarized': [f"{clash['title']}, {clash['start']}"]}}
+        g.meeting_lines(board, events)
+        self.assertIn('Alert: overlaps', board['meetings']['unsummarized'][0])
+
+
+class OwnInviteLinkTests(unittest.TestCase):
+    def test_the_meetings_own_invite_is_not_prep_material(self):
+        body = ['High: Orion check-in', 'Invite sent to Alice Morgan with Teams and dial-in details.', 'No decisions or open actions are recorded.',
+                'High: Budget numbers', 'Dana asked for the numbers before the sync.']
+        self.assertEqual(g.drop_weak_links(body, 'Orion check-in'), ['High: Budget numbers', 'Dana asked for the numbers before the sync.'])
+        one = ['High confidence: Invite sent to Alice Chen. No decisions documented.', 'Open: Review Pluto status and agree on next steps.']
+        self.assertEqual(g.drop_weak_links(one, 'Pluto check-in'), [])
+        named = ['High: Budget sync invitation', 'Google Meet invite confirms the organizer and scheduled time.', 'High: Invitation received from Kishan Evince 002.']
+        self.assertEqual(g.drop_weak_links(named, 'Budget sync'), [])
+
+
+class PromiserTests(unittest.TestCase):
+    def test_a_commitment_row_names_the_person_who_promised(self):
+        result = {'conversations': [{'cid': 'G', 'subject': 'Q1 vendor review', 'promises': ['Yes, I will.'], 'promisers': ['kanji@gmail.com'],
+                                     'names': {'kanji@gmail.com': 'Kishan Patel', 'n@corp.com': 'Nirali Vaishnani'}}], 'awaiting': []}
+        bad = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Nirali Vaishnani', 'what': 'Send the Q1 vendor costs'}]}}
+        self.assertEqual(g.promiser_gaps(result, bad), [('I1', 'Q1 vendor review (the promise was made by Kishan Patel, not Nirali Vaishnani)')])
+        good = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Kishan Patel', 'what': 'Send the Q1 vendor costs'}]}}
+        self.assertEqual(g.promiser_gaps(result, good), [])
+
+    def test_a_loose_invite_sent_line_is_dropped(self):
+        body = ['Invite sent to Alice Morgan with Teams meeting details.', 'No decisions are recorded. Open: discussion topics and next steps.']
+        self.assertEqual(g.drop_weak_links(body, 'Orion check-in'), [])
+        self.assertEqual(g.drop_weak_links(['No related email found'], 'Ops review'), ['No related email found'])
+
+    def test_a_link_to_the_meetings_own_invite_is_dropped(self):
+        body = ['High: Orion check-in', 'Scheduled with Teams details included.', 'No decisions recorded. Discussion outcomes and next steps remain open.']
+        self.assertEqual(g.drop_weak_links(body, 'Orion check-in'), [])
+        agenda = ['High: Orion check-in', 'Alice sent the agenda: budget and hiring.']
+        self.assertEqual(g.drop_weak_links(agenda, 'Orion check-in'), agenda)
+
+    def test_a_retrieving_note_is_a_working_line(self):
+        self.assertEqual(g.prep_line('The first inbox page contains a continuation token, so I\u2019m retrieving the remaining required page before matching threads.'), '')

@@ -432,6 +432,12 @@ def open_promises(msgs):
                if not any(address(x.get('from')) == address(m.get('from')) for x in human[i + 1:]))
 
 
+def older_promisers(msgs, newest):
+    """The sender address of each older promise, in the order of older_promises."""
+    return [address(m.get('from')) for m in sorted(msgs, key=when) if m is not newest and not is_automated(address(m.get('from')), m.get('subject'))
+            for _ in promise_sentences(m.get('bodyPreview'))]
+
+
 def triage(mail, today=None, read_days=7, bodies=None):
     me = owner(mail)
     mail = [m for m in mail if not own_brief(m, me)]
@@ -439,6 +445,7 @@ def triage(mail, today=None, read_days=7, bodies=None):
     for m in mail:
         (inbound if is_inbound(m, me) else sent).setdefault(str(m.get('conversationId')), []).append(m)
     rows = []
+    all_names = display_names(mail)  # a thread may show a person only by address, another mail in the window gives the name
     for cid, msgs in inbound.items():
         newest = max(msgs, key=when)
         sent_times = [when(s) for s in sent.get(cid, [])]
@@ -457,6 +464,10 @@ def triage(mail, today=None, read_days=7, bodies=None):
             'link': https(newest.get('webLink')),
             'promises': promise_sentences(newest.get('bodyPreview')) + older_promises(msgs, newest),
             'olderPromises': older_promises(msgs, newest),
+            # who made each promise, so a row is never given to the newest sender by default
+            'olderPromisers': older_promisers(msgs, newest),
+            'promisers': [address(newest.get('from'))] * len(promise_sentences(newest.get('bodyPreview'))) + older_promisers(msgs, newest),
+            'names': {a: n for a, n in all_names.items() if a in {address(m.get('from')) for m in msgs}},
             'openPromises': open_promises(msgs),
             # a promise such as "Yes, I will." takes its due from your request in the same thread
             # a reply in a thread where you asked something: its promises are made to you
@@ -491,13 +502,14 @@ def triage(mail, today=None, read_days=7, bodies=None):
         def request_for(reply):
             before = [m for m in asking if when(m) < when(reply)]
             return (before or asking)[-1].get('bodyPreview')
+        thread_names = display_names(msgs + inbound.get(cid, []))
         awaiting.append({
             'cid': cid,
             'subject': str(first.get('subject') or ''),
             'to': to,
             'cc': cc,
             'sent': when(first),
-            'names': display_names(msgs + inbound.get(cid, [])),
+            'names': {a: n for a, n in all_names.items() if a in to + cc or a in thread_names} | thread_names,
             'repliesAfter': [{'from': address(m.get('from')), 'received': when(m), 'ack': is_ack(m.get('bodyPreview'), request_for(m)),
                               'auto': is_automated(address(m.get('from')), m.get('subject'))} for m in later],
             'link': https(newest.get('webLink')),
@@ -530,6 +542,8 @@ def apply_bodies(result, bodies):
                 r['meetPhrases'] = meeting_phrases(plain(text)) or meeting_phrases(norm_subject(r['subject']))
                 r['meetWeak'] = weak_phrases(plain(text)) + weak_phrases(norm_subject(r['subject']))
                 r['promises'] = promise_sentences(plain(text)) + r.get('olderPromises', [])
+                if 'from' in r:
+                    r['promisers'] = [r['from']] * len(promise_sentences(plain(text))) + r.get('olderPromisers', [])
 
 
 def load_bodies(path):
@@ -544,6 +558,12 @@ def load_bodies(path):
 
 def clean(value):
     return re.sub(r'\s+', ' ', str(value).replace('|', '/')).strip()
+
+
+def promised_by(r):
+    """' by Name, Name' for an inbound line with promises, one name per promise, so each commitment row names the right person."""
+    who = [clean((r.get('names') or {}).get(a) or a) for a in r.get('promisers') or []]
+    return (' by ' + ', '.join(who)) if any(a != r.get('from') for a in r.get('promisers') or []) else ''  # the sender is the default
 
 
 def named(addrs, names):
@@ -561,7 +581,7 @@ def render(result, files):
         lines.append('|'.join([
             f'I{i}', r['newest'], 'unread' if r['unread'] else 'read', r['from'] or '-', clean(r['subject']),
             f"msgs {r['count']}", r['importance'], 'flag' if r['flag'] else 'noflag',
-            'sentafter' if r['sentAfter'] else 'nosent', f'cats {clean(cats)}', f'same {same}', 'auto' if r['auto'] else 'human', f"age {r['ageDays']}d", 'old' if r['old'] else 'new', 'cut' if r['previewCut'] and not r.get('readFull') else 'full', 'ask' if r['asks'] else 'noask', 'dated' if r['dated'] else 'nodate', f"promises {len(r['promises'])}", f"cid {r['cid']}"]))
+            'sentafter' if r['sentAfter'] else 'nosent', f'cats {clean(cats)}', f'same {same}', 'auto' if r['auto'] else 'human', f"age {r['ageDays']}d", 'old' if r['old'] else 'new', 'cut' if r['previewCut'] and not r.get('readFull') else 'full', 'ask' if r['asks'] else 'noask', 'dated' if r['dated'] else 'nodate', f"promises {len(r['promises'])}{promised_by(r)}", f"cid {r['cid']}"]))
     for i, r in enumerate(awaiting, 1):
         replies = ','.join(f"{x['from'] or '-'}@{x['received']}{' auto' if x.get('auto') else ' ack' if x.get('ack') else ''}" for x in r['repliesAfter']) or '-'
         lines.append('|'.join([
