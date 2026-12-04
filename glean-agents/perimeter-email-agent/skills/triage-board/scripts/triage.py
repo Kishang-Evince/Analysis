@@ -458,6 +458,10 @@ def triage(mail, today=None, read_days=7, bodies=None):
             'promises': promise_sentences(newest.get('bodyPreview')) + older_promises(msgs, newest),
             'olderPromises': older_promises(msgs, newest),
             'openPromises': open_promises(msgs),
+            # a promise such as "Yes, I will." takes its due from your request in the same thread
+            # a reply in a thread where you asked something: its promises are made to you
+            'answersRequest': any(asks_something(x.get('bodyPreview')) and when(x) < when(newest) for x in sent.get(cid, [])),
+            'requestDated': any(has_date(x.get('bodyPreview')) for x in sent.get(cid, []) if asks_something(x.get('bodyPreview'))),
             'previewCut': len(str(newest.get('bodyPreview') or '')) >= 250,
             # the subject counts too, a request can sit only there ("Please approve PO 4471" with a body of details)
             'asks': asks_something(newest.get('bodyPreview')) or asks_something(norm_subject(newest.get('subject'))),

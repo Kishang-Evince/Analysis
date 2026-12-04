@@ -503,6 +503,10 @@ class GroupThreadTests(unittest.TestCase):
         row = self.thread()['conversations'][0]
         self.assertEqual(row['promises'], ['Yes, I will.'])
 
+    def test_the_thread_knows_your_request_had_a_date(self):
+        self.assertTrue(self.thread()['conversations'][0]['requestDated'])
+        self.assertTrue(self.thread()['conversations'][0]['answersRequest'])
+
     def test_a_promise_nobody_followed_up_is_open(self):
         self.assertEqual(self.thread()['conversations'][0]['openPromises'], 1)
 

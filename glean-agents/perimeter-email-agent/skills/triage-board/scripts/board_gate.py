@@ -56,6 +56,50 @@ def ack_reply_gaps(result, board):
     return gaps
 
 
+def promise_due_gaps(result, board):
+    """[(label, note)] for Others owe me rows of an inbound line whose promises carry no date of their own while your request in
+    the thread has one, yet the row says No due date. "Yes, I will." to "send me the costs by Monday" is due Monday."""
+    c = board.get('commitments') if isinstance(board, dict) else None
+    others = [r for r in (c.get('others') or []) if isinstance(r, dict)] if isinstance(c, dict) else []
+    gaps = []
+    for label, row in labelled(result):
+        if not label.startswith('I') or not row.get('promises') or not row.get('requestDated') or any(t.has_date(p) for p in row['promises']):
+            continue
+        if any(str(r.get('cid')) == row['cid'] and str(r.get('due') or '').strip().lower().startswith('no due date') for r in others):
+            gaps.append((label, f"{row['subject']} (the promise answers your request, which has a date, use that date as the due)"))
+    return gaps
+
+
+def same_person(a, b):
+    """True when two addresses belong to one person by name (alice.morgan.test@yopmail.com and alice.morgan@corp.com)."""
+    def parts(x):
+        return {p for p in re.split(r'[._+-]', str(x).split('@')[0].lower()) if p.isalpha() and len(p) > 1 and p != 'test'}
+    pa, pb = parts(a), parts(b)
+    return a == b or (len(pa) >= 2 and len(pb) >= 2 and (pa <= pb or pb <= pa))
+
+
+def waiting_name_gaps(result, board):
+    """[(label, note)] for Waiting on others cards that do not name, under Waiting, a To recipient with no real reply (Step 2B:
+    a reply from a Cc person never answers for a To recipient)."""
+    cards = {str(c.get('cid')): c for c in board.get('waiting') or [] if isinstance(c, dict)}
+    gaps = []
+    for label, row in labelled(result):
+        card = cards.get(row['cid']) if label.startswith('W') else None
+        if not card:
+            continue
+        waiting = re.search(r'waiting:\s*([^.]*)', str(card.get('responses') or ''), re.I)
+        listed = [x.strip() for x in (waiting.group(1) if waiting else '').split(',') if x.strip() and x.strip().lower() != 'none']
+        real = [r['from'] for r in row.get('repliesAfter') or [] if not (r.get('ack') or r.get('auto'))]
+        names = row.get('names') or {}
+        for addr in row.get('to') or []:
+            if any(same_person(addr, f) for f in real):
+                continue
+            named = names.get(addr, '')
+            if not any(x.lower() in (addr, named.lower()) or full_name_in(x, [addr]) for x in listed):
+                gaps.append((label, f"{row['subject']} (name {named or addr} under Waiting, no real reply from them yet)"))
+    return gaps
+
+
 def card_cids(board):
     """Conversation ids of every card in board.json, including the cards of items ignored in this chat."""
     cids = set()
@@ -83,6 +127,8 @@ MAX_SHARED_REASON = 3
 WEAK = ' (reason too short or repeated)'
 CODES = ('AUTO', 'ACK', 'INFO', 'DUP', 'REPLIED', 'LATER', 'KEPT', 'NOPROMISE', 'NOASK')
 PROMISE_CODES = ('KEPT', 'NOPROMISE')
+ANSWER_PROMISE_NOTE = (' (this promise answers your own request in the thread, so it is made to you and nobody has kept it yet: '
+                       'give it a row in Others owe me with your request\'s date)')
 KEPT_NOTE = (' (KEPT needs a later message from the person who promised, nobody wrote again after this promise, so it is still open: '
              'give it a row in Others owe me)')
 # the script already drops negated and conditional ("if", "unless") promises, so a promise it counts that waits on a time or event
@@ -216,6 +262,9 @@ def commitment_gaps(result, board, classified):
         if n and code_of(reason) == 'NOPROMISE' and not nopromise_ok(reason):
             # a carded line is not checked by missing(), so a weak NOPROMISE on it is caught here
             gaps.append((label, f"{row['subject']}{NOPROMISE_NOTE}"))
+            continue
+        if n and code_of(reason) == 'NOPROMISE' and label.startswith('I') and row.get('openPromises') and row.get('answersRequest'):
+            gaps.append((label, f"{row['subject']}{ANSWER_PROMISE_NOTE}"))
             continue
         if n and code_of(reason) == 'KEPT' and label.startswith('I') and row.get('openPromises'):
             # KEPT means kept or withdrawn later in the thread, the person who promised must have written again
@@ -588,6 +637,14 @@ def check():
     cids = card_cids(board)
     commit_cids = promise_cids(result, board)
     gaps = missing(result, cids, classified, is_scoped(board), promise_labels(result, board))
+    for check_name, found in (('promise rows that need your request\'s date', promise_due_gaps(result, board)),
+                              ('cards that leave out someone still waiting', waiting_name_gaps(result, board))):
+        if found:
+            print(f'refused {len(found)} {check_name}')
+            for label, note in found:
+                print(f'{label}|{t.clean(note)}')
+            print('Fix those rows in board.json, then run the gate again.')
+            return 1
     acks = ack_reply_gaps(result, board)
     if acks:
         print(f'refused {len(acks)} cards that count an acknowledgement as a reply')

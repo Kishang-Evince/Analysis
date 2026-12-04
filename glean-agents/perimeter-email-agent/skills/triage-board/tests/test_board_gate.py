@@ -835,3 +835,34 @@ class AckNotRepliedTests(unittest.TestCase):
         self.assertEqual(g.ack_reply_gaps(result, good), [])
         result['awaiting'][0]['repliesAfter'].append({'from': 'n@corp.com', 'ack': False})
         self.assertEqual(g.ack_reply_gaps(result, bad), [('W1', 'Q1 vendor review (Kishan Patel only acknowledged, list them under Waiting)')])
+
+
+class PromiseDueTests(unittest.TestCase):
+    def test_an_undated_promise_to_a_dated_request_needs_the_request_date(self):
+        result = {'conversations': [{'cid': 'G', 'subject': 'Q1 vendor review', 'promises': ['Yes, I will.'], 'requestDated': True}], 'awaiting': []}
+        bad = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Kishan Patel', 'what': 'Send the Q1 vendor costs', 'due': 'No due date'}]}}
+        self.assertEqual(g.promise_due_gaps(result, bad), [('I1', 'Q1 vendor review (the promise answers your request, which has a date, use that date as the due)')])
+        good = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Kishan Patel', 'what': 'Send the Q1 vendor costs', 'due': 'Dec 7, 2026 (Mon)'}]}}
+        self.assertEqual(g.promise_due_gaps(result, good), [])
+        result['conversations'][0]['requestDated'] = False
+        self.assertEqual(g.promise_due_gaps(result, bad), [])
+
+
+class WaitingNamesTests(unittest.TestCase):
+    def test_every_to_recipient_without_a_real_reply_is_named_under_waiting(self):
+        result = {'conversations': [], 'awaiting': [{'cid': 'S', 'subject': 'Sign-off request', 'to': ['alice.morgan.test@yopmail.com'], 'cc': ['bob.singh.test@yopmail.com'],
+                  'names': {}, 'repliesAfter': [{'from': 'bob.singh@evincedev.in', 'ack': False, 'auto': False}]}]}
+        bad = {'waiting': [{'cid': 'S', 'subject': 'Sign-off request', 'responses': 'Answered by Bob Singh'}]}
+        self.assertEqual(g.waiting_name_gaps(result, bad), [('W1', 'Sign-off request (name alice.morgan.test@yopmail.com under Waiting, no real reply from them yet)')])
+        good = {'waiting': [{'cid': 'S', 'subject': 'Sign-off request', 'responses': 'Answered by Bob Singh. Waiting: Alice Morgan.'}]}
+        self.assertEqual(g.waiting_name_gaps(result, good), [])
+
+
+class NoPromiseOnYourRequestTests(unittest.TestCase):
+    def test_a_promise_in_reply_to_your_request_cannot_be_nopromise(self):
+        result = {'conversations': [{'cid': 'G', 'subject': 'Q1 vendor review', 'promises': ['Yes, I will.'], 'openPromises': 1, 'answersRequest': True}], 'awaiting': []}
+        gaps = g.commitment_gaps(result, {}, {'I1': 'NOPROMISE: just an acknowledgement of the request'})
+        self.assertEqual(len(gaps), 1)
+        self.assertIn('answers your own request', gaps[0][1])
+        result['conversations'][0]['answersRequest'] = False
+        self.assertEqual(g.commitment_gaps(result, {}, {'I1': 'NOPROMISE: promise is made to Dana, not to you'}), [])
