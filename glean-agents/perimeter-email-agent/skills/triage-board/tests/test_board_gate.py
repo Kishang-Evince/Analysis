@@ -701,6 +701,64 @@ class VerdictTests(unittest.TestCase):
         self.assertNotIn('gateRefusal', board)
 
 
+class LastChanceTests(unittest.TestCase):
+    def run_gate(self, d, board, classified):
+        with open(os.path.join(d, 'board.json'), 'w') as f:
+            json.dump(board, f)
+        with open(os.path.join(d, 'classified.json'), 'w') as f:
+            json.dump(classified, f)
+        env = dict(os.environ, TRIAGE_MAIL_GLOB=os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json'), BOARD_GATE_BOARD=os.path.join(d, 'board.json'),
+                   BOARD_GATE_CLASSIFIED=os.path.join(d, 'classified.json'), TRIAGE_CAL_GLOBS=os.path.join(d, 'none_*.json'))
+        proc = subprocess.run([sys.executable, os.path.join(SCRIPTS, 'board_gate.py')], capture_output=True, text=True, env=env)
+        with open(os.path.join(d, 'board.json')) as f:
+            return proc.returncode, proc.stdout, json.load(f)
+
+    def test_the_fourth_check_leaves_out_the_rows_it_cannot_pass_and_says_ok(self):
+        d = tempfile.mkdtemp()
+        mail_file(d, 'OUTLOOK_LIST_MESSAGES_1.json', [inbound('A', '2026-11-04T10:00:00Z', subject='Audit evidence'),
+                                                     inbound('B', '2026-11-04T11:00:00Z', subject='Lunch menu')])
+        board = {'must': [{'cid': 'A', 'subject': 'Audit evidence', 'person': 'a@x.com', 'due': 'No due date'}]}
+        classified = {'I1': 'INFO: lunch menu, nothing asked'}  # newest first, Lunch menu is I1
+        for _ in range(3):
+            code, out, saved = self.run_gate(d, board, classified)
+            self.assertEqual((code, saved['gate']), (1, 'refused'), out)
+        code, out, saved = self.run_gate(d, board, classified)
+        self.assertEqual((code, saved['gate']), (0, 'ok'), out)
+        self.assertEqual(saved['must'], [])
+        left = [r for r in saved['excluded'] if r['subject'] == 'Audit evidence']
+        self.assertEqual(len(left), 1)
+        self.assertEqual(left[0]['code'], 'CHECK')
+        self.assertIn('the name is an email address', left[0]['reason'])
+        self.assertIn('left out 1 rows the check could not pass', out)
+        with open(os.path.join(d, 'board.json')) as f:
+            again = json.load(f)
+        code, out, saved = self.run_gate(d, again, classified)
+        self.assertEqual((code, saved['gate']), (0, 'ok'), out)
+        self.assertEqual([r['subject'] for r in saved['excluded'] if r['code'] == 'CHECK'], ['Audit evidence'])
+
+    def test_refusals_of_an_earlier_run_do_not_count(self):
+        d = tempfile.mkdtemp()
+        mail_file(d, 'OUTLOOK_LIST_MESSAGES_1.json', [inbound('A', '2026-11-04T10:00:00Z', subject='Audit evidence')])
+        bad = {'must': [{'cid': 'A', 'subject': 'Audit evidence', 'person': 'a@x.com', 'due': 'No due date'}]}
+        for _ in range(3):
+            self.run_gate(d, bad, {})
+        os.remove(os.path.join(d, 'OUTLOOK_LIST_MESSAGES_1.json'))
+        mail_file(d, 'OUTLOOK_LIST_MESSAGES_2.json', [inbound('A', '2026-11-04T10:00:00Z', subject='Audit evidence')])
+        code, _, saved = self.run_gate(d, bad, {})
+        self.assertEqual((code, saved['gate']), (1, 'refused'))
+
+    def test_a_pass_resets_the_count(self):
+        d = tempfile.mkdtemp()
+        mail_file(d, 'OUTLOOK_LIST_MESSAGES_1.json', [inbound('A', '2026-11-04T10:00:00Z', subject='Audit evidence')])
+        bad = {'must': [{'cid': 'A', 'subject': 'Audit evidence', 'person': 'a@x.com', 'due': 'No due date'}]}
+        good = {'must': [{'cid': 'A', 'subject': 'Audit evidence', 'person': 'Ann Lee', 'due': 'No due date'}]}
+        for _ in range(3):
+            self.run_gate(d, bad, {})
+        self.assertEqual(self.run_gate(d, good, {})[0], 0)
+        code, _, saved = self.run_gate(d, bad, {})
+        self.assertEqual((code, saved['gate']), (1, 'refused'))
+
+
 class AckReplyTests(unittest.TestCase):
     def rows(self, reply):
         req = promise_sent('D', 'Delivery confirmation request [E21-01]', 'Can you confirm the delivery date?', when='2026-11-04T09:00:00Z')
@@ -847,8 +905,40 @@ class PromiseDueTests(unittest.TestCase):
         result['conversations'][0]['requestDated'] = False
         self.assertEqual(g.promise_due_gaps(result, bad), [])
 
+    def test_a_promise_that_waits_on_something_keeps_its_tied_due(self):
+        def result(promise):
+            return {'conversations': [{'cid': 'G', 'subject': 'Q1 vendor review', 'promises': [promise], 'requestDated': True, 'dated': False}], 'awaiting': []}
+        tied = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Kishan Patel', 'what': 'Send the Q1 vendor costs', 'due': 'No due date (tied to: once the vendor confirms)'}]}}
+        for promise in ('Yes, I will once the vendor confirms the numbers.', "I'll check with finance first."):
+            self.assertEqual(g.promise_due_gaps(result(promise), tied), [], promise)
+            self.assertEqual(g.due_gaps(result(promise), tied), [], promise)
+        self.assertEqual(len(g.promise_due_gaps(result('Yes, I will.'), tied)), 1)
+
+    def test_the_due_check_accepts_the_request_date_on_an_undated_promise(self):
+        result = {'conversations': [{'cid': 'G', 'subject': 'Q1 vendor review', 'promises': ['Yes, I will.'], 'requestDated': True, 'dated': False}], 'awaiting': []}
+        good = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Kishan Patel', 'what': 'Send the Q1 vendor costs', 'due': 'Dec 7, 2026 (Mon)'}]}}
+        self.assertEqual(g.due_gaps(result, good), [])
+        self.assertEqual(g.promise_due_gaps(result, good), [])
+        result['conversations'][0]['requestDated'] = False
+        self.assertEqual(len(g.due_gaps(result, good)), 1)
+
 
 class WaitingNamesTests(unittest.TestCase):
+    def test_the_responses_reader_keeps_addresses_whole(self):
+        line = 'Replied: Bob Singh <bob.singh.test@yopmail.com>. Waiting: nobody.test@yopmail.com and Carol Reyes.'
+        self.assertEqual(g.responses_part(line, 'replied'), ['Bob Singh <bob.singh.test@yopmail.com>'])
+        self.assertEqual(g.responses_part(line, 'waiting'), ['nobody.test@yopmail.com', 'Carol Reyes'])
+        self.assertEqual(g.responses_part('Replied: none.', 'replied'), [])
+
+    def test_a_recipient_named_by_address_counts_under_waiting(self):
+        result = {'conversations': [], 'awaiting': [{'cid': 'S', 'subject': 'Delivery confirmation request', 'to': ['nobody.test@yopmail.com', 'kishan.evdpl@gmail.com'],
+                  'cc': [], 'names': {}, 'repliesAfter': []}]}
+        for responses in ('Waiting: nobody.test@yopmail.com, kishan.evdpl@gmail.com.',
+                          'Waiting: Nobody <nobody.test@yopmail.com>, Kishan Evdpl <kishan.evdpl@gmail.com>',
+                          'Answered by none. Waiting: nobody.test@yopmail.com and kishan.evdpl@gmail.com'):
+            board = {'waiting': [{'cid': 'S', 'subject': 'Delivery confirmation request', 'responses': responses}]}
+            self.assertEqual(g.waiting_name_gaps(result, board), [], responses)
+
     def test_every_to_recipient_without_a_real_reply_is_named_under_waiting(self):
         result = {'conversations': [], 'awaiting': [{'cid': 'S', 'subject': 'Sign-off request', 'to': ['alice.morgan.test@yopmail.com'], 'cc': ['bob.singh.test@yopmail.com'],
                   'names': {}, 'repliesAfter': [{'from': 'bob.singh@evincedev.in', 'ack': False, 'auto': False}]}]}

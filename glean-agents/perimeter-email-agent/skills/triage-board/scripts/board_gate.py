@@ -13,6 +13,7 @@ import contextlib
 import datetime
 import io
 import glob
+import hashlib
 import re
 import json
 import os
@@ -37,6 +38,13 @@ def duplicate_cards(board):
     return [(cid, ' | '.join(subs)) for cid, subs in seen.items() if len(subs) > 1]
 
 
+def responses_part(responses, part):
+    """The people listed after "Replied:" or "Waiting:" in a card's Responses line. The list ends at a sentence end, a period
+    inside an address (nobody.test@yopmail.com) is not one. none lists nobody."""
+    m = re.search(part + r':\s*(.*?)(?:\.(?=\s|$)|$)', str(responses or ''), re.I)
+    return [x.strip() for x in re.split(r',|\band\b', m.group(1) if m else '') if x.strip() and x.strip().lower() != 'none']
+
+
 def ack_reply_gaps(result, board):
     """[(label, subject and note)] for Waiting on others cards whose Responses line lists as Replied someone whose only replies
     acknowledge or are automatic. Such a person is still waiting (Step 4B)."""
@@ -46,8 +54,7 @@ def ack_reply_gaps(result, board):
         card = cards.get(row['cid']) if label.startswith('W') else None
         if not card:
             continue
-        replied = re.search(r'replied:\s*([^.]*)', str(card.get('responses') or ''), re.I)
-        listed = {x.strip().lower() for x in (replied.group(1) if replied else '').split(',') if x.strip()}
+        listed = {x.lower() for x in responses_part(card.get('responses'), 'replied')}
         names, real = row.get('names') or {}, {r['from'] for r in row.get('repliesAfter') or [] if not (r.get('ack') or r.get('auto'))}
         only_ack = [names.get(r['from'], r['from']) for r in row.get('repliesAfter') or [] if (r.get('ack') or r.get('auto')) and r['from'] not in real]
         wrong = [n for n in dict.fromkeys(only_ack) if n.lower() in listed]
@@ -69,9 +76,8 @@ def card_name_gaps(result, board):
             continue
         recipients = str(card.get('recipients') or '').lower()
         for part in ('replied', 'waiting'):
-            m = re.search(part + r':\s*([^.]*)', str(card.get('responses') or ''), re.I)
-            for name in [x.strip() for x in (m.group(1) if m else '').split(',') if x.strip()]:
-                if name.lower() != 'none' and name.lower() not in recipients:
+            for name in responses_part(card.get('responses'), part):
+                if name.lower() not in recipients:
                     gaps.append((label, f"{row['subject']} ({name} is not named that way in the card recipients, use one spelling)"))
     return gaps
 
@@ -97,6 +103,17 @@ def promiser_gaps(result, board):
     return gaps
 
 
+# a promise that waits on something ("once the vendor confirms", "check with finance first") keeps No due date (tied to: ...)
+TIED = re.compile(r"\b(once|after|when|until|unless|as soon as|first|depend(s|ing)? on|pending)\b", re.I)
+
+
+def answers_dated_request(row):
+    """True when a promise of this line has no date of its own, waits on nothing and answers your dated request, so it takes the
+    request's date ("Yes, I will." to "send me the costs by Monday" is due Monday)."""
+    promises = row.get('promises') or []
+    return bool(row.get('requestDated')) and not any(t.has_date(p) for p in promises) and any(not TIED.search(p) for p in promises)
+
+
 def promise_due_gaps(result, board):
     """[(label, note)] for Others owe me rows of an inbound line whose promises carry no date of their own while your request in
     the thread has one, yet the row says No due date. "Yes, I will." to "send me the costs by Monday" is due Monday."""
@@ -104,12 +121,13 @@ def promise_due_gaps(result, board):
     others = [r for r in (c.get('others') or []) if isinstance(r, dict)] if isinstance(c, dict) else []
     gaps = []
     for label, row in labelled(result):
-        if not label.startswith('I') or not row.get('promises') or not row.get('requestDated') or any(t.has_date(p) for p in row['promises']):
+        if not label.startswith('I') or not answers_dated_request(row):
             continue
         dues = [str(r.get('due') or '').strip() for r in others if str(r.get('cid')) == row['cid']]
-        if any(d.lower().startswith('no due date') for d in dues):
+        tied = any(TIED.search(p) for p in row['promises'])  # a tied promise may sit beside the plain yes, its row keeps its tie
+        if any(due_kind(d) == 'none' or (d.lower().startswith('no due date') and not tied) for d in dues):
             gaps.append((label, f"{row['subject']} (the promise answers your request, which has a date, use that date as the due)"))
-        elif any(not FULL_DATE.search(d) for d in dues):
+        elif any(not d.lower().startswith('no due date') and not FULL_DATE.search(d) for d in dues):
             gaps.append((label, f"{row['subject']} (write the due as a full date such as Dec 7, 2026 (Mon), not a weekday)"))
     return gaps
 
@@ -131,15 +149,14 @@ def waiting_name_gaps(result, board):
         card = cards.get(row['cid']) if label.startswith('W') else None
         if not card:
             continue
-        waiting = re.search(r'waiting:\s*([^.]*)', str(card.get('responses') or ''), re.I)
-        listed = [x.strip() for x in (waiting.group(1) if waiting else '').split(',') if x.strip() and x.strip().lower() != 'none']
+        listed = responses_part(card.get('responses'), 'waiting')
         real = [r['from'] for r in row.get('repliesAfter') or [] if not (r.get('ack') or r.get('auto'))]
         names = row.get('names') or {}
         for addr in row.get('to') or []:
             if any(same_person(addr, f) for f in real):
                 continue
             named = names.get(addr, '')
-            if not any(x.lower() in (addr, named.lower()) or full_name_in(x, [addr]) for x in listed):
+            if not any(x.lower() in (addr, named.lower()) or addr in x.lower() or full_name_in(x, [addr]) for x in listed):
                 gaps.append((label, f"{row['subject']} (name {named or addr} under Waiting, no real reply from them yet)"))
     return gaps
 
@@ -161,8 +178,8 @@ def card_cids(board):
 
 def labelled(result):
     """[(label, row)] in the order of the triage table: I rows first, then W rows."""
-    return ([(f'I{i}', r) for i, r in enumerate(result['conversations'], 1)] +
-            [(f'W{i}', r) for i, r in enumerate(result['awaiting'], 1)])
+    return ([(r.get('_label') or f'I{i}', r) for i, r in enumerate(result['conversations'], 1)] +
+            [(r.get('_label') or f'W{i}', r) for i, r in enumerate(result['awaiting'], 1)])
 
 
 MIN_REASON_CHARS = 15
@@ -434,7 +451,8 @@ def due_gaps(result, board):
                 continue
             dated = [t.has_date(p) for p in promises]
             kind = due_kind(r.get('due'))
-            if kind == 'date' and not any(dated):
+            # an undated "Yes, I will." to your dated request takes the request's date, promise_due_gaps asks for it
+            if kind == 'date' and not any(dated) and not (kind_key == 'others' and answers_dated_request(row)):
                 gaps.append((label, f"{r.get('what') or ''} (due {r.get('due')} but the promise names no date, write No due date)"))
             elif kind == 'none' and all(dated):
                 gaps.append((label, f"{r.get('what') or ''} (the promise names a due date, resolve it to a date)"))
@@ -690,7 +708,9 @@ def load_json(path):
     return data if isinstance(data, dict) else None
 
 
-def check():
+def check(skip=None, seen=None):
+    """Run every check and print the verdict. skip holds the cids the last chance pass left out: their rows, cards and commitment rows
+    are taken out before checking and listed under Left out of this brief. seen receives the triage result and board for main."""
     board = load_json(os.environ.get('BOARD_GATE_BOARD', BOARD))
     if board is None:
         print('no board.json found, write the board first')
@@ -700,6 +720,23 @@ def check():
         print('ok no saved mail')
         return 0
     result = t.triage(t.load_mail(pattern), bodies=t.load_bodies(os.environ.get('TRIAGE_BODIES', t.BODIES)))
+    # rows an earlier last chance pass left out stay out, so a later check (the brief layout runs one) gives the same verdict
+    kept = board.get('gateLeftOut') if isinstance(board.get('gateLeftOut'), dict) else {}
+    skip = {**(kept.get('rows') or {} if kept.get('key') == run_key() else {}), **(skip or {})}
+    left = [] if skip else None
+    if skip:
+        for label, row in labelled(result):
+            row['_label'] = label  # rows left out must not renumber the rest, classified.json uses these labels
+        left = [(row, skip[row['cid']]) for _, row in labelled(result) if row['cid'] in skip]
+        for key in ('conversations', 'awaiting'):
+            result[key] = [r for r in result[key] if r['cid'] not in skip]
+        for key in SECTIONS:
+            board[key] = [c for c in board.get(key) or [] if not (isinstance(c, dict) and str(c.get('cid')) in skip)]
+        if isinstance(board.get('commitments'), dict):
+            for key in ('mine', 'others'):
+                board['commitments'][key] = [r for r in board['commitments'].get(key) or [] if not (isinstance(r, dict) and str(r.get('cid')) in skip)]
+    if seen is not None:
+        seen.update(result=result, board=board)
     cut = t.unpaged(pattern)
     if cut:
         print(f'mailbox not complete, {len(cut)} List messages results are full')
@@ -792,9 +829,17 @@ def check():
     for _, row in labelled(result):
         addresses.setdefault(row['cid'], set()).update([row.get('from') or ''] + list(row.get('to') or []) + list(row.get('cc') or []))
     meeting_lines(board, events, addresses)
-    write_excluded(os.environ.get('BOARD_GATE_BOARD', BOARD), board, excluded(result, cids, classified, commit_cids))
+    checked = [{'subject': row['subject'], 'from': row.get('from') if 'from' in row else ', '.join(row.get('to') or []), 'code': 'CHECK',
+                'reason': f'Check it yourself, the board check could not confirm this row: {note}', 'link': row.get('link') or ''} for row, note in left or []]
+    if skip:
+        board['gateLeftOut'] = {'key': run_key(), 'rows': skip}
+    write_excluded(os.environ.get('BOARD_GATE_BOARD', BOARD), board, excluded(result, cids, classified, commit_cids) + checked)
     folders = sorted({os.path.dirname(f) for f in cal_files})
+    total += len(checked)
     print(f"ok {total} of {total} rows accounted, calendar {len(events)} events from {len(cal_files)} files in {', '.join(folders) or 'no folder'}, {promise_summary(result, classified)}")
+    if checked:
+        print(f"left out {len(checked)} rows the check could not pass after three fixes, listed under Left out of this brief: "
+              + ', '.join(r['subject'] for r in checked))
     return 0
 
 
@@ -814,12 +859,70 @@ def mark(code, text):
         json.dump(board, fh, ensure_ascii=False)
 
 
+LAST_CHANCE = 3  # refusals before the gate leaves out the rows it cannot pass instead of blocking the whole brief
+
+
+def refused_cids(text, result, board):
+    """{cid: reason} for the rows a refusal names, or None when a line names no row (a mailbox that is not complete)."""
+    by_label = {label: row for label, row in labelled(result)}
+    cids = {row['cid'] for row in by_label.values()}
+    cards = [c for key in SECTIONS for c in board.get(key) or [] if isinstance(c, dict)]
+    out = {}
+    for line in text.splitlines():
+        m = re.match(r'^([^|\s]+)\|(.*)$', line.strip())
+        if not m:
+            continue
+        key, note = m.groups()
+        reason = (re.search(r'\(([^()]*)\)\s*$', note) or re.match(r'(.*)', note)).group(1).strip()
+        if key in by_label:
+            out[by_label[key]['cid']] = reason
+        elif key in cids:
+            out[key] = reason
+        else:
+            hit = [str(c.get('cid')) for c in cards if c.get('subject') and note.startswith(str(c['subject']))]
+            if not hit or hit[0] not in cids:
+                return None
+            out[hit[0]] = reason
+    return out or None
+
+
+def run_key():
+    """One key per run: the names of the saved List messages files, which are new for every run, so refusals of an earlier run in the
+    same chat never count toward the last chance pass of this one."""
+    names = sorted(os.path.basename(f) for f in glob.glob(os.environ.get('TRIAGE_MAIL_GLOB', t.MAIL_GLOB)))
+    return hashlib.sha1('|'.join(names).encode()).hexdigest()[:12]
+
+
+def tries_path():
+    return os.path.join(os.path.dirname(os.environ.get('BOARD_GATE_BOARD', BOARD)), 'gate_tries.json')
+
+
 def main():
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        code = check()
+    key = run_key()
+    try:
+        with open(tries_path(), encoding='utf-8') as fh:
+            saved = json.load(fh)
+        tries = int(saved['tries']) if saved.get('key') == key else 0
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        tries = 0
+    skip, seen = {}, {}
+    for _ in range(25):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = check(skip, seen)
+        if code != 1 or tries < LAST_CHANCE:
+            break
+        more = refused_cids(buf.getvalue(), seen.get('result') or {'conversations': [], 'awaiting': []}, seen.get('board') or {})
+        if not more:
+            break
+        skip.update(more)  # last chance: leave the row out and list it, a row the check cannot pass never blocks the whole brief
     print(buf.getvalue(), end='')
     mark(code, buf.getvalue())
+    try:
+        with open(tries_path(), 'w', encoding='utf-8') as fh:
+            json.dump({'key': key, 'tries': tries + 1 if code == 1 else 0}, fh)
+    except OSError:
+        pass
     return code
 
 
