@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "carry-server",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "/tmp/claude-1000/-home-kishan-gajipara-Kishan-Files-Stratos-AI-Analysis/20ef9bb4-4238-427d-8fc1-f38fed0727f3/scratchpad"],
+      "port": 8765
+    }
+  ]
+}

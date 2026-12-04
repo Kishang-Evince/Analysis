@@ -1,0 +1,634 @@
+Evince Project Updates - November 24
+VIEW RECORDING - 71 mins (No highlights): 
+
+---
+
+1:24 - Amy Evans (Perimeter Healthcare)
+  Hello.
+
+1:35 - Dharmesh Patt (Evince Development)
+  The email which you sent, the Daniela is facing some issue, right? So yeah, we need some files for what she tried to upload.  So I think that will be a better way to find the root cause.
+
+1:47 - Amy Evans (Perimeter Healthcare)
+  Understood. I copied her and both of you. But I don't think she starts work yet.
+
+1:54 - Dharmesh Patt (Evince Development)
+  She's in central time. No worries. Whenever she will send, we will check and we'll provide you.
+
+2:00 - Amy Evans (Perimeter Healthcare)
+  Yeah. Yeah. asked her to reply all so you get them. I don't have to be the go-between.
+
+2:06 - Dharmesh Patt (Evince Development)
+  Yeah. That's a better option.
+
+2:09 - Amy Evans (Perimeter Healthcare)
+  Yeah. Oh, I used your Perimeter email, which should work fine, right?
+
+2:18 - Dharmesh Patt (Evince Development)
+  Mine? It's an email address. think we, means we already issued the email. But it was not- you get the one, did you get the one where I asked Danielle to send it as well?  Yes. Yes. Yes. Yes. I got that.
+
+2:46 - Amy Evans (Perimeter Healthcare)
+  You must have them auto-forwarding that.
+
+2:48 - Dharmesh Patt (Evince Development)
+  Perfect.
+
+2:50 - Amy Evans (Perimeter Healthcare)
+  I just don't like patient data to leave the tenant, so.
+
+2:55 - Dharmesh Patt (Evince Development)
+  Yeah. We, we already received it.
+
+2:58 - Amy Evans (Perimeter Healthcare)
+  Perfect. But… Mm-hmm. It's a holiday week here for us.
+
+3:11 - Jyotishankar Evince
+  Hey, Amy.
+
+3:13 - Amy Evans (Perimeter Healthcare)
+  Hello. When is your big holiday? Was that already in October?
+
+3:20 - Dharmesh Patt (Evince Development)
+  Yeah. It was a Diwali festival over here.
+
+3:23 - Amy Evans (Perimeter Healthcare)
+  So we already had that. No turkey in India, huh?
+
+3:35 - Dharmesh Patt (Evince Development)
+  Hey, Micah. How are you?
+
+3:39 - Micah Laughlin (Stratos Edge)
+  Turkey in Mexico either.
+
+3:42 - Amy Evans (Perimeter Healthcare)
+  Oh, actually, I don't even like turkey. So I can skip it, but.
+
+3:49 - Micah Laughlin (Stratos Edge)
+  We're here. We're Awesome.
+
+3:53 - Amy Evans (Perimeter Healthcare)
+  Tea, turkey, tea, tequila goes together.
+
+4:00 - Micah Laughlin (Stratos Edge)
+  Tacos Alright, what's on our list here?
+
+4:09 - Amy Evans (Perimeter Healthcare)
+  Well, Dharmesh sent us a nice outline I saw.
+
+4:12 - Micah Laughlin (Stratos Edge)
+  Okay, we'll start there.
+
+4:15 - Dharmesh Patt (Evince Development)
+  Yes, so let me just quickly brief you like what is that email is about. So the first, the email which I've sent you today, that is regarding the completed tasks which I've already deployed to the production for both the application, that is RTC, that the RTC EFAX, right?  uh, uh, uh, all the, uh, uh, the, production. Yeah, they are already in the production.
+
+4:43 - Micah Laughlin (Stratos Edge)
+  Okay.
+
+4:43 - Amy Evans (Perimeter Healthcare)
+  And I'm thinking maybe we should share this with the RTC and EFAX team once we go through it.
+
+4:49 - Dharmesh Patt (Evince Development)
+  Yes. And, uh, the, another email which you, which I have sent you yesterday, uh, that was regarding the discussion we had last, uh,  with the Perimeter team where multiple tasks was discussed. So before, on the next day after the call, I've sent you the list of tasks and who needs to do who, what.  So that I have emailed you and after that, yesterday again I have sent you one email where I need some inputs from Perimeter team to finalize the task functionality.  Some of the tasks are straightforward that which we have already kept in the queue and kept have started working on it in some of the tasks and but in some tasks we need your inputs like what statuses should be there and what are the checklists which we need to keep in that particular RTC referral.  So all the things we need from your side that we have already discussed in our previous call which we had with the perimeter that they are going to provide that.  So if you want I can go to one by one by one exactly the task is and what information I need.
+
+6:00 - Micah Laughlin (Stratos Edge)
+  Yeah, let's go in reverse order with anything you need from me first, and then ultimately end up at the end where we review what's already been done, so we're clear on how to describe it.  And one of the two things I want to also talk about, one is the email, the current status of the email agent, the other is a process, I love these emails, but I'm wondering if there's a way that we can be Amy, that Glean be more efficient at telling people what's now in production, because I think these things are going to keep flowing in, we're going to get more use cases, we're going to get have a new tweak to the email agent, I would like there to be something, maybe we take the transcript of our phone call, maybe y'all write these emails, give it to an agent, or something in Glean that then announces, hey, there's a new feature in the email agent, hey, there's there's RTC group, there's  You know this now does this and it takes it off of all of the humans here to have to make sure that the team knows about it that's not going to replace the occasional team call to make sure they're using it correctly and understand what we said and all of that but just in the spirit of thinking about doing work a different way these updates are fantastic but I think we're in a you know this is like miniature SAS software with continuous updates and when they're ready you release it you once it's it's once production you tell the team it's but let's just make a glean agent tell everybody yeah I think that would be a good idea like uh whenever we need any announcement needs to be done in the perimeter team we can use this uh so the uh how the uh how goes to them like it's in the form of email I think it goes in an email with just what has been released but I think the agent holds a list yeah I  of everything that's been done and somebody could ask it hey tell me all the things in July that got added or tell me all the features of the RTC app and it would be this repository that tells holds a lot of information about everything we ever build but its principal job is just to release an email to the most recent update and it would then like tell the whole world hey there's all kinds of stuff happening there's Glean you know they're always adding something you if you want to know go ask what's the latest for XYZ and it would tell you and it would tell you might be like a new agent y'all build under a scope that does this feature for us but it would solve this for us also and anything in the future and and i think it's one that holds the details for anything we build so you'd have the email you're all  The outcome board or whatever we call it, you'd have the RTC app, the EFACS app, next thing, next thing, next thing, and it would just be this release engine, but a holder of the notes and could answer any question.
+
+9:13 - Dharmesh Patt (Evince Development)
+  Got it. Was that also tracking the incoming requests, Micah, or was that something separate?
+
+9:21 - Micah Laughlin (Stratos Edge)
+  So, okay, let's talk about that real quick. We've got this email set up called Glean at PerimeterHealthcare.com where people are going to send us their ideas.  Now, their ideas. Now, their need Delico because of the nature of it's some question about some data set that it's not answering correctly.  It might need events to build an agent or tweak an agent or discuss with me a new idea or something.  And it might be something that's actually a Glean support issue where Glean can't find. So I need a way to traffic cop that and I would like to use an agent that reads the email and takes a stab at being the traffic cop and then sends it to the right party because I'm trying to get eyes and it doesn't even have to be 100% accurate.  If it sent you something you didn't think was right, then it's going to surface on one one of our phone calls and you'll be like this thing came to us and feels like Delico, you could manually send it to Delico, and then we could work on the rules on the engine and train it.  But meanwhile, as soon as somebody has an idea, the right people are on it and we all kind of catch up to it on our meeting cadence to see what flowed through, make sure we like who's working on it.  There still is this process of scoping maybe, prioritization, but we would at least this the information to the information party and have it ready for our discussions instead of all the work to go check the thing and make sure we didn't miss one in the email.  You know what I mean? Just another example of trying to use Glean to be efficient.
+
+11:19 - Dharmesh Patt (Evince Development)
+  Yeah, I think we will see how we can implement because that thing we are already doing in Claude and we just need to implement in the Glean because for the RTC what I'm doing is like I'm keeping keeping some information what is pending what is pending completed and what is the functionality of the RTC application so whenever I ask something or if I ask something something like create a task for me so it will do everything for me because it knows the context.
+
+11:51 - Micah Laughlin (Stratos Edge)
+  Well, Glean has an MCP connector so you could make your Claude talk to the Glean agent, you know, if we could get the security calmed down with
+
+12:00 - Dharmesh Patt (Evince Development)
+  Quest, I don't know, but it doesn't have too much of information, we can just create an MD file about the RTC application, whatever the functionality is there.  Then based on that, we can feed the details like what is completed, what is not and all that.
+
+12:16 - Micah Laughlin (Stratos Edge)
+  But Glean Helpdesk tickets and the LECO updates would also go in potentially to tell them, hey, this query's been fixed.  You know, it could be, I asked this question about AP data and it didn't answer me correctly. And we fired that question to Delico because it was related to data.  And Delico gets it fixed and Doug sends an email to Glean out and says this is fixed and it reads it and says, hey, that answer has been fixed.  You know, we'll probably need to like think about the traffic cop portion and the notification portion and how it does it and maybe it limits it to like a weekly update to anything that happens.  this week in any of our apps like a release notes for all the apps on Friday or something I don't think there's that many people I don't think we're talking about super high volume but it's all important and I want people to have a sense that if they send something in it's going to get attention probably get fixed and I'm going to get notified it's ready and that would be across lean across data questions and across our agents that we build Yeah because I think RTC application limited people are using but I think RTC EFX more people are using, will be using, will be Right, and more people use Outlook and a few people will use data questions but it won't matter I just want this sense of hey if you say if you talk to Glean app then it's gonna, they're gonna do something with it and on Fridays I'm gonna see this is happening and this is happening and you know the other thing we can include is Glean release notes the  They release new features monthly that we could feed into it and it starts to show up in the release notes that gets sent out because George is all the time telling me hey make sure people know and I'm like I didn't even read them you know I you know I needed a better notification too so just some sort of a notification agent because we've had a lot of cooks in the kitchen and a lot of updates and it's going to help with adoption if people understand that especially the people using it and we don't need it and to for a particular application the announcement can be of anything right it could be of anything right mean I think we need yeah we can define the category but it can be of clean it can be of RTC effects or any of the agent which we are creating the green so all that information will be used for using the announcement right yeah so okay no worries we understood what exactly needs and and uh
+  ACTION ITEM: Draft requirements for release-notes/traffic‑cop Glean agent; send to Micah for approval - WATCH: https://fathom.video/calls/911633535?timestamp=889.9999
+
+15:00 - Dharmesh Patt (Evince Development)
+  We'll draft a requirement and then we will send it to you and for the approval and then we can get started on that.
+
+15:07 - Micah Laughlin (Stratos Edge)
+  Yeah, and this is not an emergency, but I'd like to get it done. You know, like if there are other production features are needed in other apps, let's get those done.  once we feel caught up, let's start to build this, but at least we can frame up an idea of how we would put it.  Okay, why don't we go down your list of things you need from me and then we can move through.
+
+15:28 - Dharmesh Patt (Evince Development)
+  All right, so let's me – you looking? I'm going to grab my coffee because it wasn't ready yet, but I'll be right back.
+  SCREEN SHARING: Dharmesh started screen sharing - WATCH: https://fathom.video/calls/911633535?timestamp=940.979123  Okay.
+
+15:43 - Amy Evans (Perimeter Healthcare)
+  I'm going to grab a sweater.
+
+15:45 - Dharmesh Patt (Evince Development)
+  I'm Sure, sure.
+
+16:33 - Micah Laughlin (Stratos Edge)
+  Okay.
+  ACTION ITEM: Implement RTC waitlist auto-cleanup when HCS admits; match patients and remove - WATCH: https://fathom.video/calls/911633535?timestamp=994.9999
+
+16:35 - Amy Evans (Perimeter Healthcare)
+  All right.
+
+16:37 - Dharmesh Patt (Evince Development)
+  So, there are a few things which I need from either perimeter team or I think Amy can help in that.  So, first one is the waitlist and the HCS admission. So, when a referral is on the waitlist and the patient is subsequently placed or admitted in the HCS, should we move the referral out of the waitlist?
+
+16:59 - Micah Laughlin (Stratos Edge)
+  Yeah.
+
+17:01 - Amy Evans (Perimeter Healthcare)
+  Yes.
+
+17:04 - Dharmesh Patt (Evince Development)
+  Because sometimes it happens like the user will be sending the referral to the waitlist, but in the HCS that is already placed or admitted.  So this will always remain in the waitlist.
+
+17:17 - Micah Laughlin (Stratos Edge)
+  If we see it, we should clean up the waitlist. It should just be automatic waitlist cleanup.
+
+17:23 - Dharmesh Patt (Evince Development)
+  Okay. So there will be one challenge like how we are going to match the patient exactly because from the the referrer we won't be getting the referrer will be getting the we of the patient and from the HCS also we will be getting the name of the patient.
+  ACTION ITEM: Add waitlist bed-available marker; sort ready-at-top preserving original order - WATCH: https://fathom.video/calls/911633535?timestamp=1054.9999  But we will see how exactly it can be implemented but we can do that.
+
+17:44 - Micah Laughlin (Stratos Edge)
+  Okay.
+
+17:45 - Dharmesh Patt (Evince Development)
+  The another one is like waitlist bed availability marker. So in the last call you mentioned, Micah, that like we'll be adding a marker like if the bed is not available for example.  And the and the any the Yeah. So once the bed is available for that particular referral, then there should be some marker that, okay, this for this referral, bed is available.  You can move it to the referral list again for the next. Yeah, I think once they get used to this app, they're going to want that to pop back into the regular queue.
+
+18:21 - Micah Laughlin (Stratos Edge)
+  But right now they said make it manual. So we just need to have an indicator when they view that wait list.  Hey, there's one ready. I'm also wondering if the wait list, if the long, I don't know how long it would get, but should we put those with bed markers at the top of the list?
+
+18:39 - Amy Evans (Perimeter Healthcare)
+  Yes.
+
+18:40 - Dharmesh Patt (Evince Development)
+  That sorting we will do. Like any of the wait list, any of the referrers which are in the wait list and having a marker that will be displayed on top.
+
+18:50 - Micah Laughlin (Stratos Edge)
+  Okay.
+
+18:52 - Dharmesh Patt (Evince Development)
+  But do we need to add any other marker or I think as of now we should add only the bed availability marker?
+
+19:00 - Micah Laughlin (Stratos Edge)
+  I think it's a bad availability marker and then the sort order remains the same, the order they came in.
+  ACTION ITEM: Raise upload limit to 50 MB; allow .doc/.txt; for zips unzip server-side, enforce 20-file/50 MB rules, allow PDF/.doc/.txt - WATCH: https://fathom.video/calls/911633535?timestamp=1141.9999
+
+19:07 - Dharmesh Patt (Evince Development)
+  Yeah.
+
+19:09 - Micah Laughlin (Stratos Edge)
+  Got it. Okay.
+
+19:12 - Dharmesh Patt (Evince Development)
+  Another thing which came up recently was about the zip file upload, right, and the size of the files. So what we are planning to, what we think is like, we will increase the limit to 50 MB.  So even if there is a slight, earlier we planned for 25 MB, but that if the file comes greater than 25 MB, then it should not stop the user to upload.  So we are thinking of keeping it to 50 MB right now.
+
+19:44 - Micah Laughlin (Stratos Edge)
+  Okay.
+
+19:45 - Dharmesh Patt (Evince Development)
+  But if you also need to support the zip file, then there are some challenges like zip file should not be having more than 20 files like what we have with what we already have validation rules.  for the upload part. Each file should not be more than 50 MB. So they cannot just upload any zip file and we will accept it.
+
+20:09 - Micah Laughlin (Stratos Edge)
+  Right.
+
+20:10 - Dharmesh Patt (Evince Development)
+  So there are some rules. So zip file is really needed only then we will implement because in zip file what will happen if they if they upload a zip file there will be some processing time required because we need to unzip the zip file in the server then we have to upload one by one each files and if the files are greater then it's going to take more time.
+
+20:32 - Micah Laughlin (Stratos Edge)
+  That's. phone let's proceed with this because most files are probably going to be one or two big files they zipped or i mean even if it was a package of files it might just be 10 files that are mostly small and they sent it as one folder i you know i don't know why they're zipping but um i've had i've heard people mention this too
+
+21:00 - Dharmesh Patt (Evince Development)
+  three times. So I think this is normal. So, uh, should implement this particular rules, right?
+
+21:09 - Micah Laughlin (Stratos Edge)
+  Yeah, let's try this and see if it helps. And I assume all these rules are for not just processing time, but for security as well?
+
+21:15 - Dharmesh Patt (Evince Development)
+  Yes, yes. Because, uh, we cannot allow, like, if somebody, uh, uploads a zip file with 100 files, then we should not allow it.  It's going to, uh, add extra load on them, so.
+
+21:26 - Micah Laughlin (Stratos Edge)
+  Yeah.
+
+21:29 - Dharmesh Patt (Evince Development)
+  All right. Are we blocking, like, .exe files and you know, any, anything with an extension that's, you know, that's Currently we are just accepting, uh, PDF files, other than that everything will be, uh, declined.
+
+21:45 - Micah Laughlin (Stratos Edge)
+  But, but are we blocking any malicious files, extensions, you know, you know, that could be malicious, that are not needed in our use case?
+
+21:55 - Dharmesh Patt (Evince Development)
+  Yeah, yeah. We don't allow any other extension other than, uh, PDF right now. If the file is EXC, it's not going to upload anything.  It's just going to provide a method that this is the invalid file.
+
+22:07 - Micah Laughlin (Stratos Edge)
+  What about .doc?
+
+22:09 - Dharmesh Patt (Evince Development)
+  Yeah, that we are going to add, but till now we have not added.
+
+22:13 - Micah Laughlin (Stratos Edge)
+  It's a PDF right now. Okay. I think we need to add .doc and we probably ought to add .text.
+
+22:21 - Dharmesh Patt (Evince Development)
+  Okay.
+
+22:38 - Jyotishankar Evince
+  I think about that as well.
+
+22:58 - Micah Laughlin (Stratos Edge)
+  I just don't know. then instead of
+
+23:00 - Dharmesh Patt (Evince Development)
+  that we can say 100% of the time they're getting a PDF because did have we looked at any of these files like the RTC like the zip file they sent one of the zip file they issued from Daniela I think and all the files was it all the files were PDF in that zip okay I just have a feeling that's the next frustration if we don't expand that list but yeah there's a reason like we thought that let's keep it 50 MB so they don't they are not they are not they are are allowed they upload the files but we will also expand to doc and txt file so that uh it doesn't create an issue for them even the zip file but yeah in the zip file uh we'll only uh pick PDF block and txt files okay all right uh  RTC email ingestion issue, okay. In the last call, Daniel mentioned that she has sent two emails, but that didn't arrive, so, but we didn't get any update from her, like what emails were there to identify like what happened.
+  ACTION ITEM: Follow up w/ Stacey, Erica, Cheyenne for missing referral examples re: RTC email ingestion - WATCH: https://fathom.video/calls/911633535?timestamp=1447.9999
+
+24:18 - Amy Evans (Perimeter Healthcare)
+  So, Amy, can you just help us? Yeah, I asked her for those again this morning, and I don't have anything back from Stacey and Erica yet either, so I'll follow up with them today.
+
+24:28 - Dharmesh Patt (Evince Development)
+  Okay. The only one that responded was the only I sent you with the zip that was difficult to open.  Okay. So, once you get the details, just send us, because this issue can happen in future, so we just need to check what was the issue and fix that.
+
+24:47 - Amy Evans (Perimeter Healthcare)
+  Yep. And just to follow up from the Quest side, Quest sees no failed messages, so they're not seeing any that were rejected or blocked.  Okay.
+
+24:59 - Micah Laughlin (Stratos Edge)
+  So… Okay. This is one of those issues though and Amy you'll have to help us really chase this with the people but if they don't I mean they've got to give us an example so we can chase it because we don't see any missing and this is one of those things I could tell on that call the other day they all feel like it's missing information they're never trust this application because every referral is money and so they're like if it's I'm never you know so we have to put this one to bed we just we got to keep asking keep asking keep asking keep keep keep saying we can't find any missing we can't find any missing we mean even just like extend a delay or something do we see anything happening let's just like keep it on the list until we absolutely know we have their trust after that there was another thing which they mentioned that adding the checklist aGoogle list
+
+26:00 - Dharmesh Patt (Evince Development)
+  So Kathy or Stacey or someone was going to provide the checklist for that So for that also, Amy, we will need your help to get the list of the checklist Then the referral status and the denial reason There was some reason in the denial drop-down that they need to add So that also we need And through what all status the referral is passing through, that also we need Yeah, and we have to have be, we You
+  ACTION ITEM: Implement editable payer field (free text) on referral summary; add doc link to extracted payer - WATCH: https://fathom.video/calls/911633535?timestamp=1624.9999  I would also like to show you that how this checklist and status is going to work. have created a small mock-up.  But after completing this 7th point, I will just show you a quick demo how exactly it's going to work.
+
+27:12 - Micah Laughlin (Stratos Edge)
+  And if you have any suggestion, you can just provide it to me. Okay.
+
+27:15 - Dharmesh Patt (Evince Development)
+  The 7th part is the manual state and the payer entry. So we got a request from Emily that can be had an ability to add a payer name when we are putting any particular referral document.  So what we suggested. So So because we are not just uploading the document, we are receiving the reference from the email as well, right?  So we cannot just allow them to add the payer name. So what I am suggesting is like once the referral is processed, we will have an ability to edit the payer detail from the summary screen.  So if they want, they can just edit the payer detail.
+
+27:57 - Amy Evans (Perimeter Healthcare)
+  Would the payer ever be blank and then they wouldn't be? Are to edit it? Or is there always something there?
+
+28:02 - Dharmesh Patt (Evince Development)
+  No. will, no. The payer detail we will be receiving from the referral document. But if we don't receive it, in that case it will be blank.  But it will always be editable. Even if it receives a value.
+
+28:15 - Amy Evans (Perimeter Healthcare)
+  So they can still add something. Yeah. Okay. I think that'll work for them.
+
+28:20 - Dharmesh Patt (Evince Development)
+  So shall we implement that way? Like editing the payer details? If you want, I can just show you where exactly I am.  Are we getting the payer from HCS? Yes. No. From the referral document.
+
+28:43 - Amy Evans (Perimeter Healthcare)
+  Referral. From the... So it may be language that doesn't match our language, or it might totally be wrong.
+
+28:53 - Dharmesh Patt (Evince Development)
+  So here we are getting, we are displaying this payer detail. Right? It's a Medicaid. So... So we can have an option to edit over here, like we had in the clinical details, like if you click on this, be able to edit.  So similar thing, we will have an option to edit the payer detail. So even if it's blank and if they need to add it, you can add it.  They can add it.
+
+29:17 - Amy Evans (Perimeter Healthcare)
+  Is that from a dropdown or what are they getting?
+
+29:20 - Dharmesh Patt (Evince Development)
+  No, it will open a text box. So they can type whatever they want. Because in the dropdown, we won't be knowing like what would be the list of the payers.
+
+29:31 - Amy Evans (Perimeter Healthcare)
+  Would we want to have Do a dropdown with a dropdown payer table from HCS?
+
+29:36 - Micah Laughlin (Stratos Edge)
+  Maybe we could build that eventually. But right now I think Free text, yeah. Because otherwise we got to ask them for their list and we got to, you know, it's not in the list and it just opens up a can of worms.  Right now, they're just trying to see what it is. mean, this app is just for visibility. It's not doing anything.  It's not like we're pushing this information into HCS. At some point, we might be pushing this into HCS, but do it.  We'd have to do it then, but right now, let's just give it to them.
+
+30:05 - Dharmesh Patt (Evince Development)
+  All right, so we will keep an editable.
+
+30:07 - Micah Laughlin (Stratos Edge)
+  The only other thing I was wondering is, do we need a little page link that shows you in the original document where we pulled that info?
+
+30:16 - Dharmesh Patt (Evince Development)
+  For each and every details?
+
+30:18 - Micah Laughlin (Stratos Edge)
+  No, just for the payer detail.
+
+30:21 - Dharmesh Patt (Evince Development)
+  Yeah, we can add that.
+
+30:23 - Amy Evans (Perimeter Healthcare)
+  Yeah, like why did they think it was a higher rise in that number?
+
+30:27 - Micah Laughlin (Stratos Edge)
+  Yeah, we showed it this way, but they could click it, get to the original document and read what it said fast, and then decide, oh, that's this other flavor, and then still have the ability to edit it so that they know.
+
+30:40 - Dharmesh Patt (Evince Development)
+  Because there could be some nuance of some plan and program in a county, and I mean, it gets weird.  Okay, understood. So we'll have some link as well, like which will open a document from where the details was found.  All right. For this admission checklist and the reference status, I just wanted to show you a quick mock-up, like it's visible, right?  This is not the actual application, it's a cloud artifact which I have created and so once any reference comes in, the status will be new and they either need to approve or deny.  So once they approve it, there will be an option to add the note. That's not an a compulsory. So they just click on a compulsory.  So status will be changed to the approve. Then there is an option to multiple options of the status. This list we need from a perimeter team right now.  This is just the list what I think it should be, but the correct list I need from the perimeter team.  And that's the status list, correct? Yeah, this is the status list, correct? All this status which through which the referral will pass through so whenever you change the status it's going to ask you a comment and if you don't have any comment you can just click on save and if you have the comment you can just add the details and you can change it so this is about the comment then on the progress and the timeline this is a new type which we need to introduce which will show the checklist details they will be able to add the notes and on below they will be able to see all the timelines through which will what all things happened in this particular referral so it will also show the system uh details like uh when the email was received and uh when the system was updated AI exception completed eligibility evaluated etc and all the manual things like currently i just uh updated the status from new to approve it is just displaying here now here is the checklist which we need from um  So when you click on this particular it's going to add all the details over here if you add a comment like they they mentioned that they need to add the notes and comments so if they add it it will show in this timeline timeline so all the things happening in this referral will be displayed displayed on this timeline and on the top this is the common section where we are going to show that we we many checklist has been done has been done checked what was the last checklist and what is the next checklist and what it's easy to identify like what is the next step for this particular reference did they give us the document requirement list right there on the right that's all in red no this is I think from the of of  initial discussion what we had and from that we have identified like what other things should be required but currently we are not stopping or we are not but we are just displaying over here it's just a visual yeah it's not a hard stop yeah and this is configurable like on the setting on the setting we have a let me just go to the original part that are configurable if you if we want we can update or add any of the document of of the documents here just be aware of the because i haven't seen a referral that had all these checked in and also what happens if there's one giant document and it had all five in it is it picking that up yes okay well it's a great feature it feels like part of their checklist is the reason i'm asking can you go back to can you go back to um can
+
+35:00 - Micah Laughlin (Stratos Edge)
+  The checklist itself? Exactly.
+
+35:06 - Dharmesh Patt (Evince Development)
+  These are not the real checklist, just identified based on the description we had, but we need the correct one.
+
+35:15 - Micah Laughlin (Stratos Edge)
+  Okay. So they would go to Progress and Timeline to do the checklist. If you're on the main screen and you see one of eight, does it go to the screen?  Can you link?
+
+35:29 - Dharmesh Patt (Evince Development)
+  If you are on the main screen, if you click over here, it's going to directly go to this particular tab.  Even on the summary screen, we have this recent activity. We this arrangement is not correct. It will go below this document.  But here also we have a link, which will directly go to this particular screen.
+
+35:53 - Micah Laughlin (Stratos Edge)
+  Okay.
+
+35:55 - Amy Evans (Perimeter Healthcare)
+  So is that checklist, what will be, it'll be updated with the new checklist?
+
+36:00 - Dharmesh Patt (Evince Development)
+  One on the one right here? No, no, no.
+
+36:02 - Micah Laughlin (Stratos Edge)
+  No, it's the one we need from them.
+
+36:05 - Dharmesh Patt (Evince Development)
+  Yes.
+
+36:05 - Amy Evans (Perimeter Healthcare)
+  I know, but once they get it, is that where it's going?
+
+36:10 - Micah Laughlin (Stratos Edge)
+  What do you mean?
+
+36:12 - Amy Evans (Perimeter Healthcare)
+  Are they, is this going to be edited, the checklist on the right, with their steps? Or is this, this is what we have?
+
+36:20 - Dharmesh Patt (Evince Development)
+  You mean about, you mean both?
+
+36:22 - Micah Laughlin (Stratos Edge)
+  This is a mock-up until they give us their checklist. Oh, then we're going to make it their checklist. That's why I need you to get their checklist from them.
+
+36:31 - Amy Evans (Perimeter Healthcare)
+  Yes, so their checklist will replace what we're seeing on the right.
+
+36:35 - Dharmesh Patt (Evince Development)
+  Yes, correct.
+
+36:37 - Amy Evans (Perimeter Healthcare)
+  This is mock-up. it.
+
+36:38 - Micah Laughlin (Stratos Edge)
+  Are, are there any steps in the checklist that we can check off because, well, it'll depend on what they send us, but if it's like, receive the admission packet, if we already have it, can we auto-check it and log it?
+
+36:59 - Dharmesh Patt (Evince Development)
+  Okay. This checklist they are currently they are doing it uh they are managing manually somewhere like uh but uh how we will know that okay this like to start with but when you get it and look at it if anything on their checklist is something we're already tracking then we should just check that step off okay understood you know like if it if it was related to receiving all of the documents and we already are receiving we already have a document scanner we're it we should probably we them but you know okay i got the impression when they were rattling things off that we already were tracking we could automate some of their checklist we could if you already if you already have the detail like okay this particular thing is already there then we should auto check check that particular list isn't that what you have for SCA received that's auto on upload like that would check the box that's what that means patients  You even make it a different color if the computer checked it off versus the person checked it off or something so they know, you know.
+
+38:10 - Amy Evans (Perimeter Healthcare)
+  Right.
+
+38:12 - Micah Laughlin (Stratos Edge)
+  But I'm trying to get them out of the habit of creating work, you know. This is about making work easier.
+
+38:22 - Dharmesh Patt (Evince Development)
+  Yes.
+
+38:26 - Micah Laughlin (Stratos Edge)
+  How do y'all feel about, they're not as excited about this app as I am. And it keeps getting bigger the longer we talk to them.  And it's kind of coming together in some big chunks that weren't designed at the front end. I mean, this looks good to me, but do we think, like, do y'all like the flow of this?  Or do we think this is... know. Just a giant spreadsheet at the end of the day. I mean, is there anything else to think about rethinking this as it's growing?
+
+39:10 - Dharmesh Patt (Evince Development)
+  No, currently what feedback, what we are getting, what I am thinking, like there are a few things like they are not able to upload the bigger files, so they just think that, okay, no, this is not working.  So once that things will be resolved, they will be the things which they are doing manually, like the checklist part or or whatever, whatever, information they need for this particular referral, referral, if they find it at a single place, like this screen, what we are looking at, then I think it will be more easier for them to track everything at a single place.
+
+39:43 - Micah Laughlin (Stratos Edge)
+  I think there's going to be an opportunity to, once we get them in and glued to this and they've adopted it, to think about this as a workflow that automates and maybe there's a new design that goes, here's everything automated and just answer this one thing and now that's automated and answer this one thing, think there's something.
+
+40:00 - Dharmesh Patt (Evince Development)
+  And it just flows like almost like a wizard through making sure everything's done and it just goes it goes faster rather than having to go here and here and here and and work my list and go to the wait list and then I got to check here it's just like understood like so many clicks that is the problem we can think of something like once we are once we think that all the features are what they need is here then we can do some uh arrangements in the uh arrangements like uh they don't need to go to all the tabs but uh what is the most important part that needs to be displayed first maybe you know something the other thing I'd be curious about is do we have any way to track where they click the most and in what order and can we compare of the whatever 10 people who's using it the most and who's using it the least just you
+
+41:00 - Micah Laughlin (Stratos Edge)
+  Well, that's a different question. What I want to know is, of the people that use it, where do they go first?  Where do they go next? Where do they go last? What do they never click on? Like, that would help us six months from now answer what the next version needs to look like.  But if we don't capture it, we're going to be guessing all over again. And I've been down this road before.  Amy knows what I'm talking about. And we never came up with a design anybody liked. Is there even like a third-party app.  we could run on top of it?
+
+41:38 - Jyotishankar Evince
+  We can actually.
+
+41:39 - Amy Evans (Perimeter Healthcare)
+  Cracker.
+
+41:41 - Jyotishankar Evince
+  There are multiple apps which actually track the user movement and clicks and everything. But we first need to check like whether it's compliance ready or not, like since it's primarily into the healthcare part.
+
+41:56 - Dharmesh Patt (Evince Development)
+  I think the best we can use is Google Analytics.
+
+41:59 - Jyotishankar Evince
+  Thanks. Yes, I was about to say that actually.
+
+42:02 - Dharmesh Patt (Evince Development)
+  Over there we won't be facing any, yeah, but yeah, according to HIPAA complaint I'm not sure, we'll need to check whether...
+
+42:10 - Micah Laughlin (Stratos Edge)
+  Not an emergency, but as soon as we can, I'd like to think about that for eFacts and for this, because these are actually applications, and we're going to have another version, and it would be really helpful to know who does what in what order, because we could get rid of a lot of things.  I just redesigned a website, I just redesigned recently by deleting sections, and it looks so much better, you know, sometimes we think that, okay, there are a lot of information we should display, but actually it's not, it's not of use, there is no use of that information.  Now, that won't tell us if they actually are reading the box and not, there's no reason to click it and they want it, we could ask them, do you ever look here, but it would at least tell us what they're clicking on, and what order, because if they're bound ...  ... and straight to progress and timelines every single time, then that needs to come to the first, you know, y'all know this.  I just don't want to, I don't want to be a few months down the road with no information. But also remember, whatever third-party tracker, it can live inside our contained environment and Quest has it so locked down, I can barely even log into it.
+  ACTION ITEM: Research HIPAA-compliant analytics (e.g., GA enterprise); propose in-house click/flow tracking to Micah - WATCH: https://fathom.video/calls/911633535?timestamp=2601.9999  So as long as the data is not going to the cloud or something, or it's going in some secure way.
+
+43:32 - Dharmesh Patt (Evince Development)
+  Yeah. So that's a secure reason I was thinking like, I think the best tool is Google Analytics, but I don't think we can use it because all the data is going to go in the Google.  So we cannot do that, but we'll need to find some other tool which can be hosted on the, not hosted, but we can have some tool which stores the data on our own environment.  So let us do some.
+
+43:54 - Micah Laughlin (Stratos Edge)
+  I'm Google Analytics has a HIPAA compliant, you know, enterprise account. you know, level of something or another we could sign up for also so don't give up on that if that's the tool you want to use we could we could do something you know yeah that will definitely check and uh uh see what's uh what we can do in that case good for thought all right where are we on our agenda so this is the uh part of uh notes checklist and the timelines which we had the another part uh i would like to sure is the i don't know i don't don't right about this but that checklist seems such a big deal it feels like it ought to be on the left side of the screen and the log of every activity would be on the right you all have it backwards i don't know if that's the right call or not um but it feel it doesn't it feel like the most important thing is on the left yeah we can  It's so minor, I don't even, I don't even, to even bring it, it's not a problem, I just, I just sometimes realize, I, I, I heard this phrase, most important  at the top a long time ago, and so I think that every time I look at a report, and half the time I've got the most important point buried at the bottom of my report, and so I have to like rearrange the order and, you know, because they're not going to see everything, and if I clicked on this and my task is to work the checklist, I'm not going to the far right side of the screen first.  of That's that UI design thing. I don't even know if I'm right, but I'm bringing it up. I like details.  I have this vision, it's not this version, but there is a version coming, especially if we have analytics on this thing, where we streamline what they actually even have to do and touch and think about and get them out of the computer and onto rapid fire decisions about first.  Or the computer does the work for you. I'm just having conversations with people. I'm trying to make AI change how work gets done so that the humans can connect with the humans more.  And right now we're doing a lot of busy work. And I think we've kind of replicated all their spreadsheets.  And that's fine for right now. It's just that as we iterate next year, and the whole goal of next year, by the way, that I just got finished telling the leadership team is to make our data conversational.  This ought to make our data. I'm thinking the next version of this model. model. thing, they can talk to it.  You know, there's a chat window. And they're like, pull up this and add this and add put the note in here.  it starts to just do it for them. Like they're talking to glean. We can put a box in here and run it with Claude or whatever we want to do.  But I want everybody thinking I'm not crazy for having a mic. And they're just talking and then talking to their people and you talking to here then they're  You know, you up Sophia, you know, I need a bed, I need to find a bed for Sophia, I just got a phone call, add the note, blah, blah, blah, blah, blah, blah, feeds it in.  Like, let's make this conversation. That's, that's the next iteration. And it's not, it's mid 27, you know.
+
+47:21 - Dharmesh Patt (Evince Development)
+  Yeah.
+
+47:22 - Micah Laughlin (Stratos Edge)
+  But we need more information. We need them adopting this. We need information about how they're using it. We need more meetings with them.  They're going to come. with some more features. They're But I want all of us thinking. We're moving this thing to conversational and or does a lot more for you and or does just handles this for you.  It knows this job. We're basically building the smartest RTC referral agent that we could possibly think of that just highlights where the humans need to get involved and does all the other work for them.
+
+48:00 - Dharmesh Patt (Evince Development)
+  Yeah, right.
+
+48:01 - Micah Laughlin (Stratos Edge)
+  It just happens that when all the information or all the functionality, what they need in this application, then the automation part will be much easier.  Sure.
+
+48:09 - Dharmesh Patt (Evince Development)
+  Because we know that, okay, this thing, what they need, et cetera.
+
+48:14 - Micah Laughlin (Stratos Edge)
+  We couldn't even start it. However, that information about what they click on and where they go and what they add and when, like, if we could study how they do their work, then, you know, Claude can tell us how to make an agent.
+
+48:27 - Dharmesh Patt (Evince Development)
+  Yes.
+
+48:28 - Micah Laughlin (Stratos Edge)
+  I don't, I and I'm not, and thinking it becomes a literal agent. I'm thinking this app still exists. It just starts to act more like an agent that they're talking to and it's doing stuff and it just, everything's just ready.
+
+48:42 - Dharmesh Patt (Evince Development)
+  I think that's within reach in six months.
+
+48:47 - Micah Laughlin (Stratos Edge)
+  Um, okay, next topic.
+
+48:50 - Dharmesh Patt (Evince Development)
+  Uh, next point was like, um, when any, uh, referral comes in and if they want to. time. question. Uh.  There was two options like held they need to hold the bed and reserve the bed that is only for the display purpose like if they approve a particular referral and they can hold a bed from the available beds like it's just going to display this current sorry what we were having what we were having was like they were able to hold only one bed at a time for a particular referral but they said in the last meeting that they should be able to hold more than one bed that and also reserve a bed and that will be for the display purpose and once in the HCS the particular referral has been admitted then all this held and reserve will be cleared from here yeah so for that on the summary screen we have this option like a holder reserve they can just select the two or more uh
+
+50:02 - Micah Laughlin (Stratos Edge)
+  Are we updating the bed chart to show it's being held for another referral?
+
+50:10 - Dharmesh Patt (Evince Development)
+  Yes.
+
+50:13 - Micah Laughlin (Stratos Edge)
+  So once you click on this hold, you know, I'm doing this because I'm trying to be nice, but they're not even using the app and they're asking for advanced functionality.  And every time I look at the bed chart, there's plenty of beds available. I don't know why they're needing to hold a bed because they act like there's this wait list and there's this a bed.  I see green all over these screens. I don't know. Let's watch what happens. It's very, I'm very curious. One of the things I want this app to tell us is true availability of beds because, you know, if they've got of later.  I'm Let's We're Right. You know, between blocked and open, what do they really have available?
+
+51:09 - Dharmesh Patt (Evince Development)
+  So what we are displaying on this particular screen, it shows the available beds and occupied beds.
+
+51:23 - Micah Laughlin (Stratos Edge)
+  So Primrose is full and I think they're artificially full by the way because I think they're moving Missouri patients over to it, but that's fine.  So there's only two in Ozarks, mean that's starting to get a little slim. But everybody else, Forest City has 34 open.  Of course, they only take boys.
+
+51:48 - Dharmesh Patt (Evince Development)
+  Yes.
+
+51:49 - Micah Laughlin (Stratos Edge)
+  That doesn't seem good.
+
+51:50 - Dharmesh Patt (Evince Development)
+  They only take meals. All the units.
+
+51:54 - Micah Laughlin (Stratos Edge)
+  Yeah. All right. Very interesting. Well, whether they know it or not, we've digitized their world, so now we have info on them.
+
+52:07 - Dharmesh Patt (Evince Development)
+  So we have added this bed hole functionality, which is going to display in the facility as well, like, okay, this is held for, this bed is particularly held for SOFIA right now, but once...
+
+52:20 - Micah Laughlin (Stratos Edge)
+  What does reserved versus held mean?
+
+52:24 - Dharmesh Patt (Evince Development)
+  Held means they can held multiple beds, but reserve will be only one. I have kept, I have have need to, I have I get it from Amy or someone, like, do we really need a two option, held and reserve, or just a reserve will be working?  Because what they mentioned was, like, when they held a bed, multiple beds can be held, and reserve can be held, only one, so they can reserve only one bed for a particular referral or a patient, but do we really need that?  Because ultimately, we are not going anything, we are not... Okay, Amy, are you clear on all this info we got to track down?
+
+53:14 - Micah Laughlin (Stratos Edge)
+  Because I need you to ride herd on this thing and get this in. Because we're spinning cycles. They don't realize it, but we're spinning dev cycles waiting on them.  And, you know, they're full of complaints and not answers. I don't really want to track to call Erica. I don't Get with Cheyenne and just say, hey, Micah told me to call you because we can't get the info.  And we've already had two meetings with our deaf people and they can't start the work. And, you know, we're trying to be responsive.  Blah, blah, blah, Yeah.
+
+53:49 - Amy Evans (Perimeter Healthcare)
+  She seems very pro-app.
+
+53:53 - Micah Laughlin (Stratos Edge)
+  Oh, she's, and she's been responsive this whole time. I have no issue with Cheyenne. And she just probably expected.  When you send a request to a group, nobody owns it.
+
+54:03 - Amy Evans (Perimeter Healthcare)
+  Yeah.
+
+54:04 - Micah Laughlin (Stratos Edge)
+  I think we got to go to a person and just go to Cheyenne and say, I know you may not have all this, but can you assign this to somebody to answer?
+
+54:12 - Amy Evans (Perimeter Healthcare)
+  Will do.
+
+54:16 - Micah Laughlin (Stratos Edge)
+  She's also super busy, but I met her in person for the first time at the meeting last week. And while I was talking, she was sending emails to glean at perimeterhealthcare.com with ideas on what she wanted.  So, I mean, I mean, she was actually, like, she was stuff I was saying out loud that wasn't even ready.  Might have gotten out of, over my skis a little bit, but vision casting. But I want us to, I want us to keep up with their requests.  Like, I want us to just, like, they ask for something, we're rapid fire, SAS updating every two weeks, something new's coming.  That's the other thing, Dharmesh. Like, like... If a feature is ready, I don't know if y'all are like grabbing them all and running them all through QA at one time.  I mean, a few of these got complicated and they needed scoping, but if we get something ready, can it go through QA and be released into production individually or do we need to batch them?
+
+55:20 - Dharmesh Patt (Evince Development)
+  Generally, we do batch by like every now and then if we release on the production, sometimes there are chances that it breaks something and all that.  So what we do is like we do batch some particular tasks. a list of tasks, do all the QA part and deploy on the production.  And then we do some sanity testing on the production as well.
+  ACTION ITEM: Email quick mock-up video to Amy - WATCH: https://fathom.video/calls/911633535?timestamp=3350.9999
+
+55:44 - Micah Laughlin (Stratos Edge)
+  But yeah, just think about the smallest batches that make sense. That we do. Okay. Okay. That's fine. Especially if features are going to maybe trip into each other and they need to be QA together.
+
+55:58 - Dharmesh Patt (Evince Development)
+  Yeah. Means the features which which will take some more time that we generally keep in the batch but some sometimes there are small small issues which we get from the team that we need to deploy definitely on the production as soon as possible okay that makes sense yeah okay what is on our what else on our list i want to make sure we talk about the email agent and so this is this was the thing about this RTC like this mock-up and we need the answers to the few questions so i have already sent the questions email so and Amy if you want this mock-up i can share it with you or if you want a quick video i can share it with you so that you can a video would be great yeah yeah so by tomorrow i will send you a video a quick small video so you can show it okay there's if there's any feedback from the perimeter team and then we can now implement this functionality uh we've also got a recording of this call uh have it also
+
+57:00 - Micah Laughlin (Stratos Edge)
+  Me and your Fathom.
+
+57:01 - Amy Evans (Perimeter Healthcare)
+  Yep.
+
+57:04 - Micah Laughlin (Stratos Edge)
+  By the way, what was I going to say about that? I don't think we ought to show them mock-ups until we get information from them and then give it back to them, like with their their information in it, because and frankly, I'm not even sure every time we went through it, they don't know what they want.  Let's just do our best with UI design get the UI function they asked for, give it to them, and then get their feedback, because we're going to be stuck in a loop where they never get the feature, because they don't really know what they want, and it's never released into production.  At least they would have it to be able to use it. And maybe one person cares and ten don't.  We don't know.
+
+57:53 - Dharmesh Patt (Evince Development)
+  Yeah, I think we have already experienced that earlier. So, yeah, I think that's a good idea.
+
+57:59 - Micah Laughlin (Stratos Edge)
+  Yeah. And if they come up with some tweak or idea we'll we can add to the next release you know it's no big deal all right so i think uh if we get the information what i have asked in the email uh then we can get started on this uh all the features okay uh uh let's see let's see erica just sent so there's a email that went out from no reply perimeter healthcare.com that said a referral was updated in the perimeter RTC system um where'd that email come from from where'd where'd where'd where'd where'd where'd where'd where'd where'd me share my screen back.
+
+59:00 - Dharmesh Patt (Evince Development)
+  Is it the woohoo name of patient has been added yeah can y'all can y'all read this email this yeah from no reply a referral was updated in the perimeter RTC system status denied this email is like uh when uh any state when the status of the particular uh reference changed or updated uh we need to send a notification to uh uh uh few members right uh this task we have implemented so in this case uh the referral has been denied and the reason is like acuity is too high so uh there was a request from shine maybe uh erica i don't know they asked to add a patient name and the referral source so that we have added and uh that's the reason we are getting this is the automated email this is not uh sent you and uh uh
+  SCREEN SHARING: Micah started screen sharing - WATCH: https://fathom.video/calls/911633535?timestamp=3544.361651
+
+1:00:02 - Micah Laughlin (Stratos Edge)
+  Okay, and who made it, where's the list of people that get it managed?
+
+1:00:08 - Dharmesh Patt (Evince Development)
+  That, in the call we have identified and that is a configurable, but not on the screen, it's on back-end side.  If we want, if we want, we can update or do something.
+
+1:00:20 - Micah Laughlin (Stratos Edge)
+  Let's add it to our list of configurable in the portal somewhere. I don't generally like to have things that can't be configured in the portal, but you know, to get them released quickly, that's fine.  And then let's add the second part, and then a feature release, where we show that visibility in the admin screen, but this is my point.  She's actually literally excited that we added a feature that she asked for. That's why I want this agent to release, hey, that's ready, hey, that's ready, hey, that's ready, People will like to know, when they ask a question, it shows up.  In this case, we didn't tell her. She just saw an example and took the time to send us a thank you email.  Like it matters. So anyway, I just wanted to share that. I think people are going to be excited to see us make quick progress on things.
+
+1:01:16 - Dharmesh Patt (Evince Development)
+  So now the communication is also important.
+
+1:01:20 - Micah Laughlin (Stratos Edge)
+  And Amy, I guess you could split up that email because it's two audiences that EFAX versus RTC. Is there anything in it that that like we don't have that in there that we added the patient name to the email that went out?  just did it. You know, that's the thing though, Dharmesh. I want to get credit for every single update that ever happens.  You know, it goes in. I don't care if it's small. It's a release note, but I want to make it a fun release note.  You know, not a it can be short like your email here, but it's. Let's play Thank you. It's in this agent that, hey, we added patient names so that when you get the thing, you know who we're talking about on the automated email.  That's all we've got to say. It's not a technical release note. It's just a feature update note.
+
+1:02:15 - Amy Evans (Perimeter Healthcare)
+  You've to be easily consumable by them as well.
+
+1:02:18 - Micah Laughlin (Stratos Edge)
+  Easily consumable, human language, non-tech, but we get credit.
+
+1:02:26 - Amy Evans (Perimeter Healthcare)
+  You know. That's what we're looking for.
+
+1:02:29 - Micah Laughlin (Stratos Edge)
+  I think we're looking to track who asked, when they asked, when they asked, released it, like a little bit of detail.  That might not be in the email, but we might at some point want to put that, you know.
+
+1:02:39 - Dharmesh Patt (Evince Development)
+  It just needs to be a repository of everything that we've been asked to do and what we've done. Understood.
+
+1:02:47 - Micah Laughlin (Stratos Edge)
+  Okay. Can we talk about the email agent real quick?
+
+1:02:51 - Dharmesh Patt (Evince Development)
+  Yes. Regarding this RTC effects we have done, I think Christian will be explaining. Yeah.
+  SCREEN SHARING: Micah started screen sharing - WATCH: https://fathom.video/calls/911633535?timestamp=3795.698611
+
+1:03:06 - Micah Laughlin (Stratos Edge)
+  So I wanted to just show you my experience and ask some questions. So here's my screen. So in the new version, the latest version, well, let me go to my email.
+  ACTION ITEM: Fix Glean email agent: persist Email+Chat; add deep link to chat; streamline layout; consider ignore batching - WATCH: https://fathom.video/calls/911633535?timestamp=3807.9999  We'll see. So the new version is not sending me an email, even though I picked, even though picked, even though in the agent, I picked email and chat, I'm not getting an email.  And I wanted, if you picked email and chat, to still receive the HTML email in my inbox like the first version did.
+
+1:04:08 - Dharmesh Patt (Evince Development)
+  But on the checklist is showing that you have selected chat only on the delivery, if you can see the message.
+
+1:04:16 - Micah Laughlin (Stratos Edge)
+  I see that, but what I also noticed is when I check email and chat and save it, and I go back in and check my settings, it's gone back to chat only.
+
+1:04:26 - Dharmesh Patt (Evince Development)
+  Okay.
+
+1:04:30 - Micah Laughlin (Stratos Edge)
+  So I've never been able to get it to send me the email, email, like I'll change the setting, save it, run it, nothing shows up, I go back in, it says chat only, so that's one thing.  The other thing is, I don't know that, do we have to, so okay, so several things. When that email shows up, the way it used to show up, it's just this email, and I can't do anything with it.  I would like there to be a link at the top of that email that opens it in. in this Glean window.  I could read it in my inbox or I could click a link and get into Glean quickly and go straight there.
+
+1:05:08 - Kishan Evince
+  Okay.
+
+1:05:10 - Micah Laughlin (Stratos Edge)
+  To that chat, you know, because it's an individual chat that ran that particular report.
+
+1:05:17 - Kishan Evince
+  Okay. So, yeah, so continue.
+
+1:05:22 - Micah Laughlin (Stratos Edge)
+  And it would basically bring me to this window. Let's just say that, you know, this is the most recent one that ran.  This one ran yesterday. I don't know why it didn't run today. That's interesting. Because it's already 10 a.m. and I had it scheduled.  Or I don't remember if I said morning mode auto. Does that just pick a time?
+
+1:05:52 - Kishan Evince
+  So, auto mode will run as per the time zone. So, before 12, it will run a morning brief and after 12.
+
+1:06:04 - Micah Laughlin (Stratos Edge)
+  Well, I think that might be confusing people. Let's come back to that. So anyway, when it runs, it goes, sends an email, has a link, comes back to the chat that we're in.  But do we have to see this? Because it's like, set it and forget it. I don't really want to review that because it pushes everything down.  That's one ask. The other thing is, There might be some design opportunities on that email because you have, it takes a long time because of the way it's formatted.  looks great, but it takes a long time to get through it because we take up so much space on each individual item.  So there's probably some design opportunities to make it more concise. But I like that structure. It's an easy to read email.  It's pleasant on the eyes. I just think it's taking up too much space for not, you know. And also, and and let's choose what information is in each of those boxes because it's not all equally important, and we can talk through those details, you know, if you come up with another draft.  So let's say when you click it, you come here, would you, I think it would be helpful if you saw that format here.  Whatever format is good there would be the format we have here, except if you'd have these, like, ignore buttons.  But what happens when I click it? It takes a long time. Like I click this. I can't keep working.  It's over here doing something and it takes a long time. So it just like slowed me down. It basically made me not be able to do anything else.  I don't know exactly what it's doing.
+
+1:08:25 - Kishan Evince
+  Oh, then it does this and I don't know what it's asking me for.
+
+1:08:31 - Micah Laughlin (Stratos Edge)
+  But if I just click update like a user would, now it's thinking. Now Now I'm kind of wondering if we need to batch these ignores and process it at the end when I'm done doing my work.
+
+1:08:49 - Kishan Evince
+  Okay. Not at all.
+
+1:08:52 - Micah Laughlin (Stratos Edge)
+  So, so, okay, so this, it's done now and it's back. But that, that round trip threw me for a loop if I'm trying to read my email and look.  Good stuff. Because I can't, I don't know, I get a question mark when I go over this, it looks like a button, but I get a question mark, not sure what to do with that.  And then this didn't look very formatted. That's what I was thinking, if we just showed the formatting of what it was before, because I've built reports that were HTML, that this may be HTML, that looked identical to what what I've sent in an email, and it shows up in the window.  I think it would be helpful because we went, this is pretty good formatting, but then this is not, I'm kind of thinking.  What shows up in email shows up here in Glean with an ignore button and then you know we process those at the end or something so they don't show up again um if that's possible y'all may need to think about it but i was envisioning here too like this says reply um so i don't i don't know what this is telling me i'm gonna jump to another call okay everybody

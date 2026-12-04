@@ -346,3 +346,10 @@ class Safety(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CommitmentRowLayout(unittest.TestCase):
+    def test_the_commitment_text_keeps_a_minimum_width_and_the_status_wraps_below(self):
+        css = open(os.path.join(HERE, '..', 'assets', 'chat.css'), encoding='utf-8').read()
+        self.assertIn('.crow{display:flex;flex-wrap:wrap;', css)
+        self.assertIn('.crow .main{flex:1 1 240px;min-width:240px}', css)

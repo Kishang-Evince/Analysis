@@ -56,6 +56,26 @@ def ack_reply_gaps(result, board):
     return gaps
 
 
+FULL_DATE = re.compile(r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2},? \d{4}\b|\b\d{4}-\d{2}-\d{2}\b", re.I)
+
+
+def card_name_gaps(result, board):
+    """[(label, note)] for Waiting on others cards whose Responses line names someone in a spelling the card's recipients do not use."""
+    cards = {str(c.get('cid')): c for c in board.get('waiting') or [] if isinstance(c, dict)}
+    gaps = []
+    for label, row in labelled(result):
+        card = cards.get(row['cid']) if label.startswith('W') else None
+        if not card:
+            continue
+        recipients = str(card.get('recipients') or '').lower()
+        for part in ('replied', 'waiting'):
+            m = re.search(part + r':\s*([^.]*)', str(card.get('responses') or ''), re.I)
+            for name in [x.strip() for x in (m.group(1) if m else '').split(',') if x.strip()]:
+                if name.lower() != 'none' and name.lower() not in recipients:
+                    gaps.append((label, f"{row['subject']} ({name} is not named that way in the card recipients, use one spelling)"))
+    return gaps
+
+
 def promise_due_gaps(result, board):
     """[(label, note)] for Others owe me rows of an inbound line whose promises carry no date of their own while your request in
     the thread has one, yet the row says No due date. "Yes, I will." to "send me the costs by Monday" is due Monday."""
@@ -65,8 +85,11 @@ def promise_due_gaps(result, board):
     for label, row in labelled(result):
         if not label.startswith('I') or not row.get('promises') or not row.get('requestDated') or any(t.has_date(p) for p in row['promises']):
             continue
-        if any(str(r.get('cid')) == row['cid'] and str(r.get('due') or '').strip().lower().startswith('no due date') for r in others):
+        dues = [str(r.get('due') or '').strip() for r in others if str(r.get('cid')) == row['cid']]
+        if any(d.lower().startswith('no due date') for d in dues):
             gaps.append((label, f"{row['subject']} (the promise answers your request, which has a date, use that date as the due)"))
+        elif any(not FULL_DATE.search(d) for d in dues):
+            gaps.append((label, f"{row['subject']} (write the due as a full date such as Dec 7, 2026 (Mon), not a weekday)"))
     return gaps
 
 
@@ -638,7 +661,8 @@ def check():
     commit_cids = promise_cids(result, board)
     gaps = missing(result, cids, classified, is_scoped(board), promise_labels(result, board))
     for check_name, found in (('promise rows that need your request\'s date', promise_due_gaps(result, board)),
-                              ('cards that leave out someone still waiting', waiting_name_gaps(result, board))):
+                              ('cards that leave out someone still waiting', waiting_name_gaps(result, board)),
+                              ('cards that spell a name two ways', card_name_gaps(result, board))):
         if found:
             print(f'refused {len(found)} {check_name}')
             for label, note in found:

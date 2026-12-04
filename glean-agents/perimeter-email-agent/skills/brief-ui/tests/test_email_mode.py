@@ -253,6 +253,15 @@ class AnsweredRequests(unittest.TestCase):
         self.assertIn('Delivery confirmation request', left)
 
 
+class WaitingSubjects(unittest.TestCase):
+    def test_a_waiting_card_subject_drops_re_and_fwd(self):
+        w = dict(recipients='Bob Singh', subject='Re: RE: Quote', daysWaiting=9, asked='Send it.', sent='Oct 14', staleness='Overdue', followUp='Nudge.')
+        proc, html, _ = run_email(board(mode='morning', waiting=[w]))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn('Re: RE: Quote', html)
+        self.assertIn('>Quote<', html)
+
+
 class LeftOut(unittest.TestCase):
     def test_the_left_out_list_is_shown_with_subjects_reasons_and_outlook_links(self):
         proc, html, summary = run_email(board(must=[card(link='')], review=[], waiting=[],

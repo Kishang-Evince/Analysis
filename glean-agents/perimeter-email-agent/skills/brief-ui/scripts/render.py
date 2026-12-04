@@ -253,6 +253,8 @@ def build_ctx(data):
     if answered:  # every recipient replied, the request is closed (Step 2B), never a Waiting on others card
         left_out(data, answered, 'every recipient replied')
         lists = dict(lists, waiting=[c for c in lists['waiting'] if c not in answered])
+    for c in lists['waiting']:  # the card is the request, a Re: or Fwd: comes from a reply subject
+        c['subject'] = re.sub(r'^\s*((re|fw|fwd)\s*:\s*)+', '', co.text(c.get('subject')), flags=re.I)
     hide = set(data.get('hide') or []) if isinstance(data.get('hide'), list) else set()
     for k in ('waitingYou', 'waiting', 'review'):  # a SHOW_ setting of no, Must do is never hidden
         if k in hide:

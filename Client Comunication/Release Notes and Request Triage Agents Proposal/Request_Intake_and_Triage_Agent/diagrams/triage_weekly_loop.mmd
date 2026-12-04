@@ -1,0 +1,11 @@
+flowchart LR
+  subgraph F["When the owner finishes"]
+    direction LR
+    F1["Owner fixes it and emails the mailbox"] --> F2["Agent matches it to a logged request"] --> F3{"Confirming message found?"}
+    F3 -->|yes| F4["Status becomes fixed"] --> F5["Requester told it is fixed"] --> F6["If released, pass to the Release Notes agent"]
+    F3 -->|no| F7["Exception list for a person to check"]
+  end
+  subgraph W["Every week"]
+    direction LR
+    W1["Weekly summary before the call"] --> W2["Team reviews misroutes"] --> W3["Manual re-routes recorded"] --> W4["Evince updates the routing rules table"] --> W5["Better routing next week"]
+  end

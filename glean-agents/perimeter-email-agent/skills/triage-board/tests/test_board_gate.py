@@ -866,3 +866,30 @@ class NoPromiseOnYourRequestTests(unittest.TestCase):
         self.assertIn('answers your own request', gaps[0][1])
         result['conversations'][0]['answersRequest'] = False
         self.assertEqual(g.commitment_gaps(result, {}, {'I1': 'NOPROMISE: promise is made to Dana, not to you'}), [])
+
+
+class DueWordingTests(unittest.TestCase):
+    def test_a_promise_answering_a_dated_request_shows_a_full_date(self):
+        result = {'conversations': [{'cid': 'G', 'subject': 'Q1 vendor review', 'promises': ['Yes, I will.'], 'requestDated': True}], 'awaiting': []}
+        for due in ('Monday', 'By Monday from your request'):
+            board = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'due': due}]}}
+            self.assertEqual(len(g.promise_due_gaps(result, board)), 1, due)
+        board = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'due': 'Dec 7, 2026 (Mon)'}]}}
+        self.assertEqual(g.promise_due_gaps(result, board), [])
+
+
+class CardNameTests(unittest.TestCase):
+    def test_names_in_responses_match_the_card_recipients(self):
+        result = {'conversations': [], 'awaiting': [{'cid': 'G', 'subject': 'Q1 vendor review'}]}
+        bad = {'waiting': [{'cid': 'G', 'recipients': 'Kishan Evince 002, Kishan Patel', 'responses': 'Replied: none. Waiting: Kishan Evdpl, Kishan Patel.'}]}
+        self.assertEqual(g.card_name_gaps(result, bad), [('W1', 'Q1 vendor review (Kishan Evdpl is not named that way in the card recipients, use one spelling)')])
+        good = {'waiting': [{'cid': 'G', 'recipients': 'Kishan Evince 002, Kishan Patel', 'responses': 'Replied: none. Waiting: Kishan Evince 002, Kishan Patel.'}]}
+        self.assertEqual(g.card_name_gaps(result, good), [])
+
+
+class FullDateFormsTests(unittest.TestCase):
+    def test_every_common_full_date_form_counts(self):
+        for due in ('Dec 7, 2026 (Mon)', 'December 7, 2026', 'Monday, December 7, 2026', 'Dec 7 2026', 'Mon Dec 7, 2026 by EOD', '2026-12-07'):
+            self.assertTrue(g.FULL_DATE.search(due), due)
+        for due in ('Monday', 'By Monday from your request', 'next week', 'Dec 7'):
+            self.assertFalse(g.FULL_DATE.search(due), due)
