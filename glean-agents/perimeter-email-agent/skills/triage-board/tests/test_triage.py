@@ -475,37 +475,37 @@ class ActionRequestReplyTests(unittest.TestCase):
 class GroupThreadTests(unittest.TestCase):
     """U7: a group request, short replies, then a follow up to one person in the same conversation."""
     def thread(self):
-        group = sent('G', '2026-12-03T13:03:00Z', to=('k@gmail.com', 'kanji@gmail.com', 'd@corp.com', 'n@corp.com'), subject='Q1 vendor review')
+        group = sent('G', '2026-12-03T13:03:00Z', to=('k@gmail.com', 'sam@mail.example', 'd@corp.com', 'n@corp.com'), subject='Q1 vendor review')
         group['bodyPreview'] = 'Hi all, can each of you send me your Q1 vendor costs by Monday? Thanks, Kishan'
-        r1 = inbound('G', '2026-12-03T13:04:00Z', subject='RE: Q1 vendor review', sender='kanji@gmail.com', read=True)
-        r1['from'] = {'emailAddress': {'address': 'kanji@gmail.com', 'name': 'Kishan Patel'}}
+        r1 = inbound('G', '2026-12-03T13:04:00Z', subject='RE: Q1 vendor review', sender='sam@mail.example', read=True)
+        r1['from'] = {'emailAddress': {'address': 'sam@mail.example', 'name': 'Sam Lee'}}
         r1['bodyPreview'] = 'Yes, I will.'
         r2 = inbound('G', '2026-12-03T13:05:00Z', subject='RE: Q1 vendor review', sender='n@corp.com', read=True)
-        r2['from'] = {'emailAddress': {'address': 'n@corp.com', 'name': 'Nirali Vaishnani'}}
+        r2['from'] = {'emailAddress': {'address': 'n@corp.com', 'name': 'Priya Shah'}}
         r2['bodyPreview'] = 'Yes'
-        follow = sent('G', '2026-12-03T13:10:00Z', to=('kanji@gmail.com',), subject='Re: Q1 vendor review')
+        follow = sent('G', '2026-12-03T13:10:00Z', to=('sam@mail.example',), subject='Re: Q1 vendor review')
         follow['bodyPreview'] = 'Thanks. Does that include the support contract renewal?'
         return t.triage([group, r1, r2, follow])
 
     def test_a_follow_up_to_one_person_keeps_the_group_request(self):
         row = self.thread()['awaiting'][0]
-        self.assertEqual(row['to'], ['k@gmail.com', 'kanji@gmail.com', 'd@corp.com', 'n@corp.com'])
+        self.assertEqual(row['to'], ['k@gmail.com', 'sam@mail.example', 'd@corp.com', 'n@corp.com'])
         self.assertEqual(row['subject'], 'Q1 vendor review')
         self.assertEqual(row['sent'], '2026-12-03T13:03:00Z')
-        self.assertEqual([(r['from'], r['ack']) for r in row['repliesAfter']], [('kanji@gmail.com', True), ('n@corp.com', True)])
+        self.assertEqual([(r['from'], r['ack']) for r in row['repliesAfter']], [('sam@mail.example', True), ('n@corp.com', True)])
 
     def test_display_names_from_the_thread_are_kept(self):
         out = self.thread()
-        self.assertEqual(out['awaiting'][0]['names'], {'kanji@gmail.com': 'Kishan Patel', 'n@corp.com': 'Nirali Vaishnani'})
-        self.assertIn('to k@gmail.com,Kishan Patel <kanji@gmail.com>,d@corp.com,Nirali Vaishnani <n@corp.com>', '\n'.join(t.render(out, 1)))
+        self.assertEqual(out['awaiting'][0]['names'], {'sam@mail.example': 'Sam Lee', 'n@corp.com': 'Priya Shah'})
+        self.assertIn('to k@gmail.com,Sam Lee <sam@mail.example>,d@corp.com,Priya Shah <n@corp.com>', '\n'.join(t.render(out, 1)))
 
     def test_a_recipient_is_named_from_any_mail_in_the_window(self):
         ask = sent('N', '2026-12-03T13:03:00Z', to=('k@gmail.com',), subject='Numbers')
         ask['bodyPreview'] = 'Can you send me the numbers?'
         other = inbound('O', '2026-12-02T09:00:00Z', subject='Hello', sender='k@gmail.com')
-        other['from'] = {'emailAddress': {'address': 'k@gmail.com', 'name': 'Kishan Evince 002'}}
+        other['from'] = {'emailAddress': {'address': 'k@gmail.com', 'name': 'Alex Kim'}}
         row = t.triage([ask, other])['awaiting'][0]
-        self.assertEqual(row['names'], {'k@gmail.com': 'Kishan Evince 002'})
+        self.assertEqual(row['names'], {'k@gmail.com': 'Alex Kim'})
 
     def test_a_promise_in_an_older_reply_of_the_thread_is_kept(self):
         row = self.thread()['conversations'][0]
@@ -517,8 +517,8 @@ class GroupThreadTests(unittest.TestCase):
 
     def test_the_table_names_who_made_each_promise(self):
         out = self.thread()
-        self.assertEqual(out['conversations'][0]['promisers'], ['kanji@gmail.com'])
-        self.assertIn('promises 1 by Kishan Patel', '\n'.join(t.render(out, 1)))
+        self.assertEqual(out['conversations'][0]['promisers'], ['sam@mail.example'])
+        self.assertIn('promises 1 by Sam Lee', '\n'.join(t.render(out, 1)))
 
     def test_a_promise_nobody_followed_up_is_open(self):
         self.assertEqual(self.thread()['conversations'][0]['openPromises'], 1)
@@ -559,8 +559,8 @@ def event(subject, start, end, attendees=(), all_day=False, show='busy', cancell
             'webLink': 'https://outlook.office365.com/owa/?itemid=x&path=/calendar/item'}
 
 
-CALENDAR = [event('Project Falcon kickoff', '2026-12-03T09:00', '2026-12-03T10:00', ['alice.morgan.test@yopmail.com', 'bob.singh.test@yopmail.com']),
-            event('Client call', '2026-12-03T10:00', '2026-12-03T11:00', ['dana.whitfield.test@yopmail.com']),
+CALENDAR = [event('Project Falcon kickoff', '2026-12-03T09:00', '2026-12-03T10:00', ['alice.morgan.test@mail.example', 'bob.singh.test@mail.example']),
+            event('Client call', '2026-12-03T10:00', '2026-12-03T11:00', ['dana.whitfield.test@mail.example']),
             event('Internal sync', '2026-12-03T10:00', '2026-12-03T11:00'),
             event('Design review', '2026-12-03T14:00', '2026-12-03T15:00'),
             event('Design review - mobile', '2026-12-04T11:00', '2026-12-04T12:00'),
@@ -591,7 +591,7 @@ class MeetingTests(unittest.TestCase):
         self.assertEqual(len(files), 1)
         self.assertEqual([e['title'] for e in events][:3], ['Project Falcon kickoff', 'Client call', 'Internal sync'])
         self.assertNotIn('Canceled: Project discussion', [e['title'] for e in events])
-        self.assertEqual(events[1]['attendees'], ['dana.whitfield.test@yopmail.com'])
+        self.assertEqual(events[1]['attendees'], ['dana.whitfield.test@mail.example'])
         self.assertTrue(next(e for e in events if e['title'] == 'Offsite day')['allDay'])
 
     def test_mail_files_hold_no_events(self):

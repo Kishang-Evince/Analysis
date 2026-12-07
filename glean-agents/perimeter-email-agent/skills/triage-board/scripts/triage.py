@@ -567,7 +567,7 @@ def promised_by(r):
 
 
 def named(addrs, names):
-    """Recipients for the table, with the display name a thread gives ("Kishan Patel <kanji@gmail.com>"), so cards use the person's name."""
+    """Recipients for the table, with the display name a thread gives ("Sam Lee <sam@mail.example>"), so cards use the person's name."""
     return ','.join(f"{clean(names[a])} <{a}>" if names and names.get(a) else a for a in addrs) or '-'
 
 

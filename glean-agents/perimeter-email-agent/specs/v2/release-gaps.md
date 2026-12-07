@@ -76,13 +76,7 @@ These worked in earlier stages but no run since the last changes covered them. A
 
 ## 4. Test data left in the test mailbox
 
-| Item | Effect |
-|---|---|
-| Three early replies that did not join their conversations (E17-02, E18-04, E21-01, sent before the Message-IDs were fixed) | Show as extra left out rows |
-| Google invites Budget sync, Project discussion (cancelled) and Vendor review | Show in Meeting prep and drive three meeting deadlines |
-| Cancellation notices for the deleted test events | Left out as calendar noise |
-
-None of these affect the release. They can be removed before a client demo.
+Cleaned on 4 Dec 2026 after the function check: the five reply drafts of run A2, every test calendar event (Mon 7 Dec set, Weekly ops standup series, Quarter planning day, Vendor call New York) all test mail in the Inbox and everything in Sent Items were removed (moved to Deleted Items). Still there: the agent's own daily briefs and the user's own Google invites (Budget sync, Project discussion, Vendor review). A new round of tests needs the test mailer to send its scenarios again, the Outlook requests sent again (their Message-IDs in the mailer request list are stale, reload them with npm run ids) and new calendar events.
 
 ## 5. Verified in runs on 2, 3 and 4 Dec
 

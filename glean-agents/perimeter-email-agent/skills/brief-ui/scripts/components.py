@@ -261,7 +261,7 @@ GREETING = re.compile(r"^(hi|hello|hey|dear|good (morning|afternoon|evening))\b(
 
 
 def greeting_only(value):
-    """True when the text is only a salutation such as "Hi Kishan,". Such an ask was copied from the top of the email, not written."""
+    """True when the text is only a salutation such as "Hi Sam,". Such an ask was copied from the top of the email, not written."""
     s = text(value).strip().rstrip(',:!').strip()
     return bool(s) and bool(GREETING.match(s))
 

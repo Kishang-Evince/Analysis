@@ -301,7 +301,7 @@ class RoundTwoTests(unittest.TestCase):
 
     def test_a_commitment_whose_person_is_an_email_address_is_a_gap(self):
         res = result_of(promise_sent('F', 'Revised forecast', "I'll send the forecast by Friday."))
-        board = {'commitments': {'mine': [{'who': 'dana.whitfield.test@yopmail.com', 'what': 'Send the forecast', 'cid': 'F'}], 'others': []}}
+        board = {'commitments': {'mine': [{'who': 'dana.whitfield.test@mail.example', 'what': 'Send the forecast', 'cid': 'F'}], 'others': []}}
         gaps = g.commitment_gaps(res, board, {})
         self.assertEqual(len(gaps), 1)
         self.assertIn("who is an email address, write the person's name", gaps[0][1])
@@ -363,7 +363,7 @@ class RoundFourTests(unittest.TestCase):
 
     def test_a_card_whose_person_or_recipients_is_an_address_is_a_gap(self):
         board = {'must': [{'person': 'Dana Whitfield', 'subject': 'Board pack'}],
-                 'waiting': [{'recipients': 'vendor.sales.test@yopmail.com', 'subject': 'Vendor quote'}]}
+                 'waiting': [{'recipients': 'vendor.sales.test@mail.example', 'subject': 'Vendor quote'}]}
         self.assertEqual(g.address_name_gaps(board), [('card', "Vendor quote (the name is an email address, write the person's name)")])
 
 
@@ -747,6 +747,23 @@ class LastChanceTests(unittest.TestCase):
         code, _, saved = self.run_gate(d, bad, {})
         self.assertEqual((code, saved['gate']), (1, 'refused'))
 
+    def test_a_row_is_left_out_only_after_its_own_three_refusals(self):
+        d = tempfile.mkdtemp()
+        mail_file(d, 'OUTLOOK_LIST_MESSAGES_1.json', [inbound('A', '2026-11-04T10:00:00Z', subject='Lunch menu'),
+                                                     inbound('B', '2026-11-04T11:00:00Z', subject='Audit evidence')])
+        board = {'must': [{'cid': 'B', 'subject': 'Audit evidence', 'person': 'b@x.com', 'due': 'No due date'}]}
+        for _ in range(3):
+            code, out, _ = self.run_gate(d, board, {})
+            self.assertIn('missing 1 of 2 rows', out)
+        code, out, saved = self.run_gate(d, board, {})
+        self.assertEqual((code, saved['gate']), (1, 'refused'), out)
+        self.assertIn('names need work', out)
+        for _ in range(2):
+            self.assertEqual(self.run_gate(d, board, {})[0], 1)
+        code, out, saved = self.run_gate(d, board, {})
+        self.assertEqual((code, saved['gate']), (0, 'ok'), out)
+        self.assertEqual(sorted(r['subject'] for r in saved['excluded'] if r['code'] == 'CHECK'), ['Audit evidence', 'Lunch menu'])
+
     def test_a_pass_resets_the_count(self):
         d = tempfile.mkdtemp()
         mail_file(d, 'OUTLOOK_LIST_MESSAGES_1.json', [inbound('A', '2026-11-04T10:00:00Z', subject='Audit evidence')])
@@ -810,9 +827,9 @@ class InviteLinkTests(unittest.TestCase):
 
 class FullNameLinkTests(unittest.TestCase):
     def test_a_first_name_alone_never_links_but_an_address_or_full_name_does(self):
-        self.assertFalse(g.full_name_in('Alice', ['alice.morgan.test@yopmail.com']))
-        self.assertTrue(g.full_name_in('Alice Morgan (VP)', ['alice.morgan.test@yopmail.com']))
-        self.assertFalse(g.full_name_in('Alice Chen', ['alice.morgan.test@yopmail.com']))
+        self.assertFalse(g.full_name_in('Alice', ['alice.morgan.test@mail.example']))
+        self.assertTrue(g.full_name_in('Alice Morgan (VP)', ['alice.morgan.test@mail.example']))
+        self.assertFalse(g.full_name_in('Alice Chen', ['alice.morgan.test@mail.example']))
         ev = {'title': 'Weekly sync', 'attendees': ['ravi.shah@corp.com']}
         board = {'waitingYou': [{'cid': 'R', 'person': 'Ravi', 'subject': 'Numbers'}]}
         self.assertEqual(len(g.related_cards(board, ev, {'R': {'ravi.shah@corp.com'}})), 1)
@@ -884,23 +901,23 @@ class KeptPromiseTests(unittest.TestCase):
 
 class AckNotRepliedTests(unittest.TestCase):
     def test_a_card_may_not_call_an_acknowledgement_a_reply(self):
-        result = {'conversations': [], 'awaiting': [{'cid': 'G', 'subject': 'Q1 vendor review', 'to': ['k@gmail.com', 'kanji@gmail.com', 'n@corp.com'],
-                  'names': {'kanji@gmail.com': 'Kishan Patel', 'n@corp.com': 'Nirali Vaishnani'},
-                  'repliesAfter': [{'from': 'kanji@gmail.com', 'ack': True}, {'from': 'n@corp.com', 'ack': True}]}]}
-        bad = {'waiting': [{'cid': 'G', 'subject': 'Q1 vendor review', 'responses': 'Replied: Kishan Patel, Nirali Vaishnani. Waiting: Kishan Evince 002.'}]}
-        self.assertEqual(g.ack_reply_gaps(result, bad), [('W1', 'Q1 vendor review (Kishan Patel, Nirali Vaishnani only acknowledged, list them under Waiting)')])
-        good = {'waiting': [{'cid': 'G', 'subject': 'Q1 vendor review', 'responses': 'Replied: none. Waiting: Kishan Evince 002, Kishan Patel, Nirali Vaishnani.'}]}
+        result = {'conversations': [], 'awaiting': [{'cid': 'G', 'subject': 'Q1 vendor review', 'to': ['k@gmail.com', 'sam@mail.example', 'n@corp.com'],
+                  'names': {'sam@mail.example': 'Sam Lee', 'n@corp.com': 'Priya Shah'},
+                  'repliesAfter': [{'from': 'sam@mail.example', 'ack': True}, {'from': 'n@corp.com', 'ack': True}]}]}
+        bad = {'waiting': [{'cid': 'G', 'subject': 'Q1 vendor review', 'responses': 'Replied: Sam Lee, Priya Shah. Waiting: Alex Kim.'}]}
+        self.assertEqual(g.ack_reply_gaps(result, bad), [('W1', 'Q1 vendor review (Sam Lee, Priya Shah only acknowledged, list them under Waiting)')])
+        good = {'waiting': [{'cid': 'G', 'subject': 'Q1 vendor review', 'responses': 'Replied: none. Waiting: Alex Kim, Sam Lee, Priya Shah.'}]}
         self.assertEqual(g.ack_reply_gaps(result, good), [])
         result['awaiting'][0]['repliesAfter'].append({'from': 'n@corp.com', 'ack': False})
-        self.assertEqual(g.ack_reply_gaps(result, bad), [('W1', 'Q1 vendor review (Kishan Patel only acknowledged, list them under Waiting)')])
+        self.assertEqual(g.ack_reply_gaps(result, bad), [('W1', 'Q1 vendor review (Sam Lee only acknowledged, list them under Waiting)')])
 
 
 class PromiseDueTests(unittest.TestCase):
     def test_an_undated_promise_to_a_dated_request_needs_the_request_date(self):
         result = {'conversations': [{'cid': 'G', 'subject': 'Q1 vendor review', 'promises': ['Yes, I will.'], 'requestDated': True}], 'awaiting': []}
-        bad = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Kishan Patel', 'what': 'Send the Q1 vendor costs', 'due': 'No due date'}]}}
+        bad = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Sam Lee', 'what': 'Send the Q1 vendor costs', 'due': 'No due date'}]}}
         self.assertEqual(g.promise_due_gaps(result, bad), [('I1', 'Q1 vendor review (the promise answers your request, which has a date, use that date as the due)')])
-        good = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Kishan Patel', 'what': 'Send the Q1 vendor costs', 'due': 'Dec 7, 2026 (Mon)'}]}}
+        good = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Sam Lee', 'what': 'Send the Q1 vendor costs', 'due': 'Dec 7, 2026 (Mon)'}]}}
         self.assertEqual(g.promise_due_gaps(result, good), [])
         result['conversations'][0]['requestDated'] = False
         self.assertEqual(g.promise_due_gaps(result, bad), [])
@@ -908,7 +925,7 @@ class PromiseDueTests(unittest.TestCase):
     def test_a_promise_that_waits_on_something_keeps_its_tied_due(self):
         def result(promise):
             return {'conversations': [{'cid': 'G', 'subject': 'Q1 vendor review', 'promises': [promise], 'requestDated': True, 'dated': False}], 'awaiting': []}
-        tied = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Kishan Patel', 'what': 'Send the Q1 vendor costs', 'due': 'No due date (tied to: once the vendor confirms)'}]}}
+        tied = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Sam Lee', 'what': 'Send the Q1 vendor costs', 'due': 'No due date (tied to: once the vendor confirms)'}]}}
         for promise in ('Yes, I will once the vendor confirms the numbers.', "I'll check with finance first."):
             self.assertEqual(g.promise_due_gaps(result(promise), tied), [], promise)
             self.assertEqual(g.due_gaps(result(promise), tied), [], promise)
@@ -916,7 +933,7 @@ class PromiseDueTests(unittest.TestCase):
 
     def test_the_due_check_accepts_the_request_date_on_an_undated_promise(self):
         result = {'conversations': [{'cid': 'G', 'subject': 'Q1 vendor review', 'promises': ['Yes, I will.'], 'requestDated': True, 'dated': False}], 'awaiting': []}
-        good = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Kishan Patel', 'what': 'Send the Q1 vendor costs', 'due': 'Dec 7, 2026 (Mon)'}]}}
+        good = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Sam Lee', 'what': 'Send the Q1 vendor costs', 'due': 'Dec 7, 2026 (Mon)'}]}}
         self.assertEqual(g.due_gaps(result, good), [])
         self.assertEqual(g.promise_due_gaps(result, good), [])
         result['conversations'][0]['requestDated'] = False
@@ -925,25 +942,25 @@ class PromiseDueTests(unittest.TestCase):
 
 class WaitingNamesTests(unittest.TestCase):
     def test_the_responses_reader_keeps_addresses_whole(self):
-        line = 'Replied: Bob Singh <bob.singh.test@yopmail.com>. Waiting: nobody.test@yopmail.com and Carol Reyes.'
-        self.assertEqual(g.responses_part(line, 'replied'), ['Bob Singh <bob.singh.test@yopmail.com>'])
-        self.assertEqual(g.responses_part(line, 'waiting'), ['nobody.test@yopmail.com', 'Carol Reyes'])
+        line = 'Replied: Bob Singh <bob.singh.test@mail.example>. Waiting: nobody.test@mail.example and Carol Reyes.'
+        self.assertEqual(g.responses_part(line, 'replied'), ['Bob Singh <bob.singh.test@mail.example>'])
+        self.assertEqual(g.responses_part(line, 'waiting'), ['nobody.test@mail.example', 'Carol Reyes'])
         self.assertEqual(g.responses_part('Replied: none.', 'replied'), [])
 
     def test_a_recipient_named_by_address_counts_under_waiting(self):
-        result = {'conversations': [], 'awaiting': [{'cid': 'S', 'subject': 'Delivery confirmation request', 'to': ['nobody.test@yopmail.com', 'kishan.evdpl@gmail.com'],
+        result = {'conversations': [], 'awaiting': [{'cid': 'S', 'subject': 'Delivery confirmation request', 'to': ['nobody.test@mail.example', 'jo.evans@mail.example'],
                   'cc': [], 'names': {}, 'repliesAfter': []}]}
-        for responses in ('Waiting: nobody.test@yopmail.com, kishan.evdpl@gmail.com.',
-                          'Waiting: Nobody <nobody.test@yopmail.com>, Kishan Evdpl <kishan.evdpl@gmail.com>',
-                          'Answered by none. Waiting: nobody.test@yopmail.com and kishan.evdpl@gmail.com'):
+        for responses in ('Waiting: nobody.test@mail.example, jo.evans@mail.example.',
+                          'Waiting: Nobody <nobody.test@mail.example>, Jo Evans <jo.evans@mail.example>',
+                          'Answered by none. Waiting: nobody.test@mail.example and jo.evans@mail.example'):
             board = {'waiting': [{'cid': 'S', 'subject': 'Delivery confirmation request', 'responses': responses}]}
             self.assertEqual(g.waiting_name_gaps(result, board), [], responses)
 
     def test_every_to_recipient_without_a_real_reply_is_named_under_waiting(self):
-        result = {'conversations': [], 'awaiting': [{'cid': 'S', 'subject': 'Sign-off request', 'to': ['alice.morgan.test@yopmail.com'], 'cc': ['bob.singh.test@yopmail.com'],
+        result = {'conversations': [], 'awaiting': [{'cid': 'S', 'subject': 'Sign-off request', 'to': ['alice.morgan.test@mail.example'], 'cc': ['bob.singh.test@mail.example'],
                   'names': {}, 'repliesAfter': [{'from': 'bob.singh@evincedev.in', 'ack': False, 'auto': False}]}]}
         bad = {'waiting': [{'cid': 'S', 'subject': 'Sign-off request', 'responses': 'Answered by Bob Singh'}]}
-        self.assertEqual(g.waiting_name_gaps(result, bad), [('W1', 'Sign-off request (name alice.morgan.test@yopmail.com under Waiting, no real reply from them yet)')])
+        self.assertEqual(g.waiting_name_gaps(result, bad), [('W1', 'Sign-off request (name alice.morgan.test@mail.example under Waiting, no real reply from them yet)')])
         good = {'waiting': [{'cid': 'S', 'subject': 'Sign-off request', 'responses': 'Answered by Bob Singh. Waiting: Alice Morgan.'}]}
         self.assertEqual(g.waiting_name_gaps(result, good), [])
 
@@ -971,9 +988,9 @@ class DueWordingTests(unittest.TestCase):
 class CardNameTests(unittest.TestCase):
     def test_names_in_responses_match_the_card_recipients(self):
         result = {'conversations': [], 'awaiting': [{'cid': 'G', 'subject': 'Q1 vendor review'}]}
-        bad = {'waiting': [{'cid': 'G', 'recipients': 'Kishan Evince 002, Kishan Patel', 'responses': 'Replied: none. Waiting: Kishan Evdpl, Kishan Patel.'}]}
-        self.assertEqual(g.card_name_gaps(result, bad), [('W1', 'Q1 vendor review (Kishan Evdpl is not named that way in the card recipients, use one spelling)')])
-        good = {'waiting': [{'cid': 'G', 'recipients': 'Kishan Evince 002, Kishan Patel', 'responses': 'Replied: none. Waiting: Kishan Evince 002, Kishan Patel.'}]}
+        bad = {'waiting': [{'cid': 'G', 'recipients': 'Alex Kim, Sam Lee', 'responses': 'Replied: none. Waiting: Jo Evans, Sam Lee.'}]}
+        self.assertEqual(g.card_name_gaps(result, bad), [('W1', 'Q1 vendor review (Jo Evans is not named that way in the card recipients, use one spelling)')])
+        good = {'waiting': [{'cid': 'G', 'recipients': 'Alex Kim, Sam Lee', 'responses': 'Replied: none. Waiting: Alex Kim, Sam Lee.'}]}
         self.assertEqual(g.card_name_gaps(result, good), [])
 
 
@@ -1017,17 +1034,17 @@ class OwnInviteLinkTests(unittest.TestCase):
         self.assertEqual(g.drop_weak_links(body, 'Orion check-in'), ['High: Budget numbers', 'Dana asked for the numbers before the sync.'])
         one = ['High confidence: Invite sent to Alice Chen. No decisions documented.', 'Open: Review Pluto status and agree on next steps.']
         self.assertEqual(g.drop_weak_links(one, 'Pluto check-in'), [])
-        named = ['High: Budget sync invitation', 'Google Meet invite confirms the organizer and scheduled time.', 'High: Invitation received from Kishan Evince 002.']
+        named = ['High: Budget sync invitation', 'Google Meet invite confirms the organizer and scheduled time.', 'High: Invitation received from Alex Kim.']
         self.assertEqual(g.drop_weak_links(named, 'Budget sync'), [])
 
 
 class PromiserTests(unittest.TestCase):
     def test_a_commitment_row_names_the_person_who_promised(self):
-        result = {'conversations': [{'cid': 'G', 'subject': 'Q1 vendor review', 'promises': ['Yes, I will.'], 'promisers': ['kanji@gmail.com'],
-                                     'names': {'kanji@gmail.com': 'Kishan Patel', 'n@corp.com': 'Nirali Vaishnani'}}], 'awaiting': []}
-        bad = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Nirali Vaishnani', 'what': 'Send the Q1 vendor costs'}]}}
-        self.assertEqual(g.promiser_gaps(result, bad), [('I1', 'Q1 vendor review (the promise was made by Kishan Patel, not Nirali Vaishnani)')])
-        good = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Kishan Patel', 'what': 'Send the Q1 vendor costs'}]}}
+        result = {'conversations': [{'cid': 'G', 'subject': 'Q1 vendor review', 'promises': ['Yes, I will.'], 'promisers': ['sam@mail.example'],
+                                     'names': {'sam@mail.example': 'Sam Lee', 'n@corp.com': 'Priya Shah'}}], 'awaiting': []}
+        bad = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Priya Shah', 'what': 'Send the Q1 vendor costs'}]}}
+        self.assertEqual(g.promiser_gaps(result, bad), [('I1', 'Q1 vendor review (the promise was made by Sam Lee, not Priya Shah)')])
+        good = {'commitments': {'mine': [], 'others': [{'cid': 'G', 'who': 'Sam Lee', 'what': 'Send the Q1 vendor costs'}]}}
         self.assertEqual(g.promiser_gaps(result, good), [])
 
     def test_a_loose_invite_sent_line_is_dropped(self):

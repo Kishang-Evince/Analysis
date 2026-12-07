@@ -40,7 +40,7 @@ def duplicate_cards(board):
 
 def responses_part(responses, part):
     """The people listed after "Replied:" or "Waiting:" in a card's Responses line. The list ends at a sentence end, a period
-    inside an address (nobody.test@yopmail.com) is not one. none lists nobody."""
+    inside an address (nobody.test@mail.example) is not one. none lists nobody."""
     m = re.search(part + r':\s*(.*?)(?:\.(?=\s|$)|$)', str(responses or ''), re.I)
     return [x.strip() for x in re.split(r',|\band\b', m.group(1) if m else '') if x.strip() and x.strip().lower() != 'none']
 
@@ -133,7 +133,7 @@ def promise_due_gaps(result, board):
 
 
 def same_person(a, b):
-    """True when two addresses belong to one person by name (alice.morgan.test@yopmail.com and alice.morgan@corp.com)."""
+    """True when two addresses belong to one person by name (alice.morgan.test@mail.example and alice.morgan@corp.com)."""
     def parts(x):
         return {p for p in re.split(r'[._+-]', str(x).split('@')[0].lower()) if p.isalpha() and len(p) > 1 and p != 'test'}
     pa, pb = parts(a), parts(b)
@@ -501,14 +501,14 @@ MEETING_MARKS = ('Alert:', 'On the board:', 'Your promise:')
 
 
 def first_name_in(name, addresses):
-    """True when the first name of a person is one part of one of the addresses (dana in dana.whitfield.test@yopmail.com)."""
+    """True when the first name of a person is one part of one of the addresses (dana in dana.whitfield.test@mail.example)."""
     first = (re.findall(r"[a-z]+", str(name or '').lower()) or [''])[0]
     return bool(first) and any(first in re.split(r'[._@+-]', a) for a in addresses)
 
 
 def full_name_in(name, addresses):
     """True when every part of a person's name (two parts or more, titles in brackets left out) is a part of one attendee address,
-    as dana and whitfield in dana.whitfield.test@yopmail.com. A first name alone never links."""
+    as dana and whitfield in dana.whitfield.test@mail.example. A first name alone never links."""
     parts = re.findall(r"[a-z]+", re.sub(r"\(.*?\)", '', str(name or '')).lower())
     return len(parts) >= 2 and any(all(p in re.split(r'[._@+-]', a) for p in parts) for a in addresses)
 
@@ -859,7 +859,7 @@ def mark(code, text):
         json.dump(board, fh, ensure_ascii=False)
 
 
-LAST_CHANCE = 3  # refusals before the gate leaves out the rows it cannot pass instead of blocking the whole brief
+LAST_CHANCE = 3  # refusals of one row before the gate leaves that row out instead of blocking the whole brief
 
 
 def refused_cids(text, result, board):
@@ -902,29 +902,35 @@ def main():
     try:
         with open(tries_path(), encoding='utf-8') as fh:
             saved = json.load(fh)
-        tries = int(saved['tries']) if saved.get('key') == key else 0
+        counts = dict(saved['rows']) if saved.get('key') == key else {}
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
-        tries = 0
-    skip, seen = {}, {}
+        counts = {}
+    skip, seen, more = {}, {}, None
     for _ in range(25):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             code = check(skip, seen)
-        if code != 1 or tries < LAST_CHANCE:
+        if code != 1:
             break
         more = refused_cids(buf.getvalue(), seen.get('result') or {'conversations': [], 'awaiting': []}, seen.get('board') or {})
-        if not more:
+        # last chance only for a row refused LAST_CHANCE times itself, a row the agent has not seen refused yet gets its fixes
+        ripe = {c: r for c, r in (more or {}).items() if counts.get(c, 0) >= LAST_CHANCE}
+        if not ripe:
             break
-        skip.update(more)  # last chance: leave the row out and list it, a row the check cannot pass never blocks the whole brief
+        skip.update(ripe)
     print(buf.getvalue(), end='')
     mark(code, buf.getvalue())
+    if code == 1:
+        for c in more or {}:
+            counts[c] = counts.get(c, 0) + 1
+    else:
+        counts = {}
     try:
         with open(tries_path(), 'w', encoding='utf-8') as fh:
-            json.dump({'key': key, 'tries': tries + 1 if code == 1 else 0}, fh)
+            json.dump({'key': key, 'rows': counts}, fh)
     except OSError:
         pass
     return code
-
 
 if __name__ == '__main__':
     sys.exit(main())
