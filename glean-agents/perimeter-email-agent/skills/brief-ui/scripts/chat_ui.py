@@ -42,21 +42,38 @@ def sec_head(key, title, count, tone, select=True):
     return f'<div class="sec" id="sec-{key}">{lead}{badge}{tail}</div>'
 
 
-def card_html(n, key, v):
+def review_html(n, d):
+    """The review panel of a card with a draft: the original mail beside the draft, then Edit in Outlook and Re-write with a note. There is no Send, the user sends from Outlook."""
+    orig = (f'<div class="pane"><span class="lab">Original mail</span><p class="meta">{co.esc(d["from"])}{" &middot; " + E(d["when"]) if d["when"] else ""}</p>'
+            f'<div class="mail">{co.esc(d["original"]) or "Open it in Outlook to read it."}</div></div>')
+    to = f'<p class="meta">To {co.esc(d["to"])}</p>' if d['to'] else ''
+    draft = f'<div class="pane mine"><span class="lab">Your draft</span>{to}<div class="mail">{co.esc(d["body"])}</div></div>'
+    edit = f'<a class="btn sm" href="{E(d["link"])}" target="_blank" rel="noopener noreferrer">Edit in Outlook {OUT}</a>' if d['link'] else ''
+    return (f'<details class="more review"><summary>Review draft</summary><div class="rbox"><div class="panes">{orig}{draft}</div>'
+            f'<div class="decide"><span class="meta">Send it from Outlook when it reads right.</span>{edit}</div>'
+            f'<div class="fb"><label class="lab" for="fb-{n}">Not right? Tell the agent what to change</label>'
+            f'<div class="fbrow"><input id="fb-{n}" class="note" type="text" maxlength="300" placeholder="For example: shorter, say Friday">'
+            f'<button class="btn sm" type="button" data-act="redo" data-n="{n}">Re-write</button></div>'
+            '<p class="meta">The draft is written again and stays a draft. Nothing is sent.</p></div></div></details>')
+
+
+def card_html(n, key, v, drafts=False):
+    d = v.get('draft') if drafts else None
+    chip = f'<span class="dchip {d["state"]}">{E(co.DRAFT_STATES[d["state"]])}</span>' if d else ''
     tags = ''.join(pill(t, 'vip') for t in v['tags'])
     line = ' &middot; '.join(f'<b>{E(k)}:</b> {why_html(val) if k.startswith("Why") else co.esc(val)}' for k, val in v['line'] if co.has(val))
     grid = ''.join(f'<div><span class="lab">{E(k)}</span><b>{co.esc(val)}</b></div>' for k, val in v['grid'])
     upd = (f'<div class="full"><span class="lab">Updates</span><div class="upd">'
            + ''.join(f'<div><b>{E(k)}</b><span>{co.esc(val)}</span></div>' for k, val in v['updates']) + '</div></div>') if v['updates'] else ''
     link = (f'<a class="btn sm" href="{E(v["link"])}" target="_blank" rel="noopener noreferrer">Open in Outlook {OUT}</a>' if v['link'] else '')
-    return (f'<article class="card" data-n="{n}" data-sec="{key}" data-days="{v["n"]}" data-due="{v["due_state"]}" data-vip="{1 if v["tags"] else 0}" data-tone="{SEC_TONE[key]}"><div class="body"><div class="top">'
+    return (f'<article class="card" data-n="{n}" data-sec="{key}" data-days="{v["n"]}" data-due="{v["due_state"]}" data-vip="{1 if v["tags"] else 0}" data-tone="{SEC_TONE[key]}" data-draft="{1 if d else 0}" id="card-{n}"><div class="body"><div class="top">'
             f'<span class="rank" title="Card {n}. You can also type: Ignore {n}">{n}</span>'
             f'<div class="who"><b>{co.esc(v["who"])} {tags}</b><span>{co.esc(v["subject"])}</span></div>'
-            f'<span class="days {v["tone"]}">{E(v["days"])}</span></div>'
+            f'{chip}<span class="days {v["tone"]}">{E(v["days"])}</span></div>'
             f'<div class="ask"><span class="lab">{E(v["ask_label"])}</span><p>{co.esc(v["ask"])}</p></div>'
             f'<p class="line">{line}</p>'
-            f'<details class="more"><summary>Details</summary><div class="grid">{grid}{upd}</div></details></div>'
-            f'<div class="strip"><label class="chk"><input type="checkbox" class="pick" aria-label="Select card {n}"><span>Select to Ignore</span></label>'
+            f'<details class="more"><summary>Details</summary><div class="grid">{grid}{upd}</div></details>{review_html(n, d) if d else ""}</div>'
+            f'<div class="strip"><label class="chk"><input type="checkbox" class="pick" aria-label="Select card {n}"><span>{"Select" if drafts else "Select to Ignore"}</span></label>'
             f'<span class="spacer"></span>{link}'
             '</div></article>')
 
@@ -126,6 +143,16 @@ def ignored_html(rows):
             f'<div class="igrid" id="igrid">{"".join(tiles)}</div></section>')
 
 
+def drafts_bar(sections):
+    """How many reply drafts this board shows, with a jump to the first one."""
+    ns = [n for _, _, _, items in sections for n, v in items if v.get('draft')]
+    if not ns:
+        return ''
+    word = 'reply draft is' if len(ns) == 1 else 'reply drafts are'
+    return (f'<a class="dbar" href="#card-{ns[0]}" data-jump="card-{ns[0]}"><b>{len(ns)}</b> {word} ready in Outlook'
+            '<span>Read them on the cards, ask for changes with Re-write, send them from Outlook.</span></a>')
+
+
 def page(c):
     """c keys: mode, as_of, headline, vip, highlights, kpis, sections [(key, title, tone, [(n, view)])], commit, meet, notes, hidden, summary,
     ignored, empty, empty_text."""
@@ -135,7 +162,7 @@ def page(c):
         body.append(f'<div class="crow"><div class="main"><b>{E(c["empty_text"])}</b></div></div>')
     for key, title, tone, items in c['sections']:
         if items:
-            body.append(sec_head(key, title, len(items), tone) + ''.join(card_html(n, key, v) for n, v in items))
+            body.append(sec_head(key, title, len(items), tone) + ''.join(card_html(n, key, v, c['drafts_on']) for n, v in items))
     if c['commit']:
         body.append(sec_head('commit', 'Commitments', len(c['commit']), 'plum', False) + commit_html(c['commit']))
     if c['meet']:
@@ -145,8 +172,10 @@ def page(c):
     toolbar = '' if c['empty'] else (
         '<div class="toolbar" id="toolbar"><label class="chk selall"><input type="checkbox" id="all" aria-label="Select all cards"><span>Select all</span></label>'
         f'<span class="count"><b id="cnt">0</b> of <span id="tot">{c["total"]}</span> selected</span><span class="spacer"></span>'
-        '<button class="btn danger" type="button" id="go" disabled>Ignore selected</button>'
-        '<span class="hint">Tick the cards you do not need, then press Ignore selected.</span></div>')
+        + '<button class="btn danger" type="button" id="go" disabled>Ignore selected</button>'
+        + ('<div class="fbrow bulk"><input id="fb-all" class="note" type="text" maxlength="300" placeholder="Feedback for every ticked draft, for example: more formal">'
+           '<button class="btn" type="button" id="redo-go" disabled>Re-write selected</button></div>' if c['drafts_on'] else '')
+        + '<span class="hint">' + ('Tick cards to ignore them, or write one note to re-write all their drafts.' if c['drafts_on'] else 'Tick the cards you do not need, then press Ignore selected.') + '</span></div>')
     pts = co.highlight_points(c['highlights'])
     hl_body = f'<ul class="hl">{"".join(f"<li>{E(p)}</li>" for p in pts)}</ul>'
     hl = f'<div class="crow"><div class="main"><span class="lab">Highlights</span>{hl_body}</div></div>' if co.has(c['highlights']) else ''
@@ -155,6 +184,6 @@ def page(c):
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{E(mode)} brief, {E(c["as_of"])}</title><style>{asset("chat.css")}</style></head><body><div class="wrap">'
             f'<header class="hero"><div><h1>{E(mode)} <em>brief</em></h1><p class="sub">{E(c["as_of"])}. {E(c["headline"])}</p>'
-            f'<div class="vips">{vips}</div></div>{live}</header>{hl}{"" if c["empty"] else kpi_html(c["kpis"])}{toolbar}'
+            f'<div class="vips">{vips}</div></div>{live}</header>{hl}{"" if c["empty"] else kpi_html(c["kpis"])}{drafts_bar(c["sections"]) if c["drafts_on"] else ""}{toolbar}'
             f'{"".join(body)}{left_out_html(c["excluded"])}{ignored_html(c["ignored"])}{foot}'
             f'<p id="nobridge" class="line" hidden>{NO_BRIDGE}</p></div><script>{asset("chat.js")}</script></body></html>')

@@ -185,6 +185,20 @@ def updates_text(c):
             if has(c.get(key)) and not (twin and key in ('original', 'latest'))]
 
 
+def draft_view(c):
+    """The reply draft of a card for the review panel, or None. state is ready or rewritten. original is the mail being answered."""
+    d = c.get('draft')
+    if not isinstance(d, dict) or not has(d.get('body')):
+        return None
+    state = text(d.get('state')).strip().lower()
+    o = c.get('originalMail') if isinstance(c.get('originalMail'), dict) else {}
+    return {'state': state if state in DRAFT_STATES else 'ready', 'body': text(d.get('body')).strip(), 'to': text(d.get('to')),
+            'link': https_link(d.get('link')), 'from': text(o.get('from')), 'when': text(o.get('when')), 'original': text(o.get('body')).strip()}
+
+
+DRAFT_STATES = {'ready': 'Draft ready', 'rewritten': 'Rewritten'}
+
+
 def inbound_view(c, as_of):
     n = days_of(c, as_of)
     label, tone = inbound_days(c, as_of, n)
@@ -192,7 +206,7 @@ def inbound_view(c, as_of):
             'ask_label': 'What you need to do', 'ask': c.get('ask'), 'why': c.get('why'),
             'line': [("Why it's here", c.get('why')), ('Due', c.get('due'))] + ([('How sure we are', c.get('confidence'))] if has(c.get('confidence')) and text(c.get('confidence')).strip().lower() != 'high' else []),
             'grid': ([('What to do', action_sentence(c))] if action_sentence(c) else []) + [('Sent to', sent_to(c.get('ownership'))), ('Emails in thread', c.get('messages'))],
-            'updates': updates_text(c), 'link': https_link(c.get('link')), 'due_state': due_state(c.get('due'), as_of)}
+            'updates': updates_text(c), 'link': https_link(c.get('link')), 'due_state': due_state(c.get('due'), as_of), 'draft': draft_view(c)}
 
 
 def waiting_view(c):
@@ -202,7 +216,7 @@ def waiting_view(c):
     grid = [('Sent', c.get('sent'))] + ([('Responses', c.get('responses'))] if has(c.get('responses')) else [])
     return {'who': c.get('recipients'), 'subject': c.get('subject'), 'tags': tags(c), 'days': label, 'tone': tone, 'n': n,
             'ask_label': 'You asked', 'ask': c.get('asked'), 'why': c.get('why'), 'line': line, 'grid': grid,
-            'updates': '', 'link': https_link(c.get('link')), 'due_state': 'none'}
+            'updates': '', 'link': https_link(c.get('link')), 'due_state': 'none', 'draft': draft_view(c)}
 
 
 def view_of(key, c, as_of):
@@ -243,7 +257,7 @@ def meeting_views(m):
 
 
 EXCLUDED_LABELS = {'IGNORED': 'Ignored', 'AUTO': 'Automated', 'ACK': 'Acknowledged', 'INFO': 'No ask', 'DUP': 'Duplicate', 'REPLIED': 'Replied', 'LATER': 'Hidden by setting',
-                   'COMMIT': 'In Commitments', 'KEPT': 'Promise kept or withdrawn', 'NOASK': 'Nothing asked', 'NOPROMISE': 'No real promise'}
+                   'COMMIT': 'In Commitments', 'KEPT': 'Promise kept or withdrawn', 'NOASK': 'No ask', 'NOPROMISE': 'No real promise', 'CHECK': 'Check it yourself'}
 
 
 def excluded_views(data):

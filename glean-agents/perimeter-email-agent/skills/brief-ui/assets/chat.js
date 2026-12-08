@@ -14,7 +14,7 @@
   function irefresh(){var ps=ipicks(),n=ps.filter(function(p){return p.checked;}).length;
     if(icnt)icnt.textContent=n;if(ugo){ugo.disabled=n===0||!bridge;ugo.textContent=n>0?'Undo '+n+' selected':'Undo selected';}
     if(iall){iall.checked=ps.length>0&&n===ps.length;iall.indeterminate=n>0&&n<ps.length;}}
-  function lock(){$$('[data-act]').forEach(function(x){x.disabled=true;});if(go)go.disabled=true;if(all)all.disabled=true;picks.forEach(function(p){p.disabled=true;});
+  function lock(){$$('[data-act]').forEach(function(x){x.disabled=true;});if(go)go.disabled=true;if(all)all.disabled=true;$$('.note,#redo-go').forEach(function(x){x.disabled=true;});picks.forEach(function(p){p.disabled=true;});
     if(ugo)ugo.disabled=true;if(iall)iall.disabled=true;ipicks().forEach(function(p){p.disabled=true;});}
   var KEYS=['must','waitingYou','waiting','review'];
   function recount(){
@@ -37,9 +37,22 @@
   picks.forEach(function(p){p.addEventListener('change',refresh);});
   if(all)all.addEventListener('change',function(){picks.forEach(function(p){p.checked=all.checked;});refresh();});
   $$('[data-selsec]').forEach(function(x){x.addEventListener('click',function(){picks.forEach(function(p){if(p.closest('.card').dataset.sec===x.dataset.selsec)p.checked=true;});refresh();});});
+  // the chip says Rewriting until the agent draws the board again with the new text
+  function busy(ns){ns.forEach(function(n){var ch=$('#card-'+n+' .dchip');if(ch){ch.textContent='Rewriting\u2026';ch.className='dchip busy';}});}
+  function subj(n){var c=$('.card[data-n="'+n+'"]');return c?$('.who span',c).textContent:'';}
+  function clean(t){return (t||'').replace(/\s+/g,' ').trim().slice(0,300);}
   $$('[data-act]').forEach(function(x){x.addEventListener('click',function(){
-    if(!bridge)return;var ig=x.dataset.act==='ignore';
-    send((ig?'Ignore ':'Undo ')+x.dataset.n,(ig?'Ignore ':'Restore ')+'“'+x.dataset.subject+'”',ig?[x.dataset.n]:null);});});
+    if(!bridge)return;var a=x.dataset.act,n=x.dataset.n;
+    if(a==='redo'){var f=$('#fb-'+n),t=clean(f&&f.value);if(!t){if(f)f.focus();return;}busy([n]);return send('Redo '+n+': '+t,'Rewrite “'+subj(n)+'”: '+t,null);}
+    var ig=a==='ignore';
+    send((ig?'Ignore ':'Undo ')+n,(ig?'Ignore ':'Restore ')+'“'+x.dataset.subject+'”',ig?[n]:null);});});
+  var rgo=$('#redo-go'),fball=$('#fb-all');
+  function dpicked(){return picks.filter(function(p){return p.checked&&p.closest('.card').dataset.draft==='1';}).map(function(p){return p.closest('.card').dataset.n;});}
+  function drefresh(){var d=dpicked().length;
+    if(rgo){rgo.disabled=!d||!bridge||!clean(fball&&fball.value);rgo.textContent=d?'Re-write '+d+' selected':'Re-write selected';}}
+  picks.forEach(function(p){p.addEventListener('change',drefresh);});if(all)all.addEventListener('change',drefresh);
+  $$('[data-selsec]').forEach(function(x){x.addEventListener('click',drefresh);});if(fball)fball.addEventListener('input',drefresh);
+  if(rgo)rgo.addEventListener('click',function(){var ns=dpicked(),t=clean(fball&&fball.value);if(bridge&&ns.length&&t){busy(ns);}if(bridge&&ns.length&&t)send('Redo '+ns.join(',')+': '+t,'Rewrite '+ns.length+' drafts: '+t,null);});
   if(go)go.addEventListener('click',function(){
     if(!bridge)return;var ns=picks.filter(function(p){return p.checked;}).map(function(p){return p.closest('.card').dataset.n;});
     if(ns.length)send('Ignore '+ns.join(','),'Ignore '+ns.length+' selected',ns);});
@@ -52,5 +65,5 @@
   if(ugo)ugo.addEventListener('click',function(){if(!bridge)return;var ns=ipicks().filter(function(p){return p.checked;}).map(function(p){return p.value;});
     if(ns.length)send('Undo '+ns.join(','),'Restore '+ns.length+' selected',null);});
   if(!bridge){lock();var nb=$('#nobridge');if(nb)nb.hidden=false;}
-  refresh();
+  refresh();drefresh();
 })();

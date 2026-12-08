@@ -81,3 +81,33 @@ Replaced: Write the body with real line breaks where the example has them:
 With: Write the body with line breaks where the example has them, and write every line break in the draft text as <br> (a blank line as <br><br>), never as a newline, because the draft tools turn newlines into spaces:
 
 Why round 3: the Outlook draft tools turn newline characters into spaces. A test draft written with <br> kept its line breaks, one written with newlines came out on one line.
+
+## Round 4, style-profiler and draft-writer (comma, blank lines, VIP names)
+
+style-profiler, replaced: with each line break written as " / ", one per kind
+
+With: with each line break written as " / " and each blank line as " // ", keeping the greeting and sign-off punctuation exactly as written (a comma after the greeting name stays), one per kind
+
+style-profiler, replaced: or a display name equal to the entry, ignoring case)
+
+With: or a display name equal to the entry or starting with the entry and a space, ignoring case, so an entry dana matches Dana Whitfield)
+
+draft-writer, replaced: the same greeting and sign-off form, the same line breaks (" / " in a row is a line break),
+
+With: the same greeting and sign-off form (keep the comma after the greeting name when the user writes one), the same line breaks (" / " in a row is a line break and " // " a blank line),
+
+draft-writer, replaced: each sentence or bullet of the body on its own line, a blank line, then the sign-off word
+
+With: each sentence or bullet of the body on its own line, always a blank line (<br><br>) even when the example shows none, then the sign-off word
+
+Why round 4: the clean run dropped the comma after the greeting name, left no blank line before the sign-off, and found no VIP mails because the VIP entries are first names.
+
+## Round 5, style-profiler and draft-writer (VIP addresses, no blank after greeting)
+
+style-profiler: a VIP entry now also matches an address whose part before the @ starts with the entry and a dot, so an entry dana matches dana.whitfield@corp.com.
+
+draft-writer: the greeting sits on its own line with the first body line directly under it, with no blank line after the greeting unless the example has one.
+
+Why round 5: the sent test mails show bare addresses as display names, so the name match alone found no VIP mails, and drafts had a blank line after the greeting.
+
+Result of the clean run after round 5: drafts keep the comma after the greeting, have no blank line after it, and have a blank line before "Thanks, Kishan". The VIP group (Dana with Regards, Alice with Thanks) came out "same as the baseline", because the two VIPs sign off differently and neither word reaches three quarters of the group. A Dana reply would end "Thanks, Kishan", not "Regards, Kishan".

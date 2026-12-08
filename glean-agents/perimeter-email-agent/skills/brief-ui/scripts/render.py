@@ -22,6 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chat_ui  # noqa: E402
 import components as co  # noqa: E402
+import drafts as dr  # noqa: E402
 import email_ui  # noqa: E402
 
 NEW_REPLY = 'New reply since ignored.'
@@ -140,7 +141,7 @@ def parse_numbers(value, label, single=False):
 
 def find_messages(obj, out):
     if isinstance(obj, dict):
-        if 'conversationId' in obj and ('receivedDateTime' in obj or 'sentDateTime' in obj):
+        if 'conversationId' in obj and ('receivedDateTime' in obj or 'sentDateTime' in obj) and obj.get('isDraft') is not True:
             out.append(obj)
         for v in obj.values():
             find_messages(v, out)
@@ -285,7 +286,8 @@ def build_ctx(data):
     return {'mode': data['mode'], 'as_of': co.text(as_of), 'headline': headline, 'vip': co.vip_pills(data.get('vipLine')),
             'highlights': data.get('highlights'), 'kpis': co.kpis(data, lists), 'sections': sections, 'commit': commit, 'meet': meet_views,
             'notes': notes, 'summary': re.sub(r'(\d+) noise\b', r'\1 with no ask or left for later', co.text(data.get('summary'))), 'empty': empty, 'excluded': co.excluded_views(data), 'total': n, 'numbers': numbers,
-            'empty_text': 'All clear for the rest of today.' if eod else 'Inbox is clear.'}
+            'empty_text': 'All clear for the rest of today.' if eod else 'Inbox is clear.',
+            'drafts_on': any(v.get('draft') for _, _, _, items in sections for _, v in items)}
 
 
 def summary_of(c, extra):
@@ -349,7 +351,11 @@ def main(argv):
                 mode = args[i + 1]
             i += 2
             continue
-        if a in ('--ignore', '--undo'):
+        if a == '--existing-drafts':
+            op, opval = 'existing-drafts', ''
+            i += 1
+            continue
+        if a in ('--ignore', '--undo', '--redo', '--show-drafts'):
             op = a[2:]
             opval = args[i + 1] if i + 1 < len(args) else ''
             i += 2
@@ -357,9 +363,17 @@ def main(argv):
         positional.append(a)
         i += 1
     if len(positional) != 2:
-        print('usage: render.py <board.json> <out.html> --mode email|chat [--ignore N[,N] | --undo N]', file=sys.stderr)
-        return 2
+        if op in ('show-drafts', 'existing-drafts') and len(positional) == 1:
+            positional.append('')
+            mode = 'chat'
+        else:
+            print('usage: render.py <board.json> <out.html> --mode email|chat [--ignore N[,N] | --undo N | --redo texts.json]\n'
+                  '       render.py <board.json> --show-drafts N[,N]\n'
+                  '       render.py <board.json> --existing-drafts', file=sys.stderr)
+            return 2
     source, target = positional
+    if op in ('show-drafts', 'existing-drafts'):
+        mode = 'chat'
     if mode == 'chat' and not op:
         refusal = gate_refusal(source)
         if refusal:
@@ -388,11 +402,34 @@ def main(argv):
             mail = load_mail(mail_glob())
             before = copy.deepcopy(data)
             data, labeled, dropped = apply_marks(data, mail)
+            dr.attach(data, dr.load_drafts(mail_glob()), mail)
             filled = data != before
+            if op == 'existing-drafts':
+                data = before  # list only, the board on screen is left as it is
+                rows, ambiguous = dr.existing(copy.deepcopy(data), dr.load_drafts(mail_glob()), mail)
+                for row in rows:
+                    print(json.dumps(row, ensure_ascii=False))
+                print(json.dumps({'ambiguousDrafts': ambiguous}))
+                return 0
+            if op == 'show-drafts':
+                for row in dr.show(data, parse_numbers(opval, 'show-drafts')):
+                    print(json.dumps(row, ensure_ascii=False))
+                if filled:
+                    with open(source, 'w', encoding='utf-8', newline='') as f:
+                        json.dump(data, f, ensure_ascii=False)
+                return 0
             if op == 'ignore':
                 data, missing = apply_ignore(data, parse_numbers(opval, 'ignore'))
                 if missing:
                     print('note: no card ' + ', '.join(str(n) for n in missing), file=sys.stderr)
+            elif op == 'redo':
+                with open(opval, encoding='utf-8') as f:
+                    texts = json.load(f)
+                if not isinstance(texts, dict) or not texts:
+                    raise co.StructuralError('redo', 'needs a JSON object of card number to new text, like {"2": "Hi Bob,..."}')
+                data, missing = dr.apply_redo(data, texts)
+                if missing:
+                    print('note: no draft on card ' + ', '.join(str(n) for n in missing), file=sys.stderr)
             elif op == 'undo':
                 data, missing = apply_undo(data, parse_numbers(opval, 'undo'))
                 if missing:

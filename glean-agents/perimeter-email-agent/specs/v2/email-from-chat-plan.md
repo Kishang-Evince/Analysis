@@ -2,6 +2,10 @@
 
 Status 2026-11-19: CLOSED by decision. The agent does not need to send email from chat, nothing will be built. Kept for reference only.
 
+Status 2026-12-08: REOPENED by the user as the board review flow, see draft-actions-plan.md. The typed Email <name> command stays out.
+
+Update 2026-12-08: a board based follow-up (draft review and send from the action board) is planned in draft-actions-plan.md.
+
 Date: 2026-11-19. Status: plan only, nothing built, nothing added to the V2 draft. Needs the decisions at the end before work starts.
 
 ## The ask

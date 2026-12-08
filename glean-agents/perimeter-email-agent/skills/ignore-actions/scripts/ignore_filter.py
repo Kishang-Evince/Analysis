@@ -20,7 +20,7 @@ IGNORED = 'Brief: Ignored'
 def find_messages(obj, out):
     """Every message-like object (conversationId plus a received or sent time), whatever the nesting of the saved result."""
     if isinstance(obj, dict):
-        if 'conversationId' in obj and ('receivedDateTime' in obj or 'sentDateTime' in obj):
+        if 'conversationId' in obj and ('receivedDateTime' in obj or 'sentDateTime' in obj) and obj.get('isDraft') is not True:
             out.append(obj)
         for v in obj.values():
             find_messages(v, out)

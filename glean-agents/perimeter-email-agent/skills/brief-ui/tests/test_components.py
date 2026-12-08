@@ -248,8 +248,12 @@ class Excluded(unittest.TestCase):
         self.assertEqual(co.commit_view({'who': 'Alice Morgan', 'what': 'Review the terms for Alice', 'due': ''}, 'mine')['due'], 'No due date')
         self.assertEqual(co.commit_view({'who': 'Alice Morgan', 'what': 'x', 'due': 'not given'}, 'mine')['due'], 'No due date')
 
-    def test_noask_has_a_plain_label(self):
-        self.assertEqual(co.excluded_views({'excluded': [{'subject': 'S', 'code': 'NOASK', 'reason': 'r'}]})[0]['label'], 'Nothing asked')
+    def test_a_row_the_gate_could_not_confirm_reads_check_it_yourself(self):
+        self.assertEqual(co.excluded_views({'excluded': [{'subject': 'S', 'code': 'CHECK', 'reason': 'r'}]})[0]['label'], 'Check it yourself')
+
+    def test_noask_and_info_share_one_label(self):
+        for code in ('NOASK', 'INFO'):
+            self.assertEqual(co.excluded_views({'excluded': [{'subject': 'S', 'code': code, 'reason': 'r'}]})[0]['label'], 'No ask')
 
     def test_a_board_without_the_list_gives_nothing(self):
         self.assertEqual(co.excluded_views({}), [])

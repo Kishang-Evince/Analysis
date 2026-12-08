@@ -1,6 +1,6 @@
 ---
 name: brief-ui
-description: Makes the Outlook action board as HTML from one JSON file with one script, for the Glean chat (interactive, with Ignore and Undo buttons) and for the emailed brief (email safe). Use it in a chat after the board is written (Step 9), before sending the brief by email, and whenever Ignore N or Undo N changes the board. Never write the board HTML by hand.
+description: Makes the Outlook action board as HTML from one JSON file with one script, for the Glean chat (interactive, with Ignore and Undo buttons) and for the emailed brief (email safe). Use it in a chat after the board is written (Step 9), before sending the brief by email, and whenever Ignore N, Undo N or Redo N changes the board. Never write the board HTML by hand.
 ---
 
 # Brief UI
@@ -33,6 +33,14 @@ Run this after the skill ignore-actions has marked or restored the emails. Use t
 - The script takes the cards out (or puts them back), renumbers the board, keeps the list "Ignored this session" and the note "Ignored items hidden: N", and rewrites board.json. Then open the page again with Open File In Canvas.
 - Never edit board.json by hand and never write the markdown board for these commands.
 
+## Reply drafts on the board (chat only)
+
+When the run listed the Drafts folder (Step 8E), the script finds each draft itself and shows it on its card beside the mail it answers, with a Re-write box. Never copy a draft into board.json. The board has no Send button: the user sends drafts from Outlook.
+
+- Before draft-writer runs (Step 8E), python3 /home/user/skills/brief-ui/scripts/render.py /home/user/output/board.json --existing-drafts prints which cards already have a draft. It changes nothing. A draft belongs to a card only by an exact match: the same conversation, or the same subject, an exact address of the mail it answers and created after that mail. A draft two cards could own belongs to neither and is listed under ambiguousDrafts.
+- Redo N: note (the skill ignore-actions handles it). First run python3 /home/user/skills/brief-ui/scripts/render.py /home/user/output/board.json --show-drafts N, with every number of the command, for example --show-drafts 2,5. It prints one JSON line per card: n, found, draftId, to, subject, current (the draft text now), original (the mail it answers) and originalFrom.
+- After the drafts are updated in Outlook, write the new texts to /home/user/output/redo.json as one JSON object of card number to plain text, with a real line break between lines, for example {"2": "Hi Bob,\nThursday works.\n\nThanks,\nKishan"}. Then run python3 /home/user/skills/brief-ui/scripts/render.py /home/user/output/board.json /home/user/output/action-board.html --mode chat --redo /home/user/output/redo.json and open the page again with Open File In Canvas. Those cards show Rewritten with the new text.
+
 ## Rules
 
 - Never write, edit or shorten the HTML. Never add JavaScript, forms, iframes or external files. The email mode has no script, iframe, form or button.
@@ -41,13 +49,14 @@ Run this after the skill ignore-actions has marked or restored the emails. Use t
 - The script sorts the cards of each section by the earliest due date, no due date last, and on the same date VIP or topic cards first. Waiting on others puts the longest wait first.
 - Escaping is done by the script. Put plain text values in the JSON. A missing value is written as "not given" by the script, never by you: when you do not have a value, omit the key or leave it empty, never write the literal text "not given" yourself. Never put a secret in a value.
 - There is no weekly board. MODE is morning or end-of-day. The script writes the four KPI tiles and the title (Morning brief or End-of-day brief) itself, never write them.
-- The chat buttons only send the chat message Ignore N, Ignore N,N,N or Undo N. The command itself is handled by the skill ignore-actions, never by this skill.
+- The chat buttons only send the chat message Ignore N, Ignore N,N,N, Undo N or Redo N: note. The command itself is handled by the skill ignore-actions, never by this skill.
 - Never use an em dash or a semicolon in any text.
 
 ## Resources
 
 - scripts/render.py: the renderer, with the modes email and chat.
 - scripts/components.py: the logic both modes share, including the KPI numbers.
+- scripts/drafts.py: finds the reply drafts, puts them on their cards and takes the re-written text.
 - scripts/chat_ui.py and scripts/email_ui.py: the chat page and the email.
 - assets/: the stylesheets and the chat script.
 - references/data_schema.md: the JSON contract.
