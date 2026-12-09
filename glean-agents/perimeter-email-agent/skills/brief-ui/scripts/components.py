@@ -9,16 +9,14 @@ import datetime
 import math
 import re
 
-MODES = ('morning', 'end-of-day')
-MODE_LABELS = {'morning': 'Morning', 'end-of-day': 'End-of-day'}
-# key, title, tone. The tone picks the colour of the section dot and the KPI edge in both modes.
+TITLE = 'Daily'
+# key, title, tone. The tone picks the colour of the section dot and the KPI edge on both pages.
 SECTIONS = (
     ('must', 'Must do today', 'bad'),
     ('waitingYou', 'Waiting on your response', 'warn'),
     ('waiting', 'Waiting on others', 'teal'),
     ('review', 'Review quickly', 'green'),
 )
-EOD_TITLES = {'must': 'Must do overdue', 'waiting': 'Overdue sent asks'}
 MONTHS = {m: i + 1 for i, m in enumerate(('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'))}
 # Link of the button "Open the live board in Glean". Opens the agent run page.
 # shortcut: the agent id is fixed here, set it to the published agent when V2 is published and build the zip again.
@@ -240,7 +238,79 @@ def commit_view(r, kind):
             'status': text(r.get('status')), 'overdue': flag(r.get('overdue')), 'link': https_link(r.get('link')), 'kind': kind}
 
 
-def meeting_views(m):
+LEVEL_ORDER = {'first': 0, 'look': 1, 'none': 2}
+LEVEL_LABEL = {'first': 'Prepare first', 'look': 'Worth a look', 'none': 'Nothing needed'}
+LEVEL_TONE = {'first': 'late', 'look': 'mid', 'none': 'ok'}
+MATCH_WORDS = {'high': 'strong match', 'medium': 'possible match', 'low': 'weak match'}
+ALERT_LINE = re.compile(r'^alert:\s*(.*)$', re.I)
+BOARD_LINE = re.compile(r'^on the board:\s*(?P<subject>.*?)\s*\((?P<person>.*)\),\s*due\s*(?P<due>.*)$', re.I)
+PROMISE_LINE = re.compile(r'^your promise:\s*(?P<what>.*?),\s*due\s*(?P<due>.*)$', re.I)
+THREAD_HEAD = re.compile(r'^(?:(?P<a>high|medium|low)\b[\s:,-]*(?P<s1>.*)|(?P<s2>.*?)\s*[|,]\s*(?P<b>high|medium|low)(?: confidence)?\s*)$', re.I)
+NO_MAIL = re.compile(r'^no related (e-?mail|mail|thread)s?( found)?\.?$', re.I)
+PART_LINE = re.compile(r'^(status|open|still open)\s*:\s*(.*)$', re.I)
+
+
+def meeting_parts(rest, as_of, links=None):
+    """Sort the lines of one Meeting prep entry. The gate's own lines (Alert, On the board, Your promise) are facts and are read exactly. The sub-agent's
+    thread blocks (a head with its match level, then Status and Open lines) are read too. Whatever is left stays a plain note."""
+    alerts, board, promises, threads, notes = [], [], [], [], []
+    for line in rest:
+        a, b, c = ALERT_LINE.match(line), BOARD_LINE.match(line), PROMISE_LINE.match(line)
+        head = THREAD_HEAD.match(line) if not (a or b or c) else None
+        if a:
+            alerts.append(a.group(1).strip())
+        elif b or c:
+            g = (b or c).groupdict()
+            due = g['due'].strip()
+            n = days_from_due(due, as_of)
+            label, tone = inbound_days({'due': due}, as_of, n)
+            state = due_state(due, as_of)
+            subject = (g['subject'] if b else g['what']).strip()
+            item = {'badge': label, 'when': label[:1].lower() + label[1:], 'tone': tone, 'state': state, 'days': n, 'subject': subject, 'link': (links or {}).get(subject.lower(), '')}
+            if b:
+                board.append(dict(item, text=f"{subject} with {g['person'].strip()}"))
+            else:
+                promises.append(dict(item, text=f"You promised: {subject}"))
+        elif head and (head.group('s1') or head.group('s2')):
+            level = (head.group('a') or head.group('b')).lower()
+            threads.append({'subject': (head.group('s1') or head.group('s2')).strip(' :|-'), 'match': MATCH_WORDS[level], 'level': level, 'status': [], 'open': []})
+        elif threads and PART_LINE.match(line):
+            key, value = PART_LINE.match(line).groups()
+            threads[-1]['open' if key.lower() != 'status' else 'status'].append(value.strip())
+        elif threads and not NO_MAIL.match(line):
+            threads[-1]['status'].append(line.strip())
+        elif not NO_MAIL.match(line):
+            notes.append(line)
+    for t in threads:
+        t['status'], t['open'] = ' '.join(t['status']).strip(), ' '.join(t['open']).strip()
+    return alerts, board, promises, threads, notes
+
+
+def meeting_importance(vip, alerts, board, promises, threads):
+    """(level, why). first: a related card or a promise is overdue or due today, or a VIP comes and there is something to read. look: a VIP, a related email,
+    a related card or promise, or a clash with another meeting. none: nothing the calendar or the board could prove. Saved topics only tag the card.
+    The sentence names the two strongest reasons."""
+    due_now = [x for x in board + promises if x['state'] in ('overdue', 'today')]
+    clash = [x for x in alerts if re.match(r'(overlaps|back to back)', x, re.I)]
+    reasons = []
+    for x in due_now[:2]:
+        when = 'due today' if x['state'] == 'today' else (plural(x['days'], 'day') + ' overdue' if x['days'] else 'overdue')
+        reasons.append(f"{x['subject']} is {when}")
+    if vip:
+        reasons.append('A VIP is attending')
+    for x in clash[:1]:
+        reasons.append(('It is ' if x.lower().startswith('back to back') else 'It ') + x[0].lower() + x[1:])
+    if threads:
+        reasons.append(plural(len(threads), 'related email'))
+    has_content = bool(threads or board or promises)
+    level = 'first' if due_now or (vip and has_content) else 'look' if vip or has_content or clash else 'none'
+    return level, ('. '.join(reasons[:2]) + '.') if reasons and level != 'none' else ''
+
+
+def meeting_views(m, as_of='', links=None, topics=()):
+    """One view per meeting: the title and time, the VIP and topic tags, how important the prep is (script-rated, see meeting_importance), a why sentence, what to do first, the related
+    emails with where they stand and what is open, the heads-up lines and the left-over notes. links maps a lower case card subject or promise text to its Outlook link, so each
+    item under Before the meeting can point to its source. The meetings are sorted by importance, then by their order in the calendar."""
     out = []
     for pending, entries in ((False, m['entries']), (True, m['unsummarized'])):
         for entry in entries:
@@ -252,12 +322,30 @@ def meeting_views(m):
                     rest.remove(line)
             cut = first.rfind(', ')
             title, when = (first, '') if cut == -1 else (first[:cut], first[cut + 2:])
-            out.append({'rank': len(out) + 1, 'title': demark(title), 'time': demark(when), 'notes': [demark(x) for x in rest if demark(x).strip()], 'pending': pending, 'link': link})
+            title = demark(title)
+            vip = bool(re.search(r'\(vip\)|^vip\s*[:|]', title, re.I))
+            title = re.sub(r'\s*\(vip\)|^vip\s*[:|]\s*', '', title, flags=re.I).strip()
+            lines = [demark(x).strip() for x in rest if demark(x).strip()]
+            alerts, board, promises, threads, notes = meeting_parts(lines, as_of, links)
+            level, why = ('none', '') if pending else meeting_importance(vip, alerts, board, promises, threads)
+            heads = [x for x in alerts if not re.match(r'nothing to prep', x, re.I)]
+            seen = ' '.join([title] + [t['subject'] for t in threads] + notes)
+            tags = (['VIP'] if vip else []) + [f'Topic: {w}' for w in topics if mentions(seen, [w])]
+            out.append({'title': title, 'time': demark(when), 'tags': tags, 'level': level, 'level_label': '' if pending else LEVEL_LABEL[level], 'level_tone': LEVEL_TONE[level], 'why': why,
+                        'todo': board + promises, 'threads': threads, 'alerts': heads, 'notes': notes, 'pending': pending, 'link': link})
+    out.sort(key=lambda v: (v['pending'], LEVEL_ORDER[v['level']]))
+    for n, v in enumerate(out, 1):
+        v['rank'] = n
     return out
 
 
 EXCLUDED_LABELS = {'IGNORED': 'Ignored', 'AUTO': 'Automated', 'ACK': 'Acknowledged', 'INFO': 'No ask', 'DUP': 'Duplicate', 'REPLIED': 'Replied', 'LATER': 'Hidden by setting',
                    'COMMIT': 'In Commitments', 'KEPT': 'Promise kept or withdrawn', 'NOASK': 'No ask', 'NOPROMISE': 'No real promise', 'CHECK': 'Check it yourself'}
+
+
+def show_left_out(data):
+    """False when the SHOW_LEFT_OUT setting is no: board.json then lists leftOut in hide. Only the display is hidden, the rows stay in the board and the gate still counts them."""
+    return not (isinstance(data.get('hide'), list) and 'leftOut' in data['hide'])
 
 
 def excluded_views(data):
@@ -266,8 +354,7 @@ def excluded_views(data):
     rows = data.get('excluded')
     if not isinstance(rows, list):
         return []
-    labels = dict(EXCLUDED_LABELS, LATER='Not overdue') if data.get('mode') == 'end-of-day' else EXCLUDED_LABELS
-    return [{'subject': text(r.get('subject')), 'from': text(r.get('from')), 'label': labels.get(text(r.get('code')).upper(), 'Left out'),
+    return [{'subject': text(r.get('subject')), 'from': text(r.get('from')), 'label': EXCLUDED_LABELS.get(text(r.get('code')).upper(), 'Left out'),
              'reason': text(r.get('reason')), 'link': https_link(r.get('link'))} for r in rows if isinstance(r, dict)]
 
 
@@ -351,11 +438,6 @@ def order_cards(data):
     return data
 
 
-def highlight_points(line):
-    """Split the Highlights sentence into one point per clause. Every point is shown as a bullet."""
-    return [s.strip().rstrip('.') for s in text(line).split('. ') if s.strip()]
-
-
 def vip_pills(line):
     """Split the agent-written VIP and topics line into pills. Splits on "|" and, defensively, at each new
     VIP: or TOPIC: entry even when the model wrote them run together with no separator."""
@@ -386,8 +468,7 @@ def kpis(data, lists, commit=None, meet=None):
     """One tile per section the board shows, in board order. Every tile is built the same way: the section name, its count, the section
     colour, a click that jumps to the section, and the same note line, "VIP or topic: N", shown even when N is 0. A section hidden by a
     SHOW_ setting has no tile. Meeting prep has a tile only when the run read the calendar (meet is not None). commit and meet are the
-    view rows of those two sections. End-of-day shows its two sections only."""
-    eod = data.get('mode') == 'end-of-day'
+    view rows of those two sections."""
     hide = set(data.get('hide') or []) if isinstance(data.get('hide'), list) else set()
     vips, topics = saved_entries(data)
 
@@ -396,16 +477,16 @@ def kpis(data, lists, commit=None, meet=None):
         return {'label': label, 'value': value, 'unit': '', 'tone': tone, 'target': target, 'calc': calc, 'note': f'VIP or topic: {vip}'}
     out = []
     for key, title, tone in SECTIONS:
-        if (key != 'must' and key in hide) or (eod and key not in ('must', 'waiting')):
+        if key != 'must' and key in hide:
             continue
         items = lists[key]
-        out.append(tile(EOD_TITLES.get(key, title) if eod else title, len(items), tone, key, sum(1 for c in items if tags(c)), f'sec:{key}'))
-    if not eod and 'commitments' not in hide:
+        out.append(tile(title, len(items), tone, key, sum(1 for c in items if tags(c)), f'sec:{key}'))
+    if 'commitments' not in hide:
         rows = commit or []
         vip = sum(1 for r in rows if mentions(r.get('sentence'), vips) or mentions(r.get('headline'), vips + topics))
         out.append(tile('Commitments', len(rows), 'plum', 'commit', vip))
-    if not eod and meet is not None:
-        vip = sum(1 for m in meet if mentions(' '.join([text(m.get('title'))] + [text(x) for x in m.get('notes') or []]), vips + topics))
+    if meet is not None:
+        vip = sum(1 for m in meet if m.get('tags') or mentions(' '.join([text(m.get('title'))] + [text(x) for x in m.get('notes') or []]), vips + topics))
         out.append(tile('Meeting prep', len(meet), 'pink', 'meet', vip))
     return out
 
@@ -439,11 +520,9 @@ def object_notes(data):
 
 
 def check(data):
-    """Validate the board and return (lists, commit_rows, meet, notes). mode is morning or end-of-day only."""
+    """Validate the board and return (lists, commit_rows, meet, notes). A mode key in an older board is ignored."""
     if not isinstance(data, dict):
         raise StructuralError('board', 'not an object')
-    if data.get('mode') not in MODES:
-        raise StructuralError('mode', f'must be one of {", ".join(MODES)}')
     lists = {key: object_list(data.get(key), key) for key, *_ in SECTIONS}
     c = object_of(data.get('commitments'), 'commitments')
     commit = {k: object_list(c.get(k), f'commitments.{k}') for k in ('mine', 'others')}

@@ -97,16 +97,17 @@ class Cutover(unittest.TestCase):
             self.assertNotIn(need, main)
         self.assertIn('section "Step 8E: Drafts" of the skill triage-board', main)
 
-    def test_the_data_guide_lists_the_real_morning_tiles(self):
+    def test_the_data_guide_lists_the_real_tiles(self):
         # the guide said "Open items" for weeks after that tile was replaced
         import sys
         sys.path.insert(0, os.path.join(SKILLS, 'brief-ui', 'scripts'))
         import components as co
         lists = {k: [] for k in ('must', 'waitingYou', 'waiting', 'review')}
-        labels = [t['label'] for t in co.kpis({'mode': 'morning', 'asOf': 'Oct 23, 2026'}, lists)]
+        labels = [t['label'] for t in co.kpis({'asOf': 'Oct 23, 2026'}, lists)]
         with open(os.path.join(SKILLS, 'brief-ui', 'references', 'data_schema.md'), encoding='utf-8') as f:
             body = f.read()
-        self.assertIn('Morning: ' + ', '.join(labels), body)
+        self.assertIn('in board order, each with its count and a click to that section. ' + ', '.join(labels), body)
+        self.assertNotIn('End-of-day', body)
         self.assertNotIn('Open items', body)
 
     def test_commitment_rows_are_told_to_carry_the_person_and_the_message_link(self):

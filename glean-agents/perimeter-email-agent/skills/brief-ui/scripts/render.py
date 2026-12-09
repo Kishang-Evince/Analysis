@@ -243,13 +243,6 @@ def build_ctx(data):
     """The plain values both pages need, from a checked board."""
     lists, commit_rows, meet, notes = co.check(data)
     as_of = data.get('asOf')
-    eod = data['mode'] == 'end-of-day'
-    if eod:  # end-of-day shows only overdue Must do and overdue Waiting on others, whatever the model put in the board
-        late = [c for c in lists['must'] if co.days_of(c, as_of) > 0]
-        stale = [c for c in lists['waiting'] if co.number(c.get('daysWaiting')) >= 4]  # Step 4: Overdue is 4 days or more
-        left_out(data, [c for c in lists['must'] if c not in late] + [c for c in lists['waiting'] if c not in stale], 'not overdue yet, shown in the morning brief')
-        lists = dict(lists, must=late, waiting=stale, waitingYou=[], review=[])
-        commit_rows, meet = {'mine': [], 'others': []}, None
     answered = [c for c in lists['waiting'] if re.search(r'\bwaiting:\s*none\b', co.text(c.get('responses')), re.I)]
     if answered:  # every recipient replied, the request is closed (Step 2B), never a Waiting on others card
         left_out(data, answered, 'every recipient replied')
@@ -265,7 +258,6 @@ def build_ctx(data):
         commit_rows = {'mine': [], 'others': []}
     n, sections, numbers = 0, [], []
     for key, title, tone in co.SECTIONS:
-        title = co.EOD_TITLES.get(key, title) if eod else title
         items = []
         for c in lists[key]:
             n += 1
@@ -274,24 +266,19 @@ def build_ctx(data):
         sections.append((key, title, tone, items))
     open_rows = lambda rows: [r for r in rows if co.text(r.get('status')).strip().lower() != 'completed']  # Step 6D drops a fulfilled promise
     commit = [co.commit_view(r, 'mine') for r in open_rows(commit_rows['mine'])] + [co.commit_view(r, 'others') for r in open_rows(commit_rows['others'])]
-    meet_views = co.meeting_views(meet) if meet else []
+    links = {co.text(c.get('subject')).strip().lower(): co.https_link(c.get('link')) for key, _, _ in co.SECTIONS for c in lists[key] if co.https_link(c.get('link'))}
+    links.update({co.text(r.get('what')).strip().lower(): co.https_link(r.get('link')) for k in ('mine', 'others') for r in commit_rows[k] if co.https_link(r.get('link'))})
+    meet_views = co.meeting_views(meet, as_of, links, co.saved_entries(data)[1]) if meet else []
     empty = n == 0 and not commit and not meet_views
-    must_n, wait_n = len(lists['must']), len(lists['waiting'])
-    if empty:
-        headline = ''
-    elif eod:
-        headline = f'Overdue for you: {must_n}. Overdue sent asks: {wait_n}. Start with the first card.'
-    else:
-        headline = f'Needs you today: {must_n}. Waiting on others: {wait_n}. Start with the first card.'
-    return {'mode': data['mode'], 'as_of': co.text(as_of), 'headline': headline, 'vip': co.vip_pills(data.get('vipLine')),
-            'highlights': data.get('highlights'), 'kpis': co.kpis(data, lists, commit, None if eod or not isinstance(data.get('meetings'), dict) else meet_views), 'sections': sections, 'commit': commit, 'meet': meet_views,
-            'notes': notes, 'summary': re.sub(r'(\d+) noise\b', r'\1 with no ask or left for later', co.text(data.get('summary'))), 'empty': empty, 'excluded': co.excluded_views(data), 'total': n, 'numbers': numbers,
-            'empty_text': 'All clear for the rest of today.' if eod else 'Inbox is clear.',
+    return {'as_of': co.text(as_of), 'vip': co.vip_pills(data.get('vipLine')),
+            'kpis': co.kpis(data, lists, commit, None if not isinstance(data.get('meetings'), dict) else meet_views), 'sections': sections, 'commit': commit, 'meet': meet_views,
+            'notes': notes, 'summary': re.sub(r'(\d+) noise\b', r'\1 with no ask or left for later', co.text(data.get('summary'))) if co.show_left_out(data) else '', 'empty': empty, 'excluded': co.excluded_views(data), 'show_left_out': co.show_left_out(data), 'total': n, 'numbers': numbers,
+            'empty_text': 'Inbox is clear.',
             'drafts_on': any(v.get('draft') for _, _, _, items in sections for _, v in items)}
 
 
 def summary_of(c, extra):
-    s = {'mode': c['mode'], 'cards': c['total'], 'sections': {k: len(items) for k, _, _, items in c['sections']},
+    s = {'cards': c['total'], 'sections': {k: len(items) for k, _, _, items in c['sections']},
          'commitment_rows': len(c['commit']), 'meeting_cards': len(c['meet']), 'excluded': len(c['excluded']),
          'kpis': [{'label': t['label'], 'value': t['value']} for t in c['kpis']]}
     s.update(extra)

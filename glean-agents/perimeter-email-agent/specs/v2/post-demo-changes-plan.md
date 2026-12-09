@@ -1,0 +1,166 @@
+# Changes after the 9 Dec demo with Micah (plan)
+
+Status: built and deployed to the Glean draft on 9 Dec 2026 (items 1, 2 and 3, not published). One Thinking-mode board run is still to do. Source: the 9 Dec 2026 V2 demo call.
+
+## Goal
+
+Make V2 simpler for a pilot of people who have never seen it. Micah thinks V2 is releasable and wants to try it himself, then give it to about a dozen new users. These changes remove confusion before that.
+
+## 1. One mode, remove Morning and End-of-day
+
+Why: Micah and the team could not explain the difference, and the report should contain missed replies whenever it runs. Agreed on the call: one mode, full functionality on every run.
+
+What the single mode does: exactly what Morning does today. Full board, overdue items, missed replies, every section the SHOW_ settings leave on.
+
+What goes away:
+- The MODE input on the run form and its paragraph in the main instructions (this also frees characters in the instruction budget).
+- The End-of-day board: the trimmed board, the "Not overdue" label, the "All clear for the rest of today" text and the end-of-day tile titles.
+- The mode key in the board data and its check in the gate (the gate keeps its partial rule for SHOW_ settings and FOCUS).
+- The draft step wording "When MODE is end-of-day".
+
+What changes in wording:
+- Page title "Morning brief" becomes "Daily brief" (my call).
+- Email subject "Daily brief: morning, date" becomes "Daily brief, date".
+
+Work:
+- Create a version of the live agent first.
+- brief-ui scripts, SKILL and data schema, triage-board SKILL and gate, tests. Remove the end-of-day tests, keep one full-board path.
+- Deploy both brief-ui copies (main agent and the email-brief sub-agent).
+- Remove MODE from the run form and the main instructions in Glean.
+- Old schedules that still send MODE are ignored, so nothing breaks.
+
+Not solved here: running one agent twice a day. That is a Glean question in the support ticket.
+
+## 2. Rename the personal data workbook with a DO NOT DELETE prefix
+
+Why: users could delete the file by accident. Micah asked for the same name with DO NOT DELETE in capitals in front. Decision (user, 2026-12-09): no folder. The folder idea is dropped because the agent tools cannot create a folder or a readme (see probe result below).
+
+New name, in the OneDrive root: "DO NOT DELETE Glean Personal Agent Data.xlsx". Same sheet and ranges as today (Sheet0, A1:B2 lists, D1:E60 style table).
+
+Migration. Existing workbooks sit in the root as "Glean Personal Agent Data.xlsx":
+- Each sub-agent looks for the new name first. If it is not there, it uses the old name.
+- A new workbook is always created with the new name.
+- Nothing is lost for Micah, the user and the test users, and nobody renames by hand. The fallback can be removed after the pilot starts.
+- When both exist, the new name wins and the old one is ignored.
+
+Where the name is written: notes-keeper, style-profiler and draft-writer, plus the setup guide. The main agent and skills never name it.
+
+Work: update the three sub-agent texts, check the 32,000 character limit, test with a fresh user (no file), an old-name user and a user with both. Test with a test mailbox first, since the fallback logic is new.
+
+## 3. Setting to show or hide "Left out of this brief"
+
+Why: Micah asked why users should see mail that is already ignored. The user wants an input setting.
+
+New run form input SHOW_LEFT_OUT, yes or no, same style as the other SHOW_ inputs. Default yes (my call: keeps V2 as demoed and shows nothing is lost. Micah can turn it off for the pilot).
+
+When no:
+- Chat board: the Left out section and its count are not drawn.
+- Email brief: the Left out table and the footer sentence about excluded mail are not drawn.
+- The gate still counts every row, so "20 of 20 rows accounted" stays true. Only the display is hidden.
+- Cards moved from hidden sections are hidden too, as with the other SHOW_ settings.
+- The saved ignore list and the Ignore this session section are not affected.
+
+Work: new input in the run form and main instructions (needs the characters freed by item 1), brief-ui chat and email render, SKILL and schema, tests for both outputs.
+
+## 4. Glean support ticket
+
+Four asks from the call, drafted in the support ticket file. The user sends it.
+
+## Order
+
+1. Create a version of the live agent.
+2. Item 1, then item 3, then item 2 (item 1 frees instruction characters that item 3 needs).
+3. Run tests, deploy skills, edit Glean instructions and run form.
+4. One board run in Thinking mode with the demo seed. Check: no mode input, Daily brief title, Left out hidden when set to no, workbook found in the new folder, and an old-location workbook still used.
+5. Publish only when the user says so. Commit only when the user says so.
+
+## Risks
+
+- Fast reasoning mode hides drafts (see the draft plan, later fix). Keep Thinking.
+- Removing MODE touches several files. The tests are the safety net.
+
+## Probe result for item 2 (2026-12-09)
+
+Tested in a plain Glean chat with test data. No file was created anywhere.
+
+- Create a OneDrive folder: not possible. No such action exists.
+- Create a workbook inside a folder: not possible. The create-workbook action has no folder input, so it can only write to the drive root.
+- Create a readme or any text file: not possible. No upload or create-file action exists.
+- List files by folder path: the action accepts a folder path. It returned "Folder path 'DO NOT DELETE - Glean TEST' not found in drive 'me'" because the folder did not exist.
+- Read a range: needs the workbook item id and sheet id, so it works once the file is found.
+
+Conclusion: the agent cannot create the folder or the readme. New workbooks can only land in the root. So the folder plan (option A with a folder) cannot be fully automatic. Decision: a renamed workbook in the root, "DO NOT DELETE Glean Personal Agent Data.xlsx", with the same fallback to the old name. A folder would need each user to create it and move the file by hand, which the sub-agents could still read through the folder path, but that is a manual step and not recommended.
+
+Second probe (SharePoint actions, 2026-12-09): the SharePoint folder and upload actions need a SharePoint site, not a personal OneDrive, so they cannot make a folder in the user's own OneDrive. The Create Word Doc action has an optional folder path, so it might create a folder with a Word readme in it, but untested. No move or copy action exists, so the workbook still cannot go into a folder. Nothing was created in either probe.
+
+## Follow-up changes and open checks (2026-12-09)
+
+Done after the first test run, in the Glean draft and in the local skills:
+- The header sentence "Needs you today ... Start with the first card", the Highlights block and the Highlights step are removed. The header holds the title, the date and the VIP pills.
+- The footer summary line is dropped whenever SHOW_LEFT_OUT is no. It stays when SHOW_LEFT_OUT is yes.
+- SHOW_LEFT_OUT is the last run-form field, default yes.
+
+Open checks:
+- Scan the main agent instructions for sentences glued together or paragraphs merged by the editor edits (look for "." followed directly by a capital letter with no space). The Email Brief text and the board layout skill were scanned and fixed. The main instructions were scanned too: one glued sentence (after "leave on." in the Section text) was split into its own paragraph, and the scan now finds none.
+- Check the space before "(yes)" in the SHOW_LEFT_OUT line of the main instructions. It has two spaces after the chip.
+- Runs done on 9 Dec 2026 in the draft (Fast mode): SHOW_LEFT_OUT no hid the list but left the footer, which led to the script fix. After the fix, SHOW_LEFT_OUT yes (the default) showed the title, date only header, no Highlights, the Left out list (12) and the footer, and the gate passed 21 of 21. Still to run after the fix: SHOW_LEFT_OUT no, and the received email.
+- Run once with SHOW_LEFT_OUT yes and once with no. Check the title, the missing Highlights and header sentence, the footer, the Left out list and the received email.
+- Verify in a run that the workbook is found under the new name and under the old name.
+
+## Workbook name: copy instead of fallback (decision 9 Dec 2026)
+
+The client wants the old file name no longer used. Decision: the agent uses only `DO NOT DELETE Glean Personal Agent Data.xlsx`. The agent has no copy or rename action, so notes-keeper and style-profiler copy an old-name workbook once: they read A1:B2 and D1:E60 of the old file, then Create Excel sheet writes 60 rows of 5 cells under the new name. After that the old file is never read or written again and stays in the user's OneDrive until the user deletes it. draft-writer uses the new name only (the board run reads through notes-keeper first, so the copy has happened). If the copy fails the agent answers "Not saved: cannot read the workbook", like any failed read.
+
+To test: old file only (copy happens, entries come back, new file appears), new file only, both files (new wins, old untouched), neither (new file created by the first save).
+
+Copy test and root cause (9 Dec 2026, Preview, old file only in OneDrive root). The first run listed the drive, read both ranges of the old file and called Create Excel sheet. The call ran without an approval step (the card with the View button is only the link to the new file). The trace shows the cause of the bad copy: Create Excel sheet takes a title and a body that is a markdown table, and the model wrote a first line of column letters, `| A | B | C | D | E |`. The first line of the table becomes row 1 of the sheet, so every value moved down one row, A1 read "A" and notes-keeper answered "could not be opened" and then NO LISTS on the next runs. The old file was not changed.
+
+Fix (in the draft): the copy text of notes-keeper and style-profiler now says the first line of the table is row 1 itself, never a line of column letters or names. After the create the agent reads A1:E60 of the new file and compares it with the 60 rows. If a cell differs it repairs the sheet with one Update range on A1:E60 and reads once more. The two older create calls (notes-keeper first save, style-profiler first build) got the same first line rule.
+
+Retest after the fix (9 Dec 2026, Preview, bad file deleted by the user, old file only): notes-keeper listed the drive, read A1:B2 and D1:E60 of the old file, created the new workbook in one Create Excel sheet call, read A1:E60 of the new file back and answered with the user's entries (3 VIP, 2 topics). Compared in the trace: all 60 rows of D:E in the new file equal the old file, A1:B2 holds the labels and entries, column C is empty and A3:B60 is empty. The repair step (Update range) was not needed. No approval step appeared. The old file was not changed.
+
+Quick tests with both files present (9 Dec 2026, Preview): the VIP lookup read A1:B2 of the new file and returned the entries the user had just saved through the agent (the save went to the new file too). "Show my writing style" made style-profiler read D1:E60 of the new file and show the saved style. Neither run touched the old file or called Create Excel sheet.
+
+Full board run (9 Dec 2026, Preview, CREATE_DRAFTS yes, SHOW_LEFT_OUT no, both files present): gate ok 26 of 26 rows, 9 cards, 3 commitments, 2 meeting briefs. The VIP pills show the entries of the new file (dana, bob). The board ends after Meeting prep, with no Left out list and no summary line. The received email (5:37 PM, subject "Daily brief, Dec 9, 2026") has the date only header, no Highlights, no Left out list and no "Inbound:" line. The email of the earlier run with SHOW_LEFT_OUT yes (4:01 PM) has the list and the summary line. Five existing Outlook drafts matched the top five cards, so draft-writer was not called. A chat Re-write of the card 1 draft was done by the main agent itself (Update email message), so it did not call draft-writer either.
+
+Second full board run (9 Dec 2026, Preview, CREATE_DRAFTS yes, SHOW_LEFT_OUT no, two drafts removed by the user): the gate refused once for a name and email mismatch, the agent fixed the rows itself and the second gate passed. draft-writer then matched three existing drafts, created the two missing ones (Access review, Quote options) and, in the trace, read D1:E60 of the new-name workbook (same item as the notes-keeper and style-profiler reads) before creating them. The board shows 5 reply drafts ready. No issue found that needs a fix.
+
+Still to test: the repair step of the copy (only runs when a copy comes out wrong), the copy started by style-profiler (needs the old file only), and neither file (first save creates the new workbook).
+
+## Meeting prep made readable, with importance (9 Dec 2026)
+
+The client found the meeting prep points hard to read. Decision (option B, agreed with the user): the meeting-prep sub-agent writes plain labelled lines per related thread (subject with its match level, a Status sentence, an Open sentence). The gate keeps adding its Alert, On the board and Your promise lines. The brief script now reads those lines and draws one card per meeting.
+
+- Importance is rated by the script from facts only, never by the model: Prepare first (a related card or promise is overdue or due today, or a VIP attends and there is something to read), Worth a look (a VIP, a related email or card, or a clash), Nothing needed. Meetings are sorted by importance, then by calendar order, and the numbers follow the new order.
+- The card shows a why sentence, Before the meeting (board items and promises with day badges), Related emails (strong, possible or weak match, Where it stands, Still open) and a Heads-up line. Old free text entries still show as plain notes.
+- Chat board and email use the same structure. Sample render checked in a browser for both.
+- Tests: brief-ui 185 passing, triage-board 187 passing. Skill zip rebuilt.
+- Deployed to the draft: meeting-prep sub-agent text, brief-ui skill files in the main agent and in the Email Brief sub-agent (file hashes match the repo copy).
+- Preview run (9 Dec 2026, defaults, CREATE_DRAFTS no): gate ok 28 of 28. The sub-agent wrote the Status and Open lines in plain sentences and the script drew them. Both meetings (Budget sync, Vendor call) show the Prepare first pill, the why sentence, Before the meeting with day badges, Related emails (strong match, Where it stands, Still open) and a Heads-up for the back to back clash. The received email (6:18 PM) matches the chat board.
+- Seen in the run, both older than this change: the gate attaches the same three overdue cards to both meetings (the cards share the keyword pricing or the attendee), so both meetings rate Prepare first with the same why sentence. Budget sync has no VIP pill although Dana is a VIP on the board, the Meeting prep tile says VIP or topic 0.
+
+Meeting prep follow-up changes (9 Dec 2026, after the first Preview run):
+- VIP and topics are ignored for meetings: no VIP mark on the card, no VIP step in the importance rating. The Meeting prep KPI tile note now reads "Prepare first: N" instead of "VIP or topic: N".
+- The why line starts with "Why:" (label muted, reason bold), in chat and email.
+- In chat, Before the meeting and Related emails are folds like Review draft (a "+" and "-" link in the card colour), closed at first, each with a count. The email cannot run a fold, so both lists stay open there, with a count in the label.
+- Tests: brief-ui 187 passing. Skill zip rebuilt. Deployed to the main agent and the Email Brief copy of brief-ui (file hashes match the repo, the main copy was checked again after a page reload).
+- Preview run after these changes (9 Dec 2026, 6:38 PM mail): gate ok 29 of 29. Chat canvas: Why prefix shown, no VIP mark, Before the meeting (4) and Related emails (1) start closed and open on click, tile note reads Prepare first: 2. The received email matches: Why prefix, no VIP, both lists open with counts, Prepare first pills. In the narrow canvas the importance pill wraps to the bottom right of the card. The meeting-prep sub-agent text still says to mark a VIP meeting, the script ignores it now (can be removed from the text).
+
+Before the meeting, sources and wording (9 Dec 2026, after the second Preview run):
+- The overdue or due badge is gone. Each item now ends with its due state in brackets, for example "Pricing sheet for the board call with Dana Whitfield (VP) (1 day overdue)" or "(due in 2 days)".
+- Each item can carry a "Source" link to the Outlook email it came from (the card's email, or the email a promise was made in). The script looks the link up by the card subject or the promise text. An item with no known link shows no Source link. Chat and email both show it.
+- Tests: brief-ui 190 passing. Skill zip rebuilt. Deployed to the main agent and the Email Brief copy (file hashes match the repo).
+- Not run yet: a Preview board run to see the Source links in the Glean canvas and the email.
+
+Run with Source links (9 Dec 2026, 6:51 PM mail): gate ok 30 of 30. Before the meeting showed the due state in brackets ("(due today)") and a Source link on every item, and each link opened a different email. The tile read Prepare first: 1.
+- Found in this run: the sub-agent wrote the second meeting heading as "VIP | Budget sync [demo] | Wednesday, Dec 9" over two lines. The gate did not match that heading to the calendar event, so the card showed the raw heading as its title and lost its Before the meeting, Heads-up and rating (Worth a look, Why: 1 related email).
+- Fix: the gate now reads a "VIP |" or "VIP:" prefix on the heading, rebuilds the heading from the calendar and adds the Alert, On the board and Your promise lines as usual. New test added, triage-board 188 passing. Deployed to the triage-board skill in the draft (file hash matches). Zip rebuilt.
+- Not run again after the gate fix.
+
+Run after the gate fix (9 Dec 2026, 7:02 PM mail, main agent and meeting-prep on Thinking, Email Brief on Fast): both meetings came out clean. Budget sync and Vendor call each had a plain title and time, a Why line, Before the meeting with brackets and Source links (Budget sync 4 items including the promise, Vendor call 3), Related emails with Where it stands and Still open, a Heads-up and Prepare first. No "VIP |" heading. The tile read Prepare first: 2. The sub-agent heading format did not drift in this run, so one run does not prove the cause was Fast mode. The gate fix stays as protection.
+
+VIP and topics back on meetings (9 Dec 2026, at the user's request): the Meeting prep card shows a VIP tag and a Topic tag again (a topic tag appears when a saved topic is named in the meeting title, a related email or a note). A VIP meeting with something to read is rated Prepare first, a VIP meeting alone is Worth a look ("A VIP is attending."), and the Meeting prep tile shows "VIP or topic: N" like the other tiles. The gate and the card both read "(VIP)", "VIP:" and "VIP |" in the heading. The meeting-prep sub-agent text now says the first line is "title, time" with "(VIP)" right after the title and never a "|". brief-ui 191 passing, triage-board 188 passing. Deployed to the main brief-ui skill and the Email Brief copy (hashes match), schema doc updated in both, sub-agent text updated. Not run in Preview yet.
+
+Run with VIP and topic tags back (9 Dec 2026, 7:22 PM mail): Budget sync came out with a clean title and time ("Budget sync [demo]" with a VIP tag, Dec 9 10:00 to 10:30), a Why line, Before the meeting (4 items with brackets and Source links, including the promise), Related emails, a Heads-up and Prepare first. Vendor call had no tag (no VIP attendee, no saved topic named in it), Before the meeting (3), a Heads-up and Prepare first. No "VIP |" heading. The Meeting prep tile read "VIP or topic: 1" in the board and in the email. This run also made reply drafts (CREATE_DRAFTS was on in the run form).
+
+Future plan: attach a related card only to the meeting it relates to. Today the gate gives the same overdue cards to every meeting, so each meeting reads Prepare first with the same Why line. A card should attach only when the meeting title, its attendees or its related email thread tie it to that card.

@@ -27,7 +27,7 @@ def draft(did, cid, to, html, subject='RE: Pricing sheet'):
 
 
 def board(**over):
-    base = dict(mode='morning', asOf='Dec 8, 2026',
+    base = dict(asOf='Dec 8, 2026',
                 must=[dict(person='Dana Whitfield', subject='Pricing sheet', ask='Send the sheet.', cid='C1', why='Direct ask.', due='No due date'),
                       dict(person='Jo Evans', subject='Venue', ask='Pick one.', cid='C2', why='Direct ask.', due='No due date')],
                 waitingYou=[], review=[],

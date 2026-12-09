@@ -10,7 +10,7 @@ RENDER = os.path.join(HERE, '..', 'scripts', 'render.py')
 
 
 def board():
-    return dict(mode='morning', asOf='Oct 23, 2026',
+    return dict(asOf='Oct 23, 2026',
                 must=[dict(person='P', subject='S', ask='A', why='w', due='Oct 1, 2026', original='O1', latest='L1', more='M1', also='A1')],
                 waitingYou=[], waiting=[], review=[], notes=[], summary='ok', ignored=[], hidden=0,
                 commitments=dict(mine=[dict(who='Dan Lee', what='**Ship** the deck', due='Oct 24', status='In progress')], others=[]),

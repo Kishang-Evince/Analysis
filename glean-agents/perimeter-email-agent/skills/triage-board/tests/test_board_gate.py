@@ -142,7 +142,7 @@ class RequestWordTests(unittest.TestCase):
 class LaterCodeTests(unittest.TestCase):
     def gaps(self, **kw):
         res = result_of(inbound('A', '2026-11-04T10:00:00Z', subject='Training plan sign-off'))
-        return g.missing(res, set(), {'I1': 'LATER: not overdue so end-of-day leaves it out'}, **kw)
+        return g.missing(res, set(), {'I1': 'LATER: section hidden by a SHOW_ setting'}, **kw)
 
     def test_later_is_refused_on_a_full_board(self):
         self.assertTrue(any(g.LATER_NOTE in s for _, s in self.gaps()))
@@ -150,10 +150,10 @@ class LaterCodeTests(unittest.TestCase):
     def test_later_is_fine_on_a_board_that_hides_on_purpose(self):
         self.assertEqual(self.gaps(scoped=True), [])
 
-    def test_board_mode_end_of_day_and_partial_flag_count_as_scoped(self):
-        self.assertTrue(g.is_scoped({'mode': 'end-of-day'}))
-        self.assertTrue(g.is_scoped({'mode': 'morning', 'partial': True}))
-        self.assertFalse(g.is_scoped({'mode': 'morning'}))
+    def test_only_the_partial_flag_counts_as_scoped(self):
+        self.assertTrue(g.is_scoped({'partial': True}))
+        self.assertFalse(g.is_scoped({}))
+        self.assertFalse(g.is_scoped({'mode': 'end-of-day'}))
 
 
 class AutomatedTests(unittest.TestCase):
@@ -531,15 +531,14 @@ class DupSenderTests(unittest.TestCase):
 
 
 class DueNowTests(unittest.TestCase):
-    def board(self, mode='morning'):
-        return {'mode': mode, 'asOf': 'Dec 2, 2026', 'waitingYou': [dict(subject='today', due='Dec 2, 2026 (Wed)'), dict(subject='later', due='Dec 4, 2026 (Fri)'),
+    def board(self):
+        return {'asOf': 'Dec 2, 2026', 'waitingYou': [dict(subject='today', due='Dec 2, 2026 (Wed)'), dict(subject='later', due='Dec 4, 2026 (Fri)'),
                                                                     dict(subject='late', due='Nov 30, 2026 (Mon), passed'), dict(subject='none', due='No due date')]}
 
     def test_due_today_or_overdue_in_waiting_you_is_a_gap(self):
         self.assertEqual([s.split(' (')[0] for _, s in g.due_now_gaps(self.board())], ['today', 'late'])
 
-    def test_end_of_day_or_no_as_of_is_not_checked(self):
-        self.assertEqual(g.due_now_gaps(self.board('end-of-day')), [])
+    def test_no_as_of_is_not_checked(self):
         b = self.board(); del b['asOf']
         self.assertEqual(g.due_now_gaps(b), [])
 
@@ -656,6 +655,17 @@ class MeetingRankTests(unittest.TestCase):
 
 
 class MeetingShapeTests(unittest.TestCase):
+    def test_a_pipe_separated_heading_with_a_vip_prefix_is_rebuilt_from_the_calendar(self):
+        d = tempfile.mkdtemp()
+        events, _ = t.load_events([calendar_file(d)])
+        board = {'waitingYou': [{'person': 'Dana Whitfield (VP)', 'subject': 'Client call deck', 'due': 'Dec 3'}],
+                 'meetings': {'entries': ['VIP | Client call | Thursday, Dec 3\n10:00 AM to 11:00 AM\nHigh: Client call\nInvite is in place.'], 'unsummarized': []}}
+        g.meeting_lines(board, events)
+        entry = board['meetings']['entries'][0]
+        self.assertTrue(entry.startswith('Client call (VIP), Dec 3 10:00 to 11:00\nHigh: Client call'), entry)
+        self.assertIn('On the board: Client call deck', entry)
+        self.assertNotIn('Thursday', entry)
+
     def test_vip_prefix_and_split_date_lines_are_understood(self):
         d = tempfile.mkdtemp()
         events, _ = t.load_events([calendar_file(d)])

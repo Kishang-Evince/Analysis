@@ -18,7 +18,7 @@ def card(subject, **over):
 
 
 def board7():
-    return dict(mode='morning', asOf='Oct 23, 2026',
+    return dict(asOf='Oct 23, 2026',
                 must=[card('S1'), card('S2'), card('S3'), card('S4')],
                 waitingYou=[], waiting=[],
                 review=[card('S5'), card('S6'), card('S7')],

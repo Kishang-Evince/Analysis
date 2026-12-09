@@ -18,7 +18,7 @@ def card(**over):
 
 
 def board(**over):
-    base = dict(mode='morning', asOf='Oct 23, 2026',
+    base = dict(asOf='Oct 23, 2026',
                 must=[card(link='https://outlook.office.com/mail/a'), card(person='Al Vo', subject='Budget'), card(person='Jo Kim', subject='Audit')],
                 waitingYou=[], waiting=[dict(recipients='Bob Singh', subject='Quote', daysWaiting=9, asked='Send it.', sent='Oct 14',
                                               staleness='Overdue', followUp='Nudge.', link='https://outlook.office.com/mail/w')],
@@ -54,7 +54,7 @@ class ChatPage(unittest.TestCase):
     def test_title_is_the_brief_type_and_page_is_a_full_document(self):
         self.assertEqual(self.proc.returncode, 0, self.proc.stderr)
         self.assertTrue(self.html.startswith('<!doctype html>'))
-        self.assertIn('<h1>Morning <em>brief</em></h1>', self.html)
+        self.assertIn('<h1>Daily <em>brief</em></h1>', self.html)
         self.assertNotIn('Outlook Action Board', self.html.split('<body')[1])
 
     def test_kpi_tiles_link_to_their_sections(self):
@@ -68,7 +68,7 @@ class ChatPage(unittest.TestCase):
         self.assertIn('id="sec-must"', self.html)
 
     def test_a_vip_card_is_counted_in_its_section_tile_note(self):
-        _, html, _, _ = run_chat(board(mode='morning', must=[card(vip=True), card(subject='Late')]))
+        _, html, _, _ = run_chat(board(must=[card(vip=True), card(subject='Late')]))
         self.assertIn('VIP or topic: 1', html)
         self.assertIn('data-vip="1"', html)
         self.assertNotIn('VIP and topic items', html)
@@ -176,7 +176,7 @@ class ChatPage(unittest.TestCase):
 
 class ScriptMarkedVip(unittest.TestCase):
     def test_a_vip_on_the_saved_list_is_tagged_and_counted_without_the_agent_marking_it(self):
-        _, html, _, _ = run_chat(board(mode='morning', vipLine='VIP: dana', must=[card(person='Dana Whitfield (VP)')]))
+        _, html, _, _ = run_chat(board(vipLine='VIP: dana', must=[card(person='Dana Whitfield (VP)')]))
         self.assertIn('data-vip="1"', html)
         self.assertIn('VIP or topic: 1', html)
 
@@ -231,6 +231,33 @@ class UpdatesColumn(unittest.TestCase):
 
 
 class MeetingColour(unittest.TestCase):
+    def test_a_gated_meeting_entry_is_drawn_with_importance_why_todo_threads_and_heads_up(self):
+        entry = ('Budget sync (VIP), Dec 9 10:00 to 10:30\nRevised forecast [demo] | High\nStatus: Forecast expected Friday.\nOpen: Reply to Dana.\n'
+                 'Alert: back to back with Vendor call [demo]\nOn the board: Pricing sheet (Dana Whitfield (VP)), due Dec 8, 2026 (Tue), passed')
+        _, html, _, _ = run_chat(board(meetings=dict(entries=['Standup, 9am\nAlert: nothing to prep, no related mail or open item', entry], unsummarized=[])))
+        self.assertIn('<span class="days late">Prepare first</span>', html)
+        self.assertIn('<span class="days ok">Nothing needed</span>', html)
+        self.assertLess(html.index('Budget sync'), html.index('Standup'))
+        for t in ('Before the meeting', 'Pricing sheet with Dana Whitfield (VP)', 'Related emails', 'strong match', 'Where it stands: Forecast expected Friday.',
+                  'Still open: Reply to Dana.', 'Heads-up: back to back with Vendor call [demo]', 'Why:', 'Before the meeting (1)', 'Related emails (1)', '<details class="more mfold">'):
+            self.assertIn(t, html)
+        for t in ('Alert:', 'On the board:', 'Revised forecast [demo] | High'):
+            self.assertNotIn(t, html)
+
+    def test_items_before_the_meeting_end_with_their_when_in_brackets_and_a_source_link(self):
+        entry = 'Sync, 10am\nOn the board: Q3 numbers (Dana), due Oct 22, 2026 (Thu), passed\nOn the board: Budget (Al Vo), due Oct 25, 2026 (Sun)'
+        _, html, _, _ = run_chat(board(meetings=dict(entries=[entry], unsummarized=[])))
+        self.assertIn('<li>Q3 numbers with Dana (1 day overdue) <a class="src" href="https://outlook.office.com/mail/a"', html)
+        self.assertIn('<li>Budget with Al Vo (due in 2 days)</li>', html)
+
+    def test_meeting_folds_start_closed_and_a_vip_meeting_shows_its_vip_tag(self):
+        entry = 'Budget sync (VIP), Dec 9 10:00 to 10:30\nRevised forecast | High\nStatus: Soon.\nOn the board: Pricing sheet (Dana), due Dec 8, 2026 (Tue), passed'
+        _, html, _, _ = run_chat(board(meetings=dict(entries=[entry], unsummarized=[])))
+        self.assertEqual(html.count('<details class="more mfold"><summary>'), 2)
+        self.assertNotIn('<details class="more mfold" open', html)
+        body = html[html.index('class="crow meetrow"'):]
+        self.assertIn('<span class="days mid">VIP</span>', body.split('</div></div>')[0])
+
     def test_meeting_cards_follow_the_pink_section_colour(self):
         _, html, _, _ = run_chat(board(meetings=dict(entries=['Weekly sync, 10am\n- open point'], unsummarized=[])))
         self.assertIn('<div class="crow meetrow"><span class="badge meet">1</span>', html)
@@ -245,7 +272,7 @@ class MeetingLink(unittest.TestCase):
         self.assertIn('<a class="stretch" href="https://outlook.office.com/mail/t1" target="_blank" rel="noopener noreferrer">Weekly sync</a>', html)
         self.assertEqual(html.count('class="stretch"'), 1)
         self.assertNotIn('Link: https', html)
-        self.assertIn('.meetrow{position:relative}', html)
+        self.assertIn('.meetrow{position:relative;--tc:var(--pink)}', html)
         self.assertIn('.stretch::after{content:"";position:absolute;inset:0}', html)
 
 
@@ -260,17 +287,20 @@ class SectionHeader(unittest.TestCase):
         self.assertNotIn("$('.pill',h)", js)
 
 
-class Highlights(unittest.TestCase):
-    def block(self, text):
-        _, html, _, _ = run_chat(board(highlights=text))
-        return html.split('Highlights')[1].split('</div></div>')[0]
+class Header(unittest.TestCase):
+    def test_no_highlights_and_the_header_is_only_the_date(self):
+        _, html, _, _ = run_chat(board(highlights='Three things matter'))
+        self.assertNotIn('Highlights', html)
+        self.assertNotIn('Three things matter', html)
+        self.assertNotIn('Needs you today', html)
+        self.assertNotIn('Start with the first card', html)
+        self.assertIn('<p class="sub">', html)
 
-    def test_every_point_is_a_bullet_even_a_single_one(self):
-        for text, n in (('One thing matters.', 1), ('Dana needs the deck. Bob needs a quote.', 2),
-                        ('Dana needs the deck. Bob needs a quote. Carol waits.', 3)):
-            b = self.block(text)
-            self.assertEqual(b.count('<li'), n)
-            self.assertNotIn('class="pill', b)
+    def test_the_footer_summary_goes_with_the_left_out_list(self):
+        _, shown, _, _ = run_chat(board(summary='Inbound: 6 emails excluded.'))
+        self.assertIn('Inbound: 6 emails excluded.', shown)
+        _, hidden, _, _ = run_chat(board(summary='Inbound: 6 emails excluded.', hide=['leftOut']))
+        self.assertNotIn('Inbound: 6 emails excluded.', hidden)
 
 
 class LeftOut(unittest.TestCase):
@@ -329,7 +359,7 @@ class EmptyBoard(unittest.TestCase):
             self.assertNotIn(gone, html)
 
     def test_morning_empty_message(self):
-        empty = board(mode='morning', must=[], waiting=[], commitments=dict(mine=[], others=[]), meetings=dict(entries=[], unsummarized=[]))
+        empty = board(must=[], waiting=[], commitments=dict(mine=[], others=[]), meetings=dict(entries=[], unsummarized=[]))
         self.assertIn('Inbox is clear.', run_chat(empty)[1])
 
 
@@ -348,8 +378,6 @@ class Safety(unittest.TestCase):
         self.assertFalse(re.search(r'<link[^>]+href', html))
 
 
-if __name__ == '__main__':
-    unittest.main()
 
 
 class CommitmentRowLayout(unittest.TestCase):
@@ -357,3 +385,22 @@ class CommitmentRowLayout(unittest.TestCase):
         css = open(os.path.join(HERE, '..', 'assets', 'chat.css'), encoding='utf-8').read()
         self.assertIn('.crow{display:flex;flex-wrap:wrap;', css)
         self.assertIn('.crow .main{flex:1 1 240px;min-width:240px}', css)
+
+
+class LeftOutSwitch(unittest.TestCase):
+    ROWS = [{'subject': 'Newsletter', 'from': 'news@x.com', 'code': 'INFO', 'reason': 'newsletter with no ask', 'link': 'https://o.example/news'}]
+
+    def test_chat_shows_left_out_by_default(self):
+        _, html, _, _ = run_chat(board(excluded=self.ROWS))
+        self.assertIn('Left out of this brief', html)
+
+    def test_chat_hides_left_out_when_the_setting_is_no(self):
+        proc, html, summary, after = run_chat(board(excluded=self.ROWS, hide=['leftOut']))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn('Left out of this brief', html)
+        self.assertNotIn('Newsletter', html)
+        self.assertEqual(len(after['excluded']), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

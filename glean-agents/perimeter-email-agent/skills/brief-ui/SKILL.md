@@ -18,7 +18,7 @@ The script makes the HTML. You write only the JSON, once per run. The email and 
 ## Build the email (sub-agent email-brief)
 
 1. Write the board as one JSON object to a file, for example board.json. The keys are in references/data_schema.md.
-2. Run: python3 scripts/render.py board.json brief.html --mode email. It writes brief.html and prints one summary line: mode, cards, sections, commitment_rows, meeting_cards and bytes. On a structural error it prints "error: PATH: MESSAGE" and exits with code 2.
+2. Run: python3 scripts/render.py board.json brief.html --mode email. It writes brief.html and prints one summary line: cards, sections, commitment_rows, meeting_cards and bytes. On a structural error it prints "error: PATH: MESSAGE" and exits with code 2.
 3. Compare the summary with the JSON: cards equals the cards of must, waitingYou, waiting and review together, and sections gives the same number per section.
 4. Use the content of brief.html unchanged as the email body, with is_html true.
 
@@ -48,7 +48,7 @@ When the run listed the Drafts folder (Step 8E), the script finds each draft its
 - When the gate of the skill triage-board refused the board, board.json says gate refused and the script draws and mails nothing. Fix the rows the gate named and run the gate again.
 - The script sorts the cards of each section by the earliest due date, no due date last, and on the same date VIP or topic cards first. Waiting on others puts the longest wait first.
 - Escaping is done by the script. Put plain text values in the JSON. A missing value is written as "not given" by the script, never by you: when you do not have a value, omit the key or leave it empty, never write the literal text "not given" yourself. Never put a secret in a value.
-- There is no weekly board. MODE is morning or end-of-day. The script writes the KPI tiles (one per section shown) and the title (Morning brief or End-of-day brief) itself, never write them.
+- There is one board, with every section the SHOW_ settings leave on. The script writes the KPI tiles (one per section shown) and the title (Daily brief) itself, never write them. When SHOW_LEFT_OUT is no, put leftOut in hide. The script then drops the list and the summary line from both pages.
 - The chat buttons only send the chat message Ignore N, Ignore N,N,N, Undo N or Redo N: note. The command itself is handled by the skill ignore-actions, never by this skill.
 - Never use an em dash or a semicolon in any text.
 

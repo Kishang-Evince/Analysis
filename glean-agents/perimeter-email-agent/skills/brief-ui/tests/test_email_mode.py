@@ -18,7 +18,7 @@ def card(**over):
 
 
 def board(**over):
-    base = dict(mode='morning', asOf='Oct 23, 2026',
+    base = dict(asOf='Oct 23, 2026',
                 must=[card(link='https://outlook.office.com/mail/a'), card(person='Al Vo', subject='Budget')],
                 waitingYou=[], review=[card(person='Jo Kim', subject='Audit')],
                 waiting=[dict(recipients='Bob Singh', subject='Quote', daysWaiting=9, asked='Send it.', sent='Oct 14', staleness='Overdue', followUp='Nudge.')],
@@ -53,9 +53,11 @@ class EmailPage(unittest.TestCase):
             self.assertNotIn(css, self.html)
 
     def test_title_is_the_brief_type(self):
-        self.assertIn('>Morning <span', self.html)
+        self.assertIn('>Daily <span', self.html)
         self.assertIn('>brief</span></h1>', self.html)
-        self.assertIn('<title>Email Brief: Morning, Oct 23, 2026</title>', self.html)
+        self.assertIn('<title>Daily brief, Oct 23, 2026</title>', self.html)
+        self.assertNotIn('Morning', self.html.split('<body')[1])
+        self.assertNotIn('End-of-day', self.html)
 
     def test_kpi_tiles_are_static_and_correct(self):
         for label, value in (('Must do today', 2), ('Waiting on your response', 0), ('Waiting on others', 1), ('Review quickly', 1), ('Commitments', 1), ('Meeting prep', 1)):
@@ -78,15 +80,14 @@ class EmailPage(unittest.TestCase):
     def test_card_number_is_a_square_with_a_10px_radius(self):
         self.assertIn('border:2px solid #B3261E;border-radius:10px;background:#FFE7DE;color:#B3261E;font-size:14px', self.html)
 
-    def test_vip_and_topic_pills_on_a_card_follow_the_section_colour_and_the_header_vip_tags_stay_yellow_but_highlights_are_not_tags(self):
+    def test_vip_and_topic_pills_on_a_card_follow_the_section_colour_and_the_header_vip_tags_stay_yellow_but_highlights_are_not_drawn(self):
         pill = 'font-size:11px;line-height:16px;font-weight:bold;padding:2px 10px;border-radius:99px;margin:0 6px 4px 0">'
         _, html, _ = run_email(board(vipLine='VIP: carol | TOPIC: renewal', highlights='Three things matter', must=[card(subject='Renewal terms')],
                                      waitingYou=[card(subject='Reply')]))
         self.assertIn(f'background:#FFE7DE;color:#B3261E;{pill}VIP</span>', html)
         self.assertIn(f'background:#FFE7DE;color:#B3261E;{pill}Topic: renewal</span>', html)
         self.assertIn(f'background:#FFEFB4;color:#84440B;{pill}VIP: carol</span>', html)
-        self.assertNotIn(f'{pill}Three things matter</span>', html)
-        self.assertIn('>Three things matter</li>', html)
+        self.assertNotIn('Three things matter', html)
 
     def test_section_header_reads_count_then_title(self):
         self.assertIn('>2 &middot; Must do today</span>', self.html)
@@ -108,6 +109,28 @@ class EmailPage(unittest.TestCase):
         self.assertIn('href="https://outlook.office.com/mail/t1"', html)
         self.assertEqual(html.count('>Outlook &#8599;</a>'), 1 + 1)
         self.assertNotIn('Link: https', html)
+
+    def test_a_gated_meeting_entry_is_drawn_with_importance_why_todo_threads_and_heads_up(self):
+        entry = ('Budget sync (VIP), Dec 9 10:00 to 10:30\nRevised forecast [demo] | High\nStatus: Forecast expected Friday.\nOpen: Reply to Dana.\n'
+                 'Alert: back to back with Vendor call [demo]\nOn the board: Pricing sheet (Dana Whitfield (VP)), due Dec 8, 2026 (Tue), passed')
+        _, html, _ = run_email(board(meetings=dict(entries=['Standup, 9am\nAlert: nothing to prep, no related mail or open item', entry], unsummarized=[])))
+        for t in ('Prepare first', 'Nothing needed', 'Before the meeting', 'Pricing sheet with Dana Whitfield (VP)', 'Related emails', 'strong match',
+                  'Where it stands: Forecast expected Friday.', 'Still open: Reply to Dana.', 'Heads-up: back to back with Vendor call [demo]', 'Why:', 'Before the meeting (1)', 'Related emails (1)'):
+            self.assertIn(t, html)
+        for t in ('Alert:', 'On the board:'):
+            self.assertNotIn(t, html)
+        self.assertLess(html.index('Budget sync'), html.index('Standup'))
+
+    def test_the_emailed_items_before_the_meeting_have_their_when_in_brackets_and_a_source_link(self):
+        entry = 'Sync, 10am\nOn the board: Q3 numbers (Dana), due Oct 22, 2026 (Thu), passed'
+        _, html, _ = run_email(board(meetings=dict(entries=[entry], unsummarized=[])))
+        self.assertIn('Q3 numbers with Dana (1 day overdue) <a href="https://outlook.office.com/mail/a"', html)
+        self.assertIn('Source &#8599;</a>', html)
+
+    def test_the_emailed_meeting_card_has_no_fold_because_mail_cannot_run_one(self):
+        _, html, _ = run_email(board(meetings=dict(entries=['Sync, 10am\nRevised forecast | High\nStatus: Soon.'], unsummarized=[])))
+        self.assertNotIn('<details', html)
+        self.assertIn('Related emails (1)', html)
 
     def test_the_updates_label_column_keeps_each_label_on_one_line(self):
         self.assertIn('<td width="118" valign="top" style="padding:2px 8px 2px 0;font-size:12.5px;color:#727272;white-space:nowrap">', self.html)
@@ -183,50 +206,31 @@ class EmailPage(unittest.TestCase):
         self.assertEqual(self.summary['kpis'][0], {'label': 'Must do today', 'value': 2})
 
 
-class EndOfDayOnly(unittest.TestCase):
-    def test_end_of_day_shows_only_overdue_must_and_waiting_sections(self):
-        proc, html, summary = run_email(board(mode='end-of-day', waitingYou=[card(person='Ed Ma', subject='Later ask')]))
+class LeftOutSwitch(unittest.TestCase):
+    ROWS = [{'subject': 'Newsletter', 'from': 'news@x.com', 'code': 'INFO', 'reason': 'newsletter with no ask', 'link': 'https://o.example/news'}]
+
+    def test_left_out_shows_by_default(self):
+        _, html, summary = run_email(board(excluded=self.ROWS))
+        self.assertIn('Left out of this brief', html)
+        self.assertIn('Newsletter', html)
+        self.assertEqual(summary['excluded'], 1)
+
+    def test_left_out_is_not_drawn_when_the_setting_is_no_but_the_rows_stay_counted(self):
+        proc, html, summary = run_email(board(excluded=self.ROWS, hide=['leftOut']))
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        for t in ('Must do overdue', 'Overdue sent asks', 'Quote'):
-            self.assertIn(t, html)
-        for t in ('Must do today', 'Waiting on your response', 'Review quickly', 'Commitments', 'Meeting prep', 'Ship the deck', 'Weekly sync', 'Later ask', 'Audit'):
-            self.assertNotIn(t, html)
-        self.assertEqual((summary['commitment_rows'], summary['meeting_cards']), (0, 0))
-        self.assertEqual(summary['sections'], {'must': 2, 'waitingYou': 0, 'waiting': 1, 'review': 0})
-        self.assertIn('>End-of-day <span', html)
-        self.assertEqual([k['label'] for k in summary['kpis']], ['Must do overdue', 'Overdue sent asks'])
+        self.assertNotIn('Left out of this brief', html)
+        self.assertNotIn('Newsletter', html)
+        self.assertEqual(summary['excluded'], 1)
+        self.assertIn('Must do today', html)
 
-    def test_a_row_left_for_later_reads_not_overdue_in_end_of_day(self):
-        row = dict(subject='Contrato', code='LATER', reason='due later')
-        _, html, _ = run_email(board(mode='end-of-day', excluded=[row]))
-        self.assertIn('Not overdue', html)
-        self.assertNotIn('Hidden by setting', html)
-        _, html, _ = run_email(board(excluded=[row]))
-        self.assertIn('Hidden by setting', html)
-
-    def test_end_of_day_drops_cards_due_today_and_recent_sent_asks_into_left_out(self):
-        b = board(mode='end-of-day', must=[card(subject='Late one'), card(subject='Today one', due='Oct 23, 2026 (Fri)')],
-                  waiting=[dict(recipients='Bob Singh', subject='Old ask', daysWaiting=9, asked='Send it.', sent='Oct 14', staleness='Overdue', followUp='Nudge.'),
-                           dict(recipients='Al Vo', subject='New ask', daysWaiting=1, asked='Send it.', sent='Oct 22', staleness='Recent', followUp='Not yet.')])
-        proc, html, summary = run_email(b)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(summary['sections'], {'must': 1, 'waitingYou': 0, 'waiting': 1, 'review': 0})
-        body, left = html.split('Left out of this brief', 1) if 'Left out of this brief' in html else html.split('LEFT OUT', 1)
-        self.assertIn('Late one', body)
-        self.assertIn('Old ask', body)
-        for t in ('Today one', 'New ask'):
-            self.assertNotIn(t, body)
-            self.assertIn(t, left)
-        self.assertIn('Not overdue', left)
-
-    def test_an_empty_end_of_day_board_says_all_clear(self):
-        proc, html, _ = run_email(board(mode='end-of-day', must=[], waiting=[]))
-        self.assertIn('All clear for the rest of today.', html)
+    def test_leftout_in_hide_does_not_hide_a_section_or_a_tile(self):
+        _, html, summary = run_email(board(hide=['leftOut']))
+        self.assertEqual([k['label'] for k in summary['kpis']], ['Must do today', 'Waiting on your response', 'Waiting on others', 'Review quickly', 'Commitments', 'Meeting prep'])
 
 
 class HiddenSections(unittest.TestCase):
     def test_hide_drops_the_named_sections_whatever_the_board_holds(self):
-        proc, html, summary = run_email(board(mode='morning', hide=['commitments', 'review']))
+        proc, html, summary = run_email(board(hide=['commitments', 'review']))
         self.assertEqual(proc.returncode, 0, proc.stderr)
         body, left = html.split('Left out of this brief', 1)
         for t in ('Review quickly', 'Commitments', 'Ship the deck', 'Audit'):
@@ -238,7 +242,7 @@ class HiddenSections(unittest.TestCase):
         self.assertIn('section hidden by a SHOW_ setting', html.split('Left out of this brief', 1)[1])
 
     def test_an_unknown_hide_entry_is_ignored(self):
-        proc, html, _ = run_email(board(mode='morning', hide=['must', 'nonsense']))
+        proc, html, _ = run_email(board(hide=['must', 'nonsense']))
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn('Must do today', html)
 
@@ -247,7 +251,7 @@ class AnsweredRequests(unittest.TestCase):
     def test_a_sent_request_with_nobody_left_waiting_moves_to_left_out(self):
         done = dict(recipients='Alice Morgan', subject='Delivery confirmation request', daysWaiting=0, asked='Confirm the date.', sent='Dec 3',
                     staleness='Recent', followUp='Not yet.', responses='Replied: Alice Morgan. Waiting: none.')
-        proc, html, summary = run_email(board(mode='morning', waiting=[done] + board()['waiting']))
+        proc, html, summary = run_email(board(waiting=[done] + board()['waiting']))
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(summary['sections']['waiting'], 1)
         body, left = html.split('Left out of this brief', 1)
@@ -258,7 +262,7 @@ class AnsweredRequests(unittest.TestCase):
 class WaitingSubjects(unittest.TestCase):
     def test_a_waiting_card_subject_drops_re_and_fwd(self):
         w = dict(recipients='Bob Singh', subject='Re: RE: Quote', daysWaiting=9, asked='Send it.', sent='Oct 14', staleness='Overdue', followUp='Nudge.')
-        proc, html, _ = run_email(board(mode='morning', waiting=[w]))
+        proc, html, _ = run_email(board(waiting=[w]))
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn('Re: RE: Quote', html)
         self.assertIn('>Quote<', html)
@@ -266,7 +270,7 @@ class WaitingSubjects(unittest.TestCase):
 
 class CountLine(unittest.TestCase):
     def test_the_count_line_never_calls_held_back_mail_noise(self):
-        _, html, _ = run_email(board(mode='morning', summary='Inbound: 70 emails excluded (0 already replied to, 70 noise). Outbound: 10 sent emails excluded (informational, no ask).'))
+        _, html, _ = run_email(board(summary='Inbound: 70 emails excluded (0 already replied to, 70 noise). Outbound: 10 sent emails excluded (informational, no ask).'))
         self.assertNotIn('noise', html)
         self.assertIn('70 with no ask or left for later', html)
 
@@ -289,28 +293,29 @@ class LeftOut(unittest.TestCase):
 
 
 class Variants(unittest.TestCase):
-    def test_morning_title_and_tiles(self):
-        _, html, _ = run_email(board(mode='morning'))
-        self.assertIn('>Morning <span', html)
+    def test_daily_title_and_tiles(self):
+        _, html, _ = run_email(board())
+        self.assertIn('>Daily <span', html)
         self.assertIn('>brief</span></h1>', html)
         for label in ('Must do today', 'Waiting on your response', 'Waiting on others', 'Review quickly', 'Commitments', 'Meeting prep'):
             self.assertIn(label, html)
         self.assertNotIn('VIP and topic items', html)
         self.assertNotIn('Open items', html)
 
-    def test_highlights_and_vip_pills_only_when_given(self):
+    def test_vip_pills_only_when_given_and_no_highlights_or_counts_sentence(self):
         _, html, _ = run_email(board(highlights='Three things matter', vipLine='VIP: dana | VIP: alice'))
-        self.assertIn('Three things matter', html)
         self.assertIn('VIP: dana', html)
         self.assertIn('VIP: alice', html)
-        _, plain, _ = run_email(board())
-        self.assertNotIn('Highlights', plain)
+        self.assertNotIn('Highlights', html)
+        self.assertNotIn('Three things matter', html)
+        self.assertNotIn('Needs you today', html)
+        self.assertNotIn('Start with the first card', html)
 
-    def test_every_highlight_point_is_a_bullet_even_a_single_one(self):
-        for text, n in (('One thing matters.', 1), ('Dana needs the deck. Bob needs a quote.', 2),
-                        ('Dana needs the deck. Bob needs a quote. Carol waits.', 3)):
-            _, html, _ = run_email(board(highlights=text))
-            self.assertEqual(html.split('Highlights')[1].split('</table>')[0].count('<li'), n)
+    def test_the_footer_summary_goes_with_the_left_out_list(self):
+        _, shown, _ = run_email(board(summary='Inbound: 6 emails excluded.'))
+        self.assertIn('Inbound: 6 emails excluded.', shown)
+        _, hidden, _ = run_email(board(summary='Inbound: 6 emails excluded.', hide=['leftOut']))
+        self.assertNotIn('Inbound: 6 emails excluded.', hidden)
 
     def test_empty_board_has_message_and_no_tiles_or_button(self):
         empty = board(must=[], review=[], waiting=[], commitments=dict(mine=[], others=[]), meetings=dict(entries=[], unsummarized=[]))
@@ -320,10 +325,13 @@ class Variants(unittest.TestCase):
         for gone in ('Must do overdue', '>Glean Agent'):
             self.assertNotIn(gone, html)
 
-    def test_weekly_is_rejected(self):
-        proc, html, _ = run_email(board(mode='weekly'))
-        self.assertEqual(proc.returncode, 2)
-        self.assertIn('mode', proc.stderr)
+    def test_an_old_mode_key_changes_nothing(self):
+        for mode in ('morning', 'end-of-day', 'weekly'):
+            proc, html, summary = run_email(board(mode=mode))
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn('>Daily <span', html)
+            self.assertIn('Must do today', html)
+            self.assertNotIn('mode', summary)
 
     def test_hostile_values_are_escaped(self):
         _, html, _ = run_email(board(must=[card(subject='<b>x</b>', link='https://x" onmouseover="evil()')]))

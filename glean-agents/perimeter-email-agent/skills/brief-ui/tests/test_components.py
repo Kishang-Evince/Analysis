@@ -27,7 +27,7 @@ def kv(tiles):
 
 
 class Kpis(unittest.TestCase):
-    MORNING = {'mode': 'morning', 'asOf': 'Oct 23, 2026'}
+    MORNING = {'asOf': 'Oct 23, 2026'}
 
     def test_one_tile_per_section_in_board_order_each_jumping_to_its_section(self):
         l = lists(must=[card(vip=True), card(topic='renewal')], waitingYou=[card(vip=True)], waiting=[dict(daysWaiting='4', vip=True)], review=[card()])
@@ -51,11 +51,6 @@ class Kpis(unittest.TestCase):
     def test_a_hidden_section_has_no_tile_and_meeting_prep_needs_the_calendar(self):
         tiles = co.kpis(dict(self.MORNING, hide=['waiting', 'commitments']), lists(), [{'headline': 'a', 'sentence': 'b'}], None)
         self.assertEqual([t['label'] for t in tiles], ['Must do today', 'Waiting on your response', 'Review quickly'])
-
-    def test_end_of_day_has_its_two_sections_only(self):
-        l = lists(must=[card(), card(due='Oct 20, 2026 (Tue), passed')], waiting=[dict(daysWaiting='3'), dict(daysWaiting='9')])
-        tiles = co.kpis({'mode': 'end-of-day', 'asOf': 'Oct 23, 2026'}, l, [{'headline': 'a', 'sentence': 'b'}], [])
-        self.assertEqual([(t['label'], t['value']) for t in tiles], [('Must do overdue', 2), ('Overdue sent asks', 2)])
 
     def test_empty_board_is_all_zero(self):
         self.assertEqual({t['value'] for t in co.kpis(self.MORNING, lists())}, {0})
@@ -106,6 +101,60 @@ class Views(unittest.TestCase):
         self.assertEqual((m[0]['link'], m[0]['notes']), ('https://outlook.office.com/mail/t1', ['open point']))
         self.assertEqual((m[1]['link'], m[1]['notes']), ('', []))
         self.assertEqual(m[2]['link'], '')
+
+    PREP = ('Budget sync (VIP), Dec 9 10:00 to 10:30\n'
+            'Revised forecast [demo] | High\n'
+            'Status: Forecast expected Friday.\n'
+            'Open: Reply to Dana.\n'
+            'Alert: back to back with Vendor call [demo]\n'
+            'On the board: Pricing sheet (Dana Whitfield (VP)), due Dec 8, 2026 (Tue), passed\n'
+            'Your promise: Send the forecast, due Dec 11, 2026 (Fri)\n'
+            'Link: https://outlook.office.com/mail/t1')
+
+    def test_meeting_prep_entry_is_split_into_why_todo_threads_and_heads_up(self):
+        v = co.meeting_views({'entries': [self.PREP], 'unsummarized': []}, 'Dec 9, 2026')[0]
+        self.assertEqual((v['title'], v['time'], v['tags'], v['link']), ('Budget sync', 'Dec 9 10:00 to 10:30', ['VIP'], 'https://outlook.office.com/mail/t1'))
+        self.assertEqual((v['level'], v['level_label']), ('first', 'Prepare first'))
+        self.assertEqual(v['why'], 'Pricing sheet is 1 day overdue. A VIP is attending.')
+        self.assertEqual(v['threads'], [{'subject': 'Revised forecast [demo]', 'match': 'strong match', 'level': 'high', 'status': 'Forecast expected Friday.', 'open': 'Reply to Dana.'}])
+        self.assertEqual([(x['text'], x['badge']) for x in v['todo']], [('Pricing sheet with Dana Whitfield (VP)', '1 day overdue'), ('You promised: Send the forecast', 'Due in 2 days')])
+        self.assertEqual((v['alerts'], v['notes']), (['back to back with Vendor call [demo]'], []))
+
+    def test_importance_is_rated_from_facts_and_meetings_are_sorted_by_it(self):
+        entries = ['Standup, 9am\nAlert: nothing to prep, no related mail or open item',
+                   'Review, 11am\nAlert: back to back with Standup',
+                   self.PREP]
+        v = co.meeting_views({'entries': entries, 'unsummarized': ['Retro, 4pm\nAlert: overlaps Review (11:00 to 12:00)']}, 'Dec 9, 2026')
+        self.assertEqual([(x['title'], x['level'], x['rank']) for x in v], [('Budget sync', 'first', 1), ('Review', 'look', 2), ('Standup', 'none', 3), ('Retro', 'none', 4)])
+        self.assertEqual((v[2]['why'], v[2]['alerts']), ('', []))
+        self.assertEqual((v[3]['pending'], v[3]['level_label']), (True, ''))
+
+    def test_a_due_today_card_makes_the_meeting_prepare_first_and_a_vip_alone_only_a_look(self):
+        today = co.meeting_views({'entries': ['Sync, 10am\nOn the board: Q3 deck (Ravi), due Dec 9, 2026 (Wed)'], 'unsummarized': []}, 'Dec 9, 2026')[0]
+        self.assertEqual((today['level'], today['why']), ('first', 'Q3 deck is due today.'))
+        vip = co.meeting_views({'entries': ['Sync (VIP), 10am'], 'unsummarized': []}, 'Dec 9, 2026')[0]
+        self.assertEqual((vip['title'], vip['level'], vip['why'], vip['tags']), ('Sync', 'look', 'A VIP is attending.', ['VIP']))
+
+    def test_each_item_before_the_meeting_has_its_when_in_words_and_its_source_link(self):
+        entry = 'Sync, 10am\nOn the board: Q3 deck (Ravi), due Dec 8, 2026 (Tue), passed\nOn the board: Plan (Eve), due Dec 11, 2026 (Fri)\nYour promise: Send the forecast, due Dec 11, 2026 (Fri)'
+        links = {'q3 deck': 'https://outlook.office.com/mail/q', 'send the forecast': 'https://outlook.office.com/mail/f'}
+        v = co.meeting_views({'entries': [entry], 'unsummarized': []}, 'Dec 9, 2026', links)[0]
+        self.assertEqual([(x['text'], x['when'], x['link']) for x in v['todo']], [
+            ('Q3 deck with Ravi', '1 day overdue', 'https://outlook.office.com/mail/q'), ('Plan with Eve', 'due in 2 days', ''),
+            ('You promised: Send the forecast', 'due in 2 days', 'https://outlook.office.com/mail/f')])
+
+    def test_a_saved_topic_in_the_meeting_shows_as_a_topic_tag_and_a_vip_pipe_heading_is_read(self):
+        v = co.meeting_views({'entries': ['VIP | Pricing sheet review | Dec 9\n10:00 to 10:30\nBudget numbers | High\nStatus: Soon.'], 'unsummarized': []}, 'Dec 9, 2026', None, ['pricing sheet', 'renewal'])[0]
+        self.assertEqual((v['title'], v['tags']), ('Pricing sheet review | Dec 9', ['VIP', 'Topic: pricing sheet']))
+
+    def test_a_clash_reads_as_a_sentence_in_the_why_line(self):
+        v = co.meeting_views({'entries': ['Review, 11am\nAlert: back to back with Standup', 'Retro, 4pm\nAlert: overlaps Review (11:00 to 12:00)'], 'unsummarized': []})
+        self.assertEqual([x['why'] for x in v], ['It is back to back with Standup.', 'It overlaps Review (11:00 to 12:00).'])
+
+    def test_thread_levels_read_in_plain_words_and_no_mail_line_is_dropped(self):
+        v = co.meeting_views({'entries': ['Sync, 10am\nHigh: Licence quote\nQuote requested for 20 licences.\nSupplier terms, Medium confidence\nNo related email found'], 'unsummarized': []})[0]
+        self.assertEqual([(t['subject'], t['match'], t['status']) for t in v['threads']], [('Licence quote', 'strong match', 'Quote requested for 20 licences.'), ('Supplier terms', 'possible match', '')])
+        self.assertEqual(v['notes'], [])
 
     def test_how_sure_we_are_shows_only_when_confidence_is_not_high(self):
         keys = lambda c: [k for k, _ in co.inbound_view(c, 'Oct 23, 2026')['line']]
@@ -211,12 +260,6 @@ class Views(unittest.TestCase):
         self.assertEqual(co.vip_pills('VIP: dana | VIP: alice'), ['VIP: dana', 'VIP: alice'])
         self.assertEqual(co.vip_pills(''), [])
 
-    def test_highlight_points_split_on_sentences(self):
-        self.assertEqual(co.highlight_points('VIP: Dana Whitfield, 2 items. Topic renewal: 1 item.'),
-                          ['VIP: Dana Whitfield, 2 items', 'Topic renewal: 1 item'])
-        self.assertEqual(co.highlight_points(''), [])
-        self.assertEqual(co.highlight_points('One highlight only.'), ['One highlight only'])
-
     def test_vip_pills_split_without_bar_separators(self):
         # the agent sometimes writes the entries run together with no " | " between them
         self.assertEqual(co.vip_pills('VIP: dana VIP: alice TOPIC: pricing sheet TOPIC: Expense'),
@@ -260,9 +303,9 @@ class Helpers(unittest.TestCase):
         d = datetime.date.today()
         self.assertEqual(co.today_str(), f'{d.strftime("%b")} {d.day}, {d.year}')
 
-    def test_check_rejects_weekly(self):
-        with self.assertRaises(co.StructuralError):
-            co.check({'mode': 'weekly'})
+    def test_check_needs_no_mode(self):
+        co.check({})
+        co.check({'mode': 'end-of-day'})
 
     def test_escape_and_not_given(self):
         self.assertEqual(co.esc('<a & "b">'), '&lt;a &amp; &quot;b&quot;&gt;')

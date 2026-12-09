@@ -17,7 +17,7 @@ Short version: one workbook in the user's OneDrive, four sub-agents for the styl
 
 ## 2. The workbook
 
-Name: `Glean Personal Agent Data.xlsx` in the user's own OneDrive. Sheet: `Sheet0`. notes-keeper creates it on the first VIP or topic save, style-profiler creates it on the first run when it is missing. Do not create it by hand.
+Name: `DO NOT DELETE Glean Personal Agent Data.xlsx` in the user's own OneDrive (a workbook made before 9 Dec 2026 under the old name `Glean Personal Agent Data.xlsx` is copied once to the new name by notes-keeper or style-profiler, whichever runs first. The old file is never changed or deleted, it is just not used again, and the user can delete it). Sheet: `Sheet0`. notes-keeper creates it on the first VIP or topic save, style-profiler creates it on the first run when it is missing. Do not create it by hand.
 
 | Cells | Holds |
 |---|---|

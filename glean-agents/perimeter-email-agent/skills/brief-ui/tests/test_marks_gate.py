@@ -23,7 +23,7 @@ def card(**over):
 
 
 def board(**over):
-    base = dict(mode='morning', asOf='Oct 23, 2026', must=[card()], waitingYou=[], waiting=[], review=[],
+    base = dict(asOf='Oct 23, 2026', must=[card()], waitingYou=[], waiting=[], review=[],
                 commitments=dict(mine=[], others=[]), meetings=dict(entries=[], unsummarized=[]), notes=[], summary='ok',
                 ignored=[], hidden=0)
     base.update(over)
@@ -158,17 +158,16 @@ class LinkBackfill(unittest.TestCase):
 
 
 class HeaderExtras(unittest.TestCase):
-    def test_email_shows_highlights_only_when_given(self):
+    def test_email_never_shows_highlights(self):
         _, html, _, _ = run(board(highlights='Three things matter today'), mode='email')
-        self.assertIn('Three things matter today', html)
-        _, plain, _, _ = run(board(), mode='email')
-        self.assertNotIn('Highlights', plain)
+        self.assertNotIn('Three things matter today', html)
+        self.assertNotIn('Highlights', html)
 
-    def test_chat_shows_vip_line_highlights_and_open_email_link(self):
+    def test_chat_shows_vip_line_and_open_email_link_but_no_highlights(self):
         _, html, _, _ = run(board(highlights='Three things matter today', vipLine='VIPs: Dana',
                                   must=[card(link='https://outlook.office.com/mail/x')]))
         self.assertIn('VIPs: Dana', html)
-        self.assertIn('Three things matter today', html)
+        self.assertNotIn('Three things matter today', html)
         self.assertIn('href="https://outlook.office.com/mail/x"', html)
         self.assertIn('rel="noopener noreferrer"', html)
 

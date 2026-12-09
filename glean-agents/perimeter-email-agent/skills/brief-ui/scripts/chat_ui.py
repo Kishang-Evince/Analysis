@@ -106,13 +106,26 @@ def commit_html(rows):
 
 
 def meeting_html(ms):
+    """One card per meeting: title and time, an importance pill, then Why with the reason. Before the meeting and Related emails fold open like Review draft, closed
+    at first and with a count. The heads-up lines and any left-over notes stay in view."""
     out = []
+    src = lambda x: f' <a class="src" href="{E(x["link"])}" target="_blank" rel="noopener noreferrer">Source &#8599;</a>' if x['link'] else ''
+    fold = lambda label, n, inner: f'<details class="more mfold"><summary>{label} ({n})</summary>{inner}</details>'
     for m in ms:
+        tagp = ''.join(f' <span class="days mid">{E(x)}</span>' for x in m['tags'])
+        why = f'<p class="why"><span class="wl">Why:</span> {co.esc(m["why"])}</p>' if m['why'] else ''
+        todo = fold('Before the meeting', len(m['todo']), '<ul class="prep">' + ''.join(
+            f'<li>{co.esc(x["text"])} ({E(x["when"])}){src(x)}</li>' for x in m['todo']) + '</ul>') if m['todo'] else ''
+        threads = fold('Related emails', len(m['threads']), ''.join(
+            f'<div class="thr"><b>{co.esc(t["subject"])}</b> <span class="mt">{E(t["match"])}</span>'
+            + (f'<div class="meta">Where it stands: {co.esc(t["status"])}</div>' if t['status'] else '')
+            + (f'<div class="meta">Still open: {co.esc(t["open"])}</div>' if t['open'] else '') + '</div>' for t in m['threads'])) if m['threads'] else ''
+        heads = ''.join(f'<div class="heads">Heads-up: {co.esc(x)}</div>' for x in m['alerts'])
         notes = ('<ul class="prep">' + ''.join(f'<li>{E(x)}</li>' for x in m['notes']) + '</ul>') if m['notes'] else ''
-        flagp = '<div class="st"><span class="days ok">Not summarized</span></div>' if m['pending'] else ''
+        flagp = '<span class="days ok">Not summarized</span>' if m['pending'] else f'<span class="days {m["level_tone"]}">{E(m["level_label"])}</span>'
         title = (f'<a class="stretch" href="{E(m["link"])}" target="_blank" rel="noopener noreferrer">{co.esc(m["title"])}</a>' if m['link'] else co.esc(m['title']))
-        out.append(f'<div class="crow meetrow"><span class="badge meet">{m["rank"]}</span><div class="main"><b>{title}</b>'
-                   f'<div class="meta">{E(m["time"])}</div>{notes}</div>{flagp}</div>')
+        out.append(f'<div class="crow meetrow"><span class="badge meet">{m["rank"]}</span><div class="main"><b>{title}</b>{tagp}'
+                   f'<div class="meta">{E(m["time"])}</div>{why}{todo}{threads}{heads}{notes}</div><div class="st">{flagp}</div></div>')
     return ''.join(out)
 
 
@@ -155,9 +168,9 @@ def drafts_bar(sections):
 
 
 def page(c):
-    """c keys: mode, as_of, headline, vip, highlights, kpis, sections [(key, title, tone, [(n, view)])], commit, meet, notes, hidden, summary,
+    """c keys: mode, as_of, vip, kpis, sections [(key, title, tone, [(n, view)])], commit, meet, notes, hidden, summary,
     ignored, empty, empty_text."""
-    mode = co.MODE_LABELS[c['mode']]
+    mode = co.TITLE
     body = []
     if c['empty']:
         body.append(f'<div class="crow"><div class="main"><b>{E(c["empty_text"])}</b></div></div>')
@@ -177,14 +190,11 @@ def page(c):
         + ('<div class="fbrow bulk"><input id="fb-all" class="note" type="text" maxlength="300" placeholder="Feedback for every ticked draft, for example: more formal">'
            '<button class="btn" type="button" id="redo-go" disabled>Re-write selected</button></div>' if c['drafts_on'] else '')
         + '<span class="hint">' + ('Tick cards to ignore them, or write one note to re-write all their drafts.' if c['drafts_on'] else 'Tick the cards you do not need, then press Ignore selected.') + '</span></div>')
-    pts = co.highlight_points(c['highlights'])
-    hl_body = f'<ul class="hl">{"".join(f"<li>{E(p)}</li>" for p in pts)}</ul>'
-    hl = f'<div class="crow"><div class="main"><span class="lab">Highlights</span>{hl_body}</div></div>' if co.has(c['highlights']) else ''
     notes = ''.join(f'<p class="line">{co.esc(x)}</p>' for x in c['notes']) + (f'<p class="line">Ignored items hidden: {c["hidden"]}</p>' if c['hidden'] else '')
     foot = f'<div class="foot">{notes}{E(c["summary"])}</div>' if (notes or co.has(c['summary'])) else ''
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{E(mode)} brief, {E(c["as_of"])}</title><style>{asset("chat.css")}</style></head><body><div class="wrap">'
-            f'<header class="hero"><div><h1>{E(mode)} <em>brief</em></h1><p class="sub">{E(c["as_of"])}. {E(c["headline"])}</p>'
-            f'<div class="vips">{vips}</div></div>{live}</header>{hl}{"" if c["empty"] else kpi_html(c["kpis"])}{drafts_bar(c["sections"]) if c["drafts_on"] else ""}{toolbar}'
-            f'{"".join(body)}{left_out_html(c["excluded"])}{ignored_html(c["ignored"])}{foot}'
+            f'<header class="hero"><div><h1>{E(mode)} <em>brief</em></h1><p class="sub">{E(c["as_of"])}</p>'
+            f'<div class="vips">{vips}</div></div>{live}</header>{"" if c["empty"] else kpi_html(c["kpis"])}{drafts_bar(c["sections"]) if c["drafts_on"] else ""}{toolbar}'
+            f'{"".join(body)}{left_out_html(c["excluded"]) if c["show_left_out"] else ""}{ignored_html(c["ignored"])}{foot}'
             f'<p id="nobridge" class="line" hidden>{NO_BRIDGE}</p></div><script>{asset("chat.js")}</script></body></html>')

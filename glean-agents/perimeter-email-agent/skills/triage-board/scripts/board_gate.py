@@ -201,7 +201,7 @@ NOPROMISE_NOTE = (' (a promise that waits on a time or event is still a promise:
 
 def nopromise_ok(reason):
     return code_of(reason) != 'NOPROMISE' or not WAIT_EXCUSE.search(str(reason).partition(':')[2])
-LATER_NOTE = ' (LATER is only for a board that hides sections on purpose: end-of-day, a FOCUS other than full board, or a SHOW_ setting of no. Set partial to true in board.json then)'
+LATER_NOTE = ' (LATER is only for a board that hides sections on purpose: a FOCUS other than full board, or a SHOW_ setting of no. Set partial to true in board.json then)'
 ASK_WORDS = {'request', 'requests', 'requested', 'ask', 'asks', 'asked', 'asking'}
 NEGATORS = {'no', 'not', 'without', 'nothing', 'any', 'never'}
 REQUEST_NOTE = ' (this reason names a request or an ask, so the row needs a card)'
@@ -231,8 +231,8 @@ def code_of(reason):
 
 
 def is_scoped(board):
-    """True when the board leaves sections out on purpose (end-of-day mode, or partial set to true in board.json)."""
-    return board.get('mode') == 'end-of-day' or board.get('partial') is True
+    """True when the board leaves sections out on purpose (partial set to true in board.json)."""
+    return board.get('partial') is True
 
 
 def code_problem(row, reason, scoped=False):
@@ -395,9 +395,9 @@ def day_of(value):
 
 
 def due_now_gaps(board):
-    """[('card', subject and note)] for every Waiting on your response card that is due today or overdue in morning mode. It belongs in
-    Must do today. End-of-day mode and a board without asOf are not checked."""
-    if not isinstance(board, dict) or board.get('mode') == 'end-of-day' or day_of(board.get('asOf')) is None:
+    """[('card', subject and note)] for every Waiting on your response card that is due today or overdue. It belongs in
+    Must do today. A board without asOf is not checked."""
+    if not isinstance(board, dict) or day_of(board.get('asOf')) is None:
         return []
     today, gaps = day_of(board.get('asOf')), []
     for c in board.get('waitingYou') or []:
@@ -551,10 +551,14 @@ TIME_LINE = re.compile(r"^(?:[A-Za-z]+ \d{1,2},?(?: \d{4})?,?\s*)?\d{1,2}(?::\d{
                        r"^[A-Za-z]+ \d{1,2},? \d{4}$|^all day$", re.I)
 
 
+# the sub-agent marks a VIP meeting with a prefix, "VIP: title" or "VIP | title | date"
+VIP_PREFIX = r"^vip\s*[:|]\s*"
+
+
 def entry_event(lines, events):
     """(index of the heading line, event) for the first line that starts with an event title, longest title first."""
     for n, line in enumerate(lines):
-        low = re.sub(r"^vip:\s*", '', re.sub(r"\s*\((vip)\)", '', line.strip(), flags=re.I), flags=re.I).lower()
+        low = re.sub(VIP_PREFIX, '', re.sub(r"\s*\((vip)\)", '', line.strip(), flags=re.I), flags=re.I).lower()
         for e in sorted(events, key=lambda e: -len(e['title'])):
             title = e['title'].strip().lower()
             rest = low[len(title):]
@@ -638,7 +642,7 @@ def meeting_lines(board, events, addresses=None):
             if ev is None:
                 entries[i] = '\n'.join(lines)
                 continue
-            vip = '(vip)' in lines[n].lower() or lines[n].lower().startswith('vip:')
+            vip = '(vip)' in lines[n].lower() or bool(re.match(VIP_PREFIX, lines[n].strip(), re.I))
             body = [x for k, x in enumerate(lines) if k != n and not TIME_LINE.match(x)]
             body = drop_weak_links(drop_invite_links(body, ev, events), ev['title'])
             if key == 'unsummarized':

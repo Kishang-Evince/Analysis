@@ -14,7 +14,7 @@ import components as co  # noqa: E402
 
 
 def board(**over):
-    base = dict(mode='morning', must=[dict(person='P', subject='S', ask='A', why='w', due='Oct 1, 2026')],
+    base = dict(must=[dict(person='P', subject='S', ask='A', why='w', due='Oct 1, 2026')],
                 waitingYou=[], waiting=[], review=[], commitments=dict(mine=[], others=[]),
                 meetings=dict(entries=[], unsummarized=[]), notes=[], summary='ok', ignored=[], hidden=0)
     base.update(over)
@@ -36,9 +36,9 @@ def run(data, mode):
 
 
 class Inputs(unittest.TestCase):
-    def test_check_rejects_weekly(self):
-        with self.assertRaises(co.StructuralError):
-            co.check({'mode': 'weekly', 'must': []})
+    def test_an_old_mode_key_is_ignored(self):
+        for mode in ('morning', 'end-of-day', 'weekly'):
+            co.check({'mode': mode, 'must': []})
 
     def test_asof_defaults_to_today_email(self):
         proc, html = run(board(), 'email')
