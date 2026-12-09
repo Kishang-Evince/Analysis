@@ -365,24 +365,49 @@ def vip_pills(line):
 
 # ---- KPI tiles ----------------------------------------------------------
 
-def kpis(data, lists):
-    """The four tiles under the title, computed here so the model never counts. Each tile has label, value, unit, tone and the
-    section key it points to. Morning and end-of-day have different sets."""
-    as_of = data.get('asOf')
-    must, wait = lists['must'], lists['waiting']
-    oldest = max([0] + [days_of(c, as_of) for c in must])
-    longest = max([0] + [number(c.get('daysWaiting')) for c in wait])
-    vip_in = [k for k in ('must', 'waitingYou', 'waiting', 'review') if any(tags(c) for c in lists[k])]
-    vip_items = sum(1 for k in ('must', 'waitingYou', 'waiting', 'review') for c in lists[k] if tags(c))
+def saved_entries(data):
+    """The saved VIP names and topic phrases from vipLine."""
+    vips, topics = [], []
+    for entry in vip_pills(data.get('vipLine')):
+        kind, _, value = entry.partition(':')
+        value = value.strip()
+        if value and kind.strip().upper() == 'VIP':
+            vips.append(value)
+        elif value and kind.strip().upper() == 'TOPIC':
+            topics.append(value)
+    return vips, topics
 
-    def tile(label, value, tone, target, unit='', calc=''):
-        # calc tells the chat page how to recount the tile after an Ignore: sec:<key>, max:<key> or vip:1
-        return {'label': label, 'value': value, 'unit': unit, 'tone': tone, 'target': target, 'calc': calc}
-    if data.get('mode') == 'end-of-day':
-        return [tile('Must do overdue', len(must), 'bad', 'must', calc='sec:must'), tile('Overdue sent asks', len(wait), 'warn', 'waiting', calc='sec:waiting'),
-                tile('Oldest overdue', oldest, 'bad', 'must', 'days', 'max:must'), tile('Longest wait', longest, 'blue', 'waiting', 'days', 'max:waiting')]
-    return [tile('Must do today', len(must), 'bad', 'must', calc='sec:must'), tile('VIP and topic items', vip_items, 'blue', vip_in[0] if vip_in else 'must', calc='vip:1'),
-            tile('Waiting on others', len(wait), 'warn', 'waiting', calc='sec:waiting'), tile('Oldest overdue', oldest, 'bad', 'must', 'days', 'max:must')]
+
+def mentions(value, words):
+    return any(re.search(rf'(?<!\w){re.escape(w)}(?!\w)', text(value), re.I) for w in words)
+
+
+def kpis(data, lists, commit=None, meet=None):
+    """One tile per section the board shows, in board order. Every tile is built the same way: the section name, its count, the section
+    colour, a click that jumps to the section, and the same note line, "VIP or topic: N", shown even when N is 0. A section hidden by a
+    SHOW_ setting has no tile. Meeting prep has a tile only when the run read the calendar (meet is not None). commit and meet are the
+    view rows of those two sections. End-of-day shows its two sections only."""
+    eod = data.get('mode') == 'end-of-day'
+    hide = set(data.get('hide') or []) if isinstance(data.get('hide'), list) else set()
+    vips, topics = saved_entries(data)
+
+    def tile(label, value, tone, target, vip, calc=''):
+        # calc tells the chat page how to recount the tile after an Ignore: sec:<key>, or empty for a count that never changes
+        return {'label': label, 'value': value, 'unit': '', 'tone': tone, 'target': target, 'calc': calc, 'note': f'VIP or topic: {vip}'}
+    out = []
+    for key, title, tone in SECTIONS:
+        if (key != 'must' and key in hide) or (eod and key not in ('must', 'waiting')):
+            continue
+        items = lists[key]
+        out.append(tile(EOD_TITLES.get(key, title) if eod else title, len(items), tone, key, sum(1 for c in items if tags(c)), f'sec:{key}'))
+    if not eod and 'commitments' not in hide:
+        rows = commit or []
+        vip = sum(1 for r in rows if mentions(r.get('sentence'), vips) or mentions(r.get('headline'), vips + topics))
+        out.append(tile('Commitments', len(rows), 'plum', 'commit', vip))
+    if not eod and meet is not None:
+        vip = sum(1 for m in meet if mentions(' '.join([text(m.get('title'))] + [text(x) for x in m.get('notes') or []]), vips + topics))
+        out.append(tile('Meeting prep', len(meet), 'pink', 'meet', vip))
+    return out
 
 
 # ---- validation ---------------------------------------------------------

@@ -81,11 +81,12 @@ def card_html(n, key, v, drafts=False):
 def kpi_html(tiles):
     out = []
     for t in tiles:
-        unit = f'<small>{E(t["unit"])}</small>' if t['unit'] else ''
         zero = ' zero' if not t['value'] else ''
+        note = f'<small class="knote">{E(t["note"])}</small>' if t.get('note') else ''
         out.append(f'<a class="kpi {t["tone"]}{zero}" href="#sec-{t["target"]}" data-jump="sec-{t["target"]}">'
-                   f'<span class="lab">{E(t["label"])}</span><b><span class="v" data-calc="{E(t["calc"])}">{t["value"]}</span>{unit}</b><i class="go" aria-hidden="true">&darr;</i></a>')
-    return '<nav class="kpis" aria-label="Summary">' + ''.join(out) + '</nav>'
+                   f'<span class="lab">{E(t["label"])}</span><b><span class="v" data-calc="{E(t["calc"])}">{t["value"]}</span></b>{note}<i class="go" aria-hidden="true">&darr;</i></a>')
+    cols = len(tiles) if len(tiles) <= 4 else 3
+    return f'<nav class="kpis" aria-label="Summary" style="grid-template-columns:repeat({max(cols, 1)},1fr)">' + ''.join(out) + '</nav>'
 
 
 def commit_html(rows):

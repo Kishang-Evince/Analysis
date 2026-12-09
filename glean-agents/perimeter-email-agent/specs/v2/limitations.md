@@ -31,3 +31,4 @@ The agent writes reply drafts and shows them on the board, but it cannot send th
 - The board shows the draft as it was when the board was drawn. A change made in Outlook after that is not shown until the next run or Re-write.
 - A Re-write replaces the whole draft text. For a reply draft the quoted original under it must be written back too, or it is lost.
 - A scheduled run makes drafts but the brief mail cannot hold the Re-write box. The user rewrites from the board in Glean or edits in Outlook.
+- Re-write keeps the user's greeting and sign-off on purpose (user decision, 2026-12-08). A tone note such as "more formal" or "warmer" rewrites the body in that tone, but on a one-line draft there is little to reword, so the change can be small. Content notes (a date, a fact, a thank-you) are applied exactly.

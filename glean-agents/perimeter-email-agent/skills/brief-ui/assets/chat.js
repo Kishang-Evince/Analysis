@@ -20,7 +20,7 @@
   function recount(){
     var cards=$$('.card'),by=function(k){return cards.filter(function(c){return c.dataset.sec===k;});};
     var max=function(l){return l.reduce(function(m,c){return Math.max(m,+c.dataset.days||0);},0);};
-    $$('[data-calc]').forEach(function(e){var k=e.dataset.calc.split(':'),v=k[0]==='vip'?cards.filter(function(c){return c.dataset.vip==='1';}).length:k[0]==='sec'?by(k[1]).length:max(by(k[1]));
+    $$('[data-calc]').forEach(function(e){if(!e.dataset.calc)return;var k=e.dataset.calc.split(':'),v=k[0]==='vip'?cards.filter(function(c){return c.dataset.vip==='1';}).length:k[0]==='sec'?by(k[1]).length:max(by(k[1]));
       e.textContent=v;var t=e.closest('.kpi');if(t)t.classList.toggle('zero',!v);});
     KEYS.forEach(function(k){var h=document.getElementById('sec-'+k);if(!h)return;var n=by(k).length;h.hidden=!n;var p=$('.n',h);if(p)p.textContent=n;});
     $$('.kpi').forEach(function(a){var t=document.getElementById(a.dataset.jump);a.classList.toggle('nolink',!t||t.hidden);});
@@ -30,7 +30,7 @@
     var g=$('#igrid');if(!g)return;
     ns.forEach(function(n){var c=$('.card[data-n="'+n+'"]');if(!c)return;var t=document.createElement('div');t.className='itile pending';
       t.innerHTML='<span class="inum">\u2026</span><div class="itxt"><b></b><span></span></div><span class="days ok">Ignoring\u2026</span>';
-      $('b',t).textContent=$('.who span',c).textContent;$('.itxt span',t).textContent=$('.who b',c).textContent;g.appendChild(t);c.parentNode.removeChild(c);});
+      $('b',t).textContent=$('.who > span',c).textContent;$('.itxt span',t).textContent=$('.who b',c).textContent;g.appendChild(t);c.parentNode.removeChild(c);});
     picks=$$('.pick');$('#ign').hidden=false;$('#ign-n').textContent=g.children.length;recount();refresh();
   }
   function send(ctx,label,ns){b.postMessage({actionId:'act-'+ctx,type:'glean-send-message',metadata:{displayLabel:label,context:ctx}});if(ns)optimistic(ns);lock();}
@@ -39,7 +39,7 @@
   $$('[data-selsec]').forEach(function(x){x.addEventListener('click',function(){picks.forEach(function(p){if(p.closest('.card').dataset.sec===x.dataset.selsec)p.checked=true;});refresh();});});
   // the chip says Rewriting until the agent draws the board again with the new text
   function busy(ns){ns.forEach(function(n){var ch=$('#card-'+n+' .dchip');if(ch){ch.textContent='Rewriting\u2026';ch.className='dchip busy';}});}
-  function subj(n){var c=$('.card[data-n="'+n+'"]');return c?$('.who span',c).textContent:'';}
+  function subj(n){var c=$('.card[data-n="'+n+'"]');return c?$('.who > span',c).textContent:'';}
   function clean(t){return (t||'').replace(/\s+/g,' ').trim().slice(0,300);}
   $$('[data-act]').forEach(function(x){x.addEventListener('click',function(){
     if(!bridge)return;var a=x.dataset.act,n=x.dataset.n;

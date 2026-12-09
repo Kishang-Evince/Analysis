@@ -10,9 +10,11 @@ Sources: client update of 1 Dec, client update of 4 Dec, and work done after 4 D
 - Cards ordered by due date, VIP and topic items first when dates match. Full dates (for example "Dec 7, 2026 (Mon)") and one spelling per name.
 
 ## 2. KPI tiles
-- Morning: Must do today, VIP and topic items, Waiting on others, Oldest overdue.
-- End-of-day: Must do overdue, Overdue sent asks, Oldest overdue, Longest wait.
-- Clicking a tile jumps to its section. A tile at zero is not clickable.
+- One tile per section the board shows, in board order: Must do today, Waiting on your response, Waiting on others, Review quickly, Commitments, Meeting prep.
+- Every tile works the same way: the section colour, its count, and a click that jumps to the section. A tile at zero is greyed and not clickable.
+- A section switched off in the run form has no tile. Meeting prep needs the calendar.
+- A small note adds the oldest overdue, the longest wait or the VIP and topic count.
+- End-of-day: Must do overdue and Overdue sent asks.
 
 ## 3. Links from the board and the email
 - "Open in Outlook" on every card, in chat and in the email, opens that exact mail.

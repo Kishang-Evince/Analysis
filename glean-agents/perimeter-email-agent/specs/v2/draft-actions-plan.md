@@ -165,3 +165,26 @@ Asked Glean Assistant about the custom send-draft tool, then checked Glean's liv
 ## Reframe (user, 2026-12-08)
 
 Send is out. The board only shows each draft beside its original mail and rewrites it on a feedback note. No Send, no Keep, no Sent this session. The user sends from Outlook. The reasons are in limitations.md (reply drafts cannot be sent from the board). Board actions left: Re-write (one card), Re-write selected (one note for every ticked card with a draft), Edit in Outlook, Ignore.
+
+## Board test of Re-write (2026-12-08)
+
+Tested with real clicks on the board, results read back from Outlook.
+- Content note on one card ("say I will send it by tomorrow and thank her for the reminder"): applied exactly, greeting, sign-off and [fill in] rules kept.
+- Re-write selected on two cards ("make it more formal"): both drafts updated in one step, small wording change only.
+- Tone rule added to ignore-actions (content note changes only that part, tone note rewrites the body in that tone, greeting and sign-off forms kept). Retest gave the same small change on one-line drafts.
+- Decision (user): keep the greeting and sign-off always (option B), accept subtle tone changes on short drafts.
+- Fixed: the chat label after a Re-write click showed "VIP" instead of the subject.
+
+## Later: drafts must not depend on Thinking mode (2026-12-08)
+
+Found in the demo dry run. In Fast reasoning mode the Glean sandbox does not save tool results, so /home/user/tool_output is missing. The board reads drafts and mail from those saved results, so it showed no drafts, no Review draft panel and no Re-write box, with no error. Thinking mode saves them again. The agent is published in Thinking mode as the short-term fix.
+
+Risk now: if anyone switches the agent back to Fast, drafts disappear from the board silently.
+
+Lasting fix (option 2, to do later):
+- The render script fetches the drafts itself through the new sandbox SDK (tool_sdk.py and tool_sdk_microsoft_outlook_extension_actions.py in /home/user) and saves the JSON where render reads it.
+- Call pattern found by probe: await tool_sdk._hydrate_and_install(fn) first, then call microsoft_outlook_extension_actions__outlook_list_messages with internal_preview_markdown, internal_preview_description_brief, _user_goal, folder drafts, top and select. The result has file_path with the full JSON.
+- Last probe failed only on the missing _user_goal argument. Retry with it, then check the result shape against what drafts.py expects.
+- Same check for the other features that read saved mail: original mail on the card, Ignore filter, Re-write.
+- Keep the saved-results path as the first source, use the SDK only when it finds nothing.
+- Add a gate line when CREATE_DRAFTS is yes, drafts were made, and the board found none, so the failure is no longer silent.

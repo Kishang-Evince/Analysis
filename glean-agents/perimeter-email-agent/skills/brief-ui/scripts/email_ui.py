@@ -77,15 +77,20 @@ def card_html(n, key, v):
 
 
 def kpi_html(tiles):
-    cells = []
-    for t in tiles:
-        fg = TONE[t['tone']][0]
-        num = INK if t['value'] else MUTED
-        unit = f' <span style="font-size:12px;font-weight:bold;color:{MUTED}">{E(t["unit"])}</span>' if t['unit'] else ''
-        cells.append(f'<td class="kpi-td" width="25%" valign="top" style="padding:0 8px 0 0"><table {TBL} width="100%" style="background:{SURF};border:1px solid {LINE};border-left:4px solid {fg};border-radius:16px">'
-                     f'<tr><td style="padding:10px 12px 0 12px"><span class="lab" style="letter-spacing:.5px;white-space:nowrap">{E(t["label"])}</span></td></tr>'
-                     f'<tr><td style="padding:0 12px 10px 12px;font-size:28px;line-height:34px;font-weight:bold;color:{num}">{t["value"]}{unit}</td></tr></table></td>')
-    return f'<table {TBL} width="100%" style="margin:0 0 6px 0"><tr>{"".join(cells)}</tr></table>'
+    per = len(tiles) if len(tiles) <= 4 else 3
+    rows = []
+    for i in range(0, len(tiles), per):
+        cells = []
+        for t in tiles[i:i + per]:
+            fg = TONE[t['tone']][0]
+            num = INK if t['value'] else MUTED
+            note = f'<tr><td style="padding:0 12px 10px 12px;font-size:12px;color:{MUTED}">{E(t["note"])}</td></tr>' if t.get('note') else ''
+            pad = '0 12px 4px 12px' if t.get('note') else '0 12px 10px 12px'
+            cells.append(f'<td class="kpi-td" width="{100 // per}%" valign="top" style="padding:0 8px 8px 0"><table {TBL} width="100%" style="background:{SURF};border:1px solid {LINE};border-left:4px solid {fg};border-radius:16px">'
+                         f'<tr><td style="padding:10px 12px 0 12px"><span class="lab" style="letter-spacing:.5px">{E(t["label"])}</span></td></tr>'
+                         f'<tr><td style="padding:{pad};font-size:28px;line-height:34px;font-weight:bold;color:{num}">{t["value"]}</td></tr>{note}</table></td>')
+        rows.append(f'<tr>{"".join(cells)}</tr>')
+    return f'<table {TBL} width="100%" style="margin:0 0 6px 0">{"".join(rows)}</table>'
 
 
 def commit_html(rows):

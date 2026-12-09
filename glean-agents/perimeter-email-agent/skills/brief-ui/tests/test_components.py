@@ -27,49 +27,44 @@ def kv(tiles):
 
 
 class Kpis(unittest.TestCase):
-    def test_end_of_day_tiles_count_the_sections(self):
+    MORNING = {'mode': 'morning', 'asOf': 'Oct 23, 2026'}
+
+    def test_one_tile_per_section_in_board_order_each_jumping_to_its_section(self):
+        l = lists(must=[card(vip=True), card(topic='renewal')], waitingYou=[card(vip=True)], waiting=[dict(daysWaiting='4', vip=True)], review=[card()])
+        commit = [{'headline': 'Send the deck for Dana', 'sentence': 'You promised Dana Whitfield'}, {'headline': 'x', 'sentence': 'Bob promised you'}]
+        meet = [{'title': 'Budget sync', 'notes': ['Pricing sheet for Q1']}]
+        tiles = co.kpis(dict(self.MORNING, vipLine='VIP: dana | TOPIC: pricing sheet'), l, commit, meet)
+        self.assertEqual([(t['label'], t['value'], t['target']) for t in tiles],
+                         [('Must do today', 2, 'must'), ('Waiting on your response', 1, 'waitingYou'), ('Waiting on others', 1, 'waiting'),
+                          ('Review quickly', 1, 'review'), ('Commitments', 2, 'commit'), ('Meeting prep', 1, 'meet')])
+        self.assertEqual([t['tone'] for t in tiles], ['bad', 'warn', 'teal', 'green', 'plum', 'pink'])
+        self.assertEqual([t['calc'] for t in tiles], ['sec:must', 'sec:waitingYou', 'sec:waiting', 'sec:review', '', ''])
+
+    def test_every_tile_has_the_same_vip_or_topic_note_even_at_zero(self):
+        l = lists(must=[card(vip=True), card(topic='renewal')], waitingYou=[card(vip=True)], review=[card()])
+        commit = [{'headline': 'Send the deck for Dana', 'sentence': 'You promised Dana Whitfield'}, {'headline': 'x', 'sentence': 'Bob promised you'}]
+        meet = [{'title': 'Budget sync', 'notes': ['Pricing sheet for Q1']}, {'title': 'Standup', 'notes': []}]
+        tiles = co.kpis(dict(self.MORNING, vipLine='VIP: dana | TOPIC: pricing sheet'), l, commit, meet)
+        self.assertEqual([t['note'] for t in tiles], ['VIP or topic: 2', 'VIP or topic: 1', 'VIP or topic: 0', 'VIP or topic: 0',
+                                                      'VIP or topic: 1', 'VIP or topic: 1'])
+
+    def test_a_hidden_section_has_no_tile_and_meeting_prep_needs_the_calendar(self):
+        tiles = co.kpis(dict(self.MORNING, hide=['waiting', 'commitments']), lists(), [{'headline': 'a', 'sentence': 'b'}], None)
+        self.assertEqual([t['label'] for t in tiles], ['Must do today', 'Waiting on your response', 'Review quickly'])
+
+    def test_end_of_day_has_its_two_sections_only(self):
         l = lists(must=[card(), card(due='Oct 20, 2026 (Tue), passed')], waiting=[dict(daysWaiting='3'), dict(daysWaiting='9')])
-        tiles = co.kpis({'mode': 'end-of-day', 'asOf': 'Oct 23, 2026'}, l)
-        self.assertEqual(list(kv(tiles)), ['Must do overdue', 'Overdue sent asks', 'Oldest overdue', 'Longest wait'])
-        self.assertEqual(kv(tiles), {'Must do overdue': 2, 'Overdue sent asks': 2, 'Oldest overdue': 7, 'Longest wait': 9})
+        tiles = co.kpis({'mode': 'end-of-day', 'asOf': 'Oct 23, 2026'}, l, [{'headline': 'a', 'sentence': 'b'}], [])
+        self.assertEqual([(t['label'], t['value']) for t in tiles], [('Must do overdue', 2), ('Overdue sent asks', 2)])
 
-    def test_morning_tiles_are_must_do_vip_waiting_and_oldest(self):
-        l = lists(must=[card(vip=True), card(topic='renewal')], waitingYou=[card(vip=True)], waiting=[dict(daysWaiting='1', vip=True)],
-                  review=[card()])
-        tiles = co.kpis({'mode': 'morning', 'asOf': 'Oct 23, 2026'}, l)
-        self.assertEqual(list(kv(tiles)), ['Must do today', 'VIP and topic items', 'Waiting on others', 'Oldest overdue'])
-        self.assertEqual(kv(tiles), {'Must do today': 2, 'VIP and topic items': 4, 'Waiting on others': 1, 'Oldest overdue': 7})
-        by = {t['label']: t for t in tiles}
-        self.assertEqual((by['VIP and topic items']['calc'], by['VIP and topic items']['target']), ('vip:1', 'must'))
-
-    def test_vip_tile_points_at_the_first_section_that_holds_a_vip_or_topic_card(self):
-        meta = {'mode': 'morning', 'asOf': 'Oct 23, 2026'}
-        by = {t['label']: t for t in co.kpis(meta, lists(waitingYou=[card(vip=True)], review=[card(topic='x')]))}
-        self.assertEqual(by['VIP and topic items']['target'], 'waitingYou')
-        by = {t['label']: t for t in co.kpis(meta, lists(review=[card(topic='x')]))}
-        self.assertEqual(by['VIP and topic items']['target'], 'review')
-        by = {t['label']: t for t in co.kpis(meta, lists())}
-        self.assertEqual((by['VIP and topic items']['value'], by['VIP and topic items']['target']), (0, 'must'))
+    def test_empty_board_is_all_zero(self):
+        self.assertEqual({t['value'] for t in co.kpis(self.MORNING, lists())}, {0})
 
     def test_due_state_names_when_an_ask_is_due(self):
         for due, state in (('Oct 23, 2026 (Fri)', 'today'), ('Oct 16, 2026 (Fri), passed', 'overdue'), ('Oct 25, 2026 (Sun)', 'dated'),
                            ('No due date', 'none'), ('No due date (urgent)', 'none'), ('No due date (tied to: before launch)', 'none'),
                            ('Calendar off', 'none'), ('', 'none'), (None, 'none')):
             self.assertEqual(co.due_state(due, 'Oct 23, 2026'), state, due)
-
-    def test_units_tones_and_targets(self):
-        tiles = co.kpis({'mode': 'end-of-day', 'asOf': 'Oct 23, 2026'}, lists(must=[card()]))
-        by = {t['label']: t for t in tiles}
-        self.assertEqual(by['Oldest overdue']['unit'], 'days')
-        self.assertEqual(by['Must do overdue']['target'], 'must')
-        self.assertEqual(by['Longest wait']['target'], 'waiting')
-
-    def test_explicit_days_wins_over_due_text(self):
-        tiles = co.kpis({'mode': 'morning', 'asOf': 'Oct 23, 2026'}, lists(must=[card(days=12)]))
-        self.assertEqual(kv(tiles)['Oldest overdue'], 12)
-
-    def test_empty_board_is_all_zero(self):
-        self.assertEqual(set(kv(co.kpis({'mode': 'morning', 'asOf': 'Oct 23, 2026'}, lists())).values()), {0})
 
 
 class Views(unittest.TestCase):

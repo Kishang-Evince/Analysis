@@ -3402,6 +3402,158 @@ export const EXPLORE_EMAILS = [
     "body": "Hi Kishan,\nPlease update the budget numbers before the budget sync.\nDana", "threadWith": null },
 ];
 
+
+// Demo seed (specs/v2/demo-seed-plan.md): eleven inbound mails with known places on the board.
+export const DEMO_EMAILS = [
+  {
+    "id": "DEMO-M1",
+    "tests": [
+      "DEMO-M1"
+    ],
+    "group": "DEMO",
+    "title": "Must do today, VIP and topic",
+    "from": "dana",
+    "recipients": "to",
+    "subject": "Pricing sheet for the board call [demo]",
+    "body": "Kishan, can you send the updated pricing sheet today? The board call is tomorrow morning.\nDana",
+    "threadWith": null
+  },
+  {
+    "id": "DEMO-M2",
+    "tests": [
+      "DEMO-M2"
+    ],
+    "group": "DEMO",
+    "title": "Must do today",
+    "from": "bob",
+    "recipients": "to",
+    "subject": "Supplier contract sign-off [demo]",
+    "body": "Hi Kishan,\nPlease confirm the 45 day payment terms by end of day today.\nBob",
+    "threadWith": null
+  },
+  {
+    "id": "DEMO-M3",
+    "tests": [
+      "DEMO-M3"
+    ],
+    "group": "DEMO",
+    "title": "Must do today, overdue",
+    "from": "carol",
+    "recipients": "to",
+    "subject": "Access review overdue [demo]",
+    "body": "Kishan, the access review was due yesterday. Can you finish your part today?\nCarol",
+    "threadWith": null
+  },
+  {
+    "id": "DEMO-Y1",
+    "tests": [
+      "DEMO-Y1"
+    ],
+    "group": "DEMO",
+    "title": "Waiting on your response, VIP",
+    "from": "alice",
+    "recipients": "to",
+    "subject": "Q3 sheet review [demo]",
+    "body": "Hi Kishan,\nCan you review the Q3 sheet by Thursday?\nAlice",
+    "threadWith": null
+  },
+  {
+    "id": "DEMO-Y2",
+    "tests": [
+      "DEMO-Y2"
+    ],
+    "group": "DEMO",
+    "title": "Waiting on your response",
+    "from": "vendor",
+    "recipients": "to",
+    "subject": "Quote options [demo]",
+    "body": "Hi Kishan,\nWhich of the two quote options works for you? No rush, this week is fine.\nVendor Sales",
+    "threadWith": null
+  },
+  {
+    "id": "DEMO-R1",
+    "tests": [
+      "DEMO-R1"
+    ],
+    "group": "DEMO",
+    "title": "Review quickly, soft ask",
+    "from": "bob",
+    "recipients": "to",
+    "subject": "Quick look at the FAQ [demo]",
+    "body": "Might be worth a glance at the FAQ draft when you have a minute.\nBob",
+    "threadWith": null
+  },
+  {
+    "id": "DEMO-C3",
+    "tests": [
+      "DEMO-C3"
+    ],
+    "group": "DEMO",
+    "title": "Commitment, others owe me, tied to legal",
+    "from": "bob",
+    "recipients": "to",
+    "subject": "Signed NDA [demo]",
+    "body": "Hi Kishan,\nI will share the signed NDA once legal signs it.\nBob",
+    "threadWith": null
+  },
+  {
+    "id": "DEMO-L1",
+    "tests": [
+      "DEMO-L1"
+    ],
+    "group": "DEMO",
+    "title": "Left out, no ask",
+    "from": "newsletter",
+    "recipients": "to",
+    "subject": "Weekly partner insights [demo]",
+    "body": "This week in partner news: three new integrations and an updated pricing page. No action needed.",
+    "threadWith": null
+  },
+  {
+    "id": "DEMO-L2",
+    "tests": [
+      "DEMO-L2"
+    ],
+    "group": "DEMO",
+    "title": "Left out, acknowledged",
+    "from": "carol",
+    "recipients": "to",
+    "subject": "Thanks for the approval [demo]",
+    "body": "Thanks Kishan, all good.\nCarol",
+    "threadWith": null
+  },
+  {
+    "id": "DEMO-L3",
+    "tests": [
+      "DEMO-L3"
+    ],
+    "group": "DEMO",
+    "title": "Left out, automated",
+    "from": "alice",
+    "recipients": "to",
+    "subject": "Automatic reply: Out of office [demo]",
+    "body": "I am out of the office until Monday.",
+    "threadWith": null,
+    "headers": {
+      "Auto-Submitted": "auto-replied",
+      "X-Auto-Response-Suppress": "All"
+    }
+  },
+  {
+    "id": "DEMO-L4",
+    "tests": [
+      "DEMO-L4"
+    ],
+    "group": "DEMO",
+    "title": "Left out, duplicate of DEMO-Y2",
+    "from": "vendor",
+    "recipients": "to",
+    "subject": "Quote options [demo]",
+    "body": "Hi Kishan,\nWhich of the two quote options works for you? No rush, this week is fine.\nVendor Sales",
+    "threadWith": null
+  }
+];
+
 export const SCENARIOS = [
   ...PARITY_RETRIEVAL_EMAILS,
   ...PARITY_REPLY_CROSSREF_EMAILS,
@@ -3440,6 +3592,7 @@ export const SCENARIOS = [
   ...ENH_27_MEETING_PREP_EMAILS,
   ...CROSS_CUTTING_EMAILS,
   ...EXPLORE_EMAILS,
+  ...DEMO_EMAILS,
 ];
 // END CATALOG
 

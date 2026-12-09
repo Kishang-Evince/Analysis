@@ -622,14 +622,14 @@ describe('per-enhancement constants', () => {
     assert.deepEqual(outbound, [2, 22, 23, 25]);
   });
 
-  test('SCENARIOS is parity, then enhancements in ticket order, then cross-cutting, then the explore pack', () => {
+  test('SCENARIOS is parity, then enhancements in ticket order, then cross-cutting, the explore pack and the demo seed', () => {
     const parity = named('PARITY_').flatMap(([, v]) => v);
     const enhancements = named('ENH_').flatMap(([, v]) => v);
-    const tail = [...mailer.CROSS_CUTTING_EMAILS, ...mailer.EXPLORE_EMAILS];
+    const tail = [...mailer.CROSS_CUTTING_EMAILS, ...mailer.EXPLORE_EMAILS, ...mailer.DEMO_EMAILS];
     assert.equal(mailer.SCENARIOS.length, parity.length + enhancements.length + tail.length);
     assert.deepEqual(new Set(mailer.SCENARIOS.map((s) => s.id)), new Set([...parity, ...enhancements, ...tail].map((s) => s.id)));
     assert.equal(mailer.SCENARIOS[0].group.startsWith('A'), true);
-    assert.equal(mailer.SCENARIOS.at(-1).group, 'M01');
+    assert.equal(mailer.SCENARIOS.at(-1).group, 'DEMO');
   });
 
   test('V2 command injection mails exist and never hold a real chat command', () => {

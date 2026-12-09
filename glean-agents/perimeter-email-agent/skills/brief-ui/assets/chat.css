@@ -135,10 +135,12 @@ details.more[open] summary::after{content:"\2212"}
 .sec.flash,.card.flash{animation:flash 1.2s ease}
 @keyframes flash{0%{background:var(--accent-soft)}100%{background:transparent}}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 14px}
+.kpi.teal{--kc:var(--teal)}.kpi.green{--kc:var(--green)}.kpi.plum{--kc:var(--plum)}.kpi.pink{--kc:var(--pink)}
+.kpi .knote{font-size:12px;color:var(--muted);font-weight:600;margin-top:2px;line-height:1.35}
 .kpi{--kc:var(--muted);position:relative;display:flex;flex-direction:column;gap:2px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--kc);border-radius:16px;padding:12px 14px 12px 15px;text-decoration:none;color:inherit;box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s,border-color .15s;overflow:hidden}
 .kpi.bad{--kc:var(--bad)}.kpi.warn{--kc:var(--warn)}.kpi.blue{--kc:var(--accent)}
 .kpi:hover{transform:translateY(-2px);border-color:var(--kc);box-shadow:0 0 0 3px color-mix(in srgb,var(--kc) 12%,transparent),var(--shadow)}
-.kpi b{font:700 30px/1.1 var(--sans);letter-spacing:-.02em}
+.kpi b{font:700 30px/1.1 var(--sans);letter-spacing:-.02em;margin-top:auto}
 .kpi b small{font:600 12px var(--sans);color:var(--muted);margin-left:5px;letter-spacing:0}
 .kpi .go{position:absolute;right:12px;top:10px;font-style:normal;color:var(--muted);font-weight:700;opacity:0;transition:opacity .15s}
 .kpi:hover .go{opacity:1}

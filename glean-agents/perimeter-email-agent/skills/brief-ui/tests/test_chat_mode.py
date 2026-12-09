@@ -58,16 +58,20 @@ class ChatPage(unittest.TestCase):
         self.assertNotIn('Outlook Action Board', self.html.split('<body')[1])
 
     def test_kpi_tiles_link_to_their_sections(self):
-        for label, value in (('Must do today', 3), ('VIP and topic items', 0), ('Waiting on others', 1), ('Oldest overdue', 7)):
+        for label, value in (('Must do today', 3), ('Waiting on your response', 0), ('Waiting on others', 1), ('Review quickly', 0), ('Commitments', 1), ('Meeting prep', 1)):
             self.assertRegex(self.html, rf'<span class="lab">{label}</span><b><span class="v"[^>]*>{value}')
+        self.assertEqual(self.html.count('VIP or topic: '), 6)
+        self.assertIn('href="#sec-commit"', self.html)
+        self.assertIn('href="#sec-meet"', self.html)
         self.assertIn('href="#sec-must"', self.html)
         self.assertIn('href="#sec-waiting"', self.html)
         self.assertIn('id="sec-must"', self.html)
 
-    def test_morning_board_has_a_vip_tile_the_ignore_recount_can_follow(self):
+    def test_a_vip_card_is_counted_in_its_section_tile_note(self):
         _, html, _, _ = run_chat(board(mode='morning', must=[card(vip=True), card(subject='Late')]))
-        self.assertRegex(html, r'<span class="lab">VIP and topic items</span><b><span class="v" data-calc="vip:1"[^>]*>1')
+        self.assertIn('VIP or topic: 1', html)
         self.assertIn('data-vip="1"', html)
+        self.assertNotIn('VIP and topic items', html)
         self.assertIn('data-vip="0"', html)
         self.assertIn("k[0]==='vip'", html)
 
@@ -158,7 +162,7 @@ class ChatPage(unittest.TestCase):
         self.assertIn('id="igrid"', self.html)
         self.assertIn('id="ign-n"', self.html)
         self.assertIn('data-days="7"', self.html)
-        for calc in ('sec:must', 'sec:waiting', 'max:must', 'vip:1'):
+        for calc in ('sec:must', 'sec:waiting', 'sec:waitingYou', 'sec:review'):
             self.assertIn(f'data-calc="{calc}"', self.html)
         self.assertIn('Ignoring', self.html)
         self.assertIn("'Undo '+ns.join(',')", self.html)
@@ -174,7 +178,7 @@ class ScriptMarkedVip(unittest.TestCase):
     def test_a_vip_on_the_saved_list_is_tagged_and_counted_without_the_agent_marking_it(self):
         _, html, _, _ = run_chat(board(mode='morning', vipLine='VIP: dana', must=[card(person='Dana Whitfield (VP)')]))
         self.assertIn('data-vip="1"', html)
-        self.assertRegex(html, r'<span class="lab">VIP and topic items</span><b><span class="v" data-calc="vip:1"[^>]*>1')
+        self.assertIn('VIP or topic: 1', html)
 
 
 class CompletedCommitments(unittest.TestCase):

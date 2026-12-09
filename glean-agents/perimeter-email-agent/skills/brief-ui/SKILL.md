@@ -48,7 +48,7 @@ When the run listed the Drafts folder (Step 8E), the script finds each draft its
 - When the gate of the skill triage-board refused the board, board.json says gate refused and the script draws and mails nothing. Fix the rows the gate named and run the gate again.
 - The script sorts the cards of each section by the earliest due date, no due date last, and on the same date VIP or topic cards first. Waiting on others puts the longest wait first.
 - Escaping is done by the script. Put plain text values in the JSON. A missing value is written as "not given" by the script, never by you: when you do not have a value, omit the key or leave it empty, never write the literal text "not given" yourself. Never put a secret in a value.
-- There is no weekly board. MODE is morning or end-of-day. The script writes the four KPI tiles and the title (Morning brief or End-of-day brief) itself, never write them.
+- There is no weekly board. MODE is morning or end-of-day. The script writes the KPI tiles (one per section shown) and the title (Morning brief or End-of-day brief) itself, never write them.
 - The chat buttons only send the chat message Ignore N, Ignore N,N,N, Undo N or Redo N: note. The command itself is handled by the skill ignore-actions, never by this skill.
 - Never use an em dash or a semicolon in any text.
 

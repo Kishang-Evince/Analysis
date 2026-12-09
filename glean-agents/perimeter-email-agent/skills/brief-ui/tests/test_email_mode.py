@@ -58,8 +58,9 @@ class EmailPage(unittest.TestCase):
         self.assertIn('<title>Email Brief: Morning, Oct 23, 2026</title>', self.html)
 
     def test_kpi_tiles_are_static_and_correct(self):
-        for label, value in (('Must do today', 2), ('VIP and topic items', 0), ('Waiting on others', 1), ('Oldest overdue', 7)):
+        for label, value in (('Must do today', 2), ('Waiting on your response', 0), ('Waiting on others', 1), ('Review quickly', 1), ('Commitments', 1), ('Meeting prep', 1)):
             self.assertRegex(self.html, rf'{label}</span></td></tr><tr><td[^>]*>{value}')
+        self.assertEqual(self.html.count('VIP or topic: '), 6)
         self.assertNotIn('href="#', self.html)
 
     def test_buttons_never_wrap(self):
@@ -130,14 +131,15 @@ class EmailPage(unittest.TestCase):
             self.assertIn(f'border-top:2px solid {fg}', self.html)
             self.assertIn(f'background:{bg};color:{fg};font-size:15px', self.html)
 
-    def test_kpi_tiles_match_the_card_radius_and_keep_labels_on_one_line(self):
-        self.assertEqual(self.html.count('border-left:4px solid #B3261E;border-radius:16px'), 2)
-        self.assertIn('<span class="lab" style="letter-spacing:.5px;white-space:nowrap">Must do today</span>', self.html)
+    def test_kpi_tiles_match_the_card_radius_and_wrap_to_rows_of_three(self):
+        self.assertEqual(self.html.count('border-left:4px solid #B3261E;border-radius:16px'), 1)
+        self.assertIn('<span class="lab" style="letter-spacing:.5px">Must do today</span>', self.html)
+        self.assertEqual(self.html.count('class="kpi-td" width="33%"'), 6)
 
     def test_a_zero_kpi_tile_keeps_its_tone_bar_and_greys_only_the_number(self):
         _, html, _ = run_email(board(waiting=[]))
         self.assertIn('border-left:4px solid #84440B;border-radius:16px', html)
-        self.assertRegex(html, r'VIP and topic items</span></td></tr><tr><td[^>]*color:#727272">0<')
+        self.assertRegex(html, r'Waiting on others</span></td></tr><tr><td[^>]*color:#727272">0<')
 
     def test_the_email_has_a_per_card_outlook_link_when_the_card_has_one(self):
         # only the first must-do card is given a link in board(); every other seeded card has none
@@ -172,7 +174,7 @@ class EmailPage(unittest.TestCase):
             self.assertIn(t, self.html)
         self.assertIn('<li style="margin:0 0 3px 0">open point one</li>', self.html)
         self.assertNotIn('**', self.html)
-        self.assertNotIn('Waiting on your response', self.html)
+        self.assertNotIn('&middot; Waiting on your response', self.html)
 
     def test_summary_counts(self):
         self.assertEqual(self.summary['cards'], 4)
@@ -192,7 +194,7 @@ class EndOfDayOnly(unittest.TestCase):
         self.assertEqual((summary['commitment_rows'], summary['meeting_cards']), (0, 0))
         self.assertEqual(summary['sections'], {'must': 2, 'waitingYou': 0, 'waiting': 1, 'review': 0})
         self.assertIn('>End-of-day <span', html)
-        self.assertEqual([k['label'] for k in summary['kpis']], ['Must do overdue', 'Overdue sent asks', 'Oldest overdue', 'Longest wait'])
+        self.assertEqual([k['label'] for k in summary['kpis']], ['Must do overdue', 'Overdue sent asks'])
 
     def test_a_row_left_for_later_reads_not_overdue_in_end_of_day(self):
         row = dict(subject='Contrato', code='LATER', reason='due later')
@@ -291,8 +293,9 @@ class Variants(unittest.TestCase):
         _, html, _ = run_email(board(mode='morning'))
         self.assertIn('>Morning <span', html)
         self.assertIn('>brief</span></h1>', html)
-        for label in ('Must do today', 'VIP and topic items', 'Waiting on others', 'Oldest overdue'):
+        for label in ('Must do today', 'Waiting on your response', 'Waiting on others', 'Review quickly', 'Commitments', 'Meeting prep'):
             self.assertIn(label, html)
+        self.assertNotIn('VIP and topic items', html)
         self.assertNotIn('Open items', html)
 
     def test_highlights_and_vip_pills_only_when_given(self):
