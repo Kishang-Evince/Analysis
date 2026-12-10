@@ -23,6 +23,12 @@ MONTHS = {m: i + 1 for i, m in enumerate(('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Ju
 LIVE_LINK = 'https://app.glean.com/chat/agents/9953ac0a90ab49c9b72298bfd3b89815?qe=https%3A%2F%2Fperimeterhealthcare-be.glean.com'
 
 
+def run_link(data):
+    """The link behind the Glean Agent button: this run's own chat when the board carries its chatId, else the agent page."""
+    cid = text(data.get('chatId')).strip().lower() if isinstance(data, dict) else ''
+    return f'https://app.glean.com/chat/{cid}?qe=https%3A%2F%2Fperimeterhealthcare-be.glean.com' if re.fullmatch(r'[0-9a-f]{32}', cid) else LIVE_LINK
+
+
 class StructuralError(Exception):
     """The JSON does not have the shape of the contract. Carries the path of the offending value."""
 
@@ -31,6 +37,8 @@ class StructuralError(Exception):
 
 
 def text(value):
+    if isinstance(value, (list, tuple)):
+        return '\n'.join(text(v) for v in value)
     return '' if value is None else str(value)
 
 

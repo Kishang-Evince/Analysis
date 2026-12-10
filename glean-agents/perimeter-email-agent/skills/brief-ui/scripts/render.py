@@ -272,7 +272,7 @@ def build_ctx(data):
     empty = n == 0 and not commit and not meet_views
     return {'as_of': co.text(as_of), 'vip': co.vip_pills(data.get('vipLine')),
             'kpis': co.kpis(data, lists, commit, None if not isinstance(data.get('meetings'), dict) else meet_views), 'sections': sections, 'commit': commit, 'meet': meet_views,
-            'notes': notes, 'summary': re.sub(r'(\d+) noise\b', r'\1 with no ask or left for later', co.text(data.get('summary'))) if co.show_left_out(data) else '', 'empty': empty, 'excluded': co.excluded_views(data), 'show_left_out': co.show_left_out(data), 'total': n, 'numbers': numbers,
+            'notes': notes, 'summary': re.sub(r'(\d+) noise\b', r'\1 with no ask or left for later', co.text(data.get('summary'))) if co.show_left_out(data) else '', 'live_link': co.run_link(data), 'empty': empty, 'excluded': co.excluded_views(data), 'show_left_out': co.show_left_out(data), 'total': n, 'numbers': numbers,
             'empty_text': 'Inbox is clear.',
             'drafts_on': any(v.get('draft') for _, _, _, items in sections for _, v in items)}
 

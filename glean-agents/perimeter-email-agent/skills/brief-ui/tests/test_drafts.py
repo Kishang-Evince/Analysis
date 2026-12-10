@@ -75,6 +75,14 @@ class Drafts(unittest.TestCase):
         self.assertEqual(after['must'][0]['originalMail']['from'], 'Dana Whitfield')
         self.assertIn('Can you send the pricing sheet?', after['must'][0]['originalMail']['body'])
 
+    def test_a_draft_body_that_arrives_as_a_list_of_lines_reads_as_plain_text(self):
+        listed = dict(draft('D1', 'C1', 'dana.whitfield.test@yopmail.com', ''),
+                      body={'contentType': 'text', 'content': ['\r', 'Hi Dana,\r', '', 'Sharing the sheet.', '', 'Regards,', 'Kishan']})
+        proc, html, after, _ = run(board(), files=(MAIL, {'value': [listed]}))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(after['must'][0]['draft']['body'], 'Hi Dana,\n\nSharing the sheet.\n\nRegards,\nKishan')
+        self.assertNotIn("['\\r'", html)
+
     def test_a_follow_up_draft_is_matched_by_subject_and_recipient(self):
         _, _, after, _ = run(board())
         self.assertEqual(after['waiting'][0]['draft']['id'], 'D3')

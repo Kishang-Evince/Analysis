@@ -163,7 +163,7 @@ def page(c):
     if c['meet']:
         body.append(sec_head('Meeting prep', len(c['meet']), 'pink') + meeting_html(c['meet']))
     vips = ''.join(vip(x) for x in c['vip'])
-    live = '' if c['empty'] else button(co.LIVE_LINK, 'Glean Agent', True)
+    live = '' if c['empty'] else button(c['live_link'], 'Glean Agent', True)
     sub = E(c["as_of"])
     notes = ''.join(f'<p style="margin:0 0 6px 0;font-size:13px;color:{MUTED}">{co.esc(x)}</p>' for x in c['notes'])
     foot = f'<div style="margin-top:28px;border-top:1px solid {LINE};padding-top:14px;font-size:13px;line-height:19px;color:{MUTED}">{notes}{E(c["summary"])}</div>' if (notes or co.has(c['summary'])) else ''

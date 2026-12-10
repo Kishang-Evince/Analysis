@@ -5,6 +5,7 @@ One JSON object for both pages (chat and email). Values are plain text, the scri
 ```
 asOf        optional. The date of the board, like "Nov 5, 2026". When it is missing the script writes today's date
 vipLine     text, optional. The "VIP and topics" line as plain text (no markdown marks, no semicolons). Join two or more entries with " | ", for example "VIP: dana | TOPIC: pricing sheet". The script sets vip from this line alone and removes a vip mark the line does not support. A topic you set by meaning stays, and the script adds a topic whose phrase is in the subject or ask. Shown above the title in chat only
+chatId      text, optional. The id of this chat, the 32 character code after /chat/ in the chat address. The Glean Agent button of the email then opens this run's chat. Leave the key out when you cannot tell the id
 highlights  text, optional and not shown. Neither page draws a Highlights block. The header holds only the title, the date and the VIP and topics pills
 must, waitingYou, review   lists of card
 waiting                    list of waitingCard

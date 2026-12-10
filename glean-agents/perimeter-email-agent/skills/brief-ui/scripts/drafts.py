@@ -46,10 +46,12 @@ def load_drafts(pattern):
 def body_of(m):
     b = m.get('body')
     if isinstance(b, dict):
-        return co.text(b.get('content')), co.text(b.get('contentType')).lower() == 'html' or '<' in co.text(b.get('content'))
+        c = co.text(b.get('content')).replace('\r', '')
+        return c, co.text(b.get('contentType')).lower() == 'html' or '<' in c
     if co.has(b):
-        return co.text(b), '<' in co.text(b)
-    return co.text(m.get('bodyPreview')), False
+        c = co.text(b).replace('\r', '')
+        return c, '<' in c
+    return co.text(m.get('bodyPreview')).replace('\r', ''), False
 
 
 def html_text(value):

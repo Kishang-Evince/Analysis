@@ -164,3 +164,9 @@ VIP and topics back on meetings (9 Dec 2026, at the user's request): the Meeting
 Run with VIP and topic tags back (9 Dec 2026, 7:22 PM mail): Budget sync came out with a clean title and time ("Budget sync [demo]" with a VIP tag, Dec 9 10:00 to 10:30), a Why line, Before the meeting (4 items with brackets and Source links, including the promise), Related emails, a Heads-up and Prepare first. Vendor call had no tag (no VIP attendee, no saved topic named in it), Before the meeting (3), a Heads-up and Prepare first. No "VIP |" heading. The Meeting prep tile read "VIP or topic: 1" in the board and in the email. This run also made reply drafts (CREATE_DRAFTS was on in the run form).
 
 Future plan: attach a related card only to the meeting it relates to. Today the gate gives the same overdue cards to every meeting, so each meeting reads Prepare first with the same Why line. A card should attach only when the meeting title, its attendees or its related email thread tie it to that card.
+
+## Run chat link in the brief email (Thu 10 Dec 2026, draft agent, Preview run)
+
+The run reads its own chat id (the artifact id is not readable). The board carries it as chatId and the Glean Agent button of the email opens that run's chat. Without a valid id the button opens the agent page. Deployed to both brief-ui copies in the draft agent. A Preview run wrote chatId, the sent email held the chat link, and the link opened the run chat with the board. Not published. Not tested: a scheduled run, a published run, and whether another user can open the link (the chat must be shared with them).
+
+Published Thu 10 Dec 2026 with a one item release note. Check run of the published agent (DAYS 3, drafts off): gate ok 38 of 38 rows, chatId in board.json equalled the id in the run chat address, and the Glean Agent button of the sent email pointed to that chat. Not tested: a scheduled run, and another user opening the link.

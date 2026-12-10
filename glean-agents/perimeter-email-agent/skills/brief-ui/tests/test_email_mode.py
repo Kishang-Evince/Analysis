@@ -68,6 +68,17 @@ class EmailPage(unittest.TestCase):
     def test_buttons_never_wrap(self):
         self.assertRegex(self.html, r'<a [^>]*white-space:nowrap[^>]*>Glean Agent &#8599;</a>')
 
+    def test_glean_agent_button_opens_the_run_chat_when_the_board_has_a_chat_id(self):
+        cid = '87293288bc534284be30a1b50d917dab'
+        _, html, _ = run_email(board(chatId=cid))
+        self.assertIn('href="https://app.glean.com/chat/' + cid + '?qe=', html)
+        self.assertNotIn('/chat/agents/', html)
+
+    def test_glean_agent_button_falls_back_to_the_agent_page_without_a_valid_chat_id(self):
+        for bad in (None, '', 'abc', 'x' * 32, '87293288bc534284be30a1b50d917dab/../x'):
+            _, html, _ = run_email(board(chatId=bad) if bad is not None else board())
+            self.assertIn('href="https://app.glean.com/chat/agents/', html, bad)
+
     def test_divider_lines_sit_in_the_vertical_middle_of_the_pill(self):
         line = ('valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>'
                 '<td style="border-top:2px solid #B3261E;font-size:1px;line-height:1px">&nbsp;</td></tr></table></td>')

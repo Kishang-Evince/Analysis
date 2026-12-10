@@ -625,7 +625,7 @@ describe('per-enhancement constants', () => {
   test('SCENARIOS is parity, then enhancements in ticket order, then cross-cutting, the explore pack and the demo seed', () => {
     const parity = named('PARITY_').flatMap(([, v]) => v);
     const enhancements = named('ENH_').flatMap(([, v]) => v);
-    const tail = [...mailer.CROSS_CUTTING_EMAILS, ...mailer.EXPLORE_EMAILS, ...mailer.DEMO_EMAILS];
+    const tail = [...mailer.CROSS_CUTTING_EMAILS, ...mailer.EXPLORE_EMAILS, ...mailer.SHOWCASE_EMAILS, ...mailer.DEMO_EMAILS];
     assert.equal(mailer.SCENARIOS.length, parity.length + enhancements.length + tail.length);
     assert.deepEqual(new Set(mailer.SCENARIOS.map((s) => s.id)), new Set([...parity, ...enhancements, ...tail].map((s) => s.id)));
     assert.equal(mailer.SCENARIOS[0].group.startsWith('A'), true);
@@ -1015,4 +1015,14 @@ describe('stage 8 style seeds (E25-02, E25-03, E25-10)', () => {
     assert.equal(find('E25-peer')?.group, 'E24');
     assert.deepEqual(validateCatalog(), []);
   });
+});
+
+test('showcase mails greet the mailbox owner by TEST_FIRST_NAME and carry no test tag', () => {
+  const config = { ...mailer.loadConfig({ TEST_FIRST_NAME: 'Priya' }, { dryRun: true }) };
+  const account = { from: 'sender@example.com' };
+  for (const s of mailer.SHOWCASE_EMAILS) {
+    const msg = mailer.buildMessage(s, { account, config, runId: 'r1' });
+    assert.doesNotMatch(msg.text + msg.subject, /\{first\}|\[demo\]|\[SHOW/);
+  }
+  assert.match(mailer.buildMessage(mailer.SHOWCASE_EMAILS[0], { account, config, runId: 'r1' }).text, /^Hi Priya,/);
 });
