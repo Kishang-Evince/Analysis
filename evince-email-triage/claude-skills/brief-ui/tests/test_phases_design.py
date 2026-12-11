@@ -103,7 +103,7 @@ class PhasesDesign(unittest.TestCase):
         b = board()
         b['ignored'] = [{'n': 1, 'subject': 'Old thread', 'cards': []}]
         page = phases_ui.render(b)
-        for part in ('class="pick"', 'igbar', 'data-undo', 'sec-ignored', 'X-Board-Token', 'Ignore hides cards'):
+        for part in ('class="pick"', 'igbar', 'data-undo', 'X-Board-Token', 'Ignore hides cards'):
             self.assertNotIn(part, page, part)
         self.assertIn('View only', page)
 
@@ -138,6 +138,38 @@ class PhasesDesign(unittest.TestCase):
         page = phases_ui.render(board(), interactive=True, token='t', rev='r')
         self.assertIn('The board changed, reloading', page)
         self.assertIn('unexpected reply', page)
+
+    def test_left_out_is_a_closed_collapsible_list(self):
+        b = board()
+        b['excluded'] = [{'subject': 'Zoom promo', 'from': 'teamzoom@e.zoom.us', 'code': 'INFO', 'reason': 'promotion, no ask', 'link': 'https://outlook.office.com/z'}]
+        page = phases_ui.render(b)
+        self.assertRegex(page, r'<details class="left"(?! open)')
+        t = text_of(page)
+        for part in ('Left out of this brief (1)', 'Zoom promo', 'teamzoom@e.zoom.us', 'promotion, no ask'):
+            self.assertIn(part, t)
+        self.assertIn('href="https://outlook.office.com/z"', page)
+
+    def test_left_out_is_absent_when_nothing_was_left_out(self):
+        self.assertNotIn('class="left"', phases_ui.render(board()))
+
+    def test_left_out_ignores_non_https_links(self):
+        b = board()
+        b['excluded'] = [{'subject': 'x', 'from': 'a@b.c', 'code': 'INFO', 'reason': 'r', 'link': 'javascript:alert(1)'}]
+        self.assertNotIn('javascript:', phases_ui.render(b))
+
+    def test_ignored_section_is_collapsible_and_titled_ignored(self):
+        b = board()
+        b['ignored'] = [{'n': 1, 'subject': 'Old thread', 'cards': [{}]}]
+        page = phases_ui.render(b, interactive=True, token='t', rev='r')
+        self.assertIn('<details class="ignored" open', page)
+        self.assertIn('Ignored (1)', text_of(page))
+
+    def test_page_without_the_server_lists_ignored_rows_but_has_no_undo(self):
+        b = board()
+        b['ignored'] = [{'n': 1, 'subject': 'Old thread', 'cards': [{}]}]
+        page = phases_ui.render(b)
+        self.assertIn('Old thread', text_of(page))
+        self.assertNotIn('data-undo', page)
 
     def test_interactive_note_says_ignore_only_hides(self):
         t = text_of(phases_ui.render(board(), interactive=True, token='t', rev='r'))

@@ -244,6 +244,14 @@ def render(d, interactive=False, token='', rev=''):
     .out{margin-top:8px}
     .out{display:inline-block;margin-top:8px;color:var(--lime);font-weight:700;text-decoration:none}
     .empty{color:var(--mute);margin:0}
+    details.ignored,details.left{margin:0;padding:18px 56px;border-top:1px solid var(--line)}
+    details.ignored summary,details.left summary{cursor:pointer;font:600 22px/1.2 "Inter",sans-serif;letter-spacing:-.02em;color:var(--ink);padding:6px 0;list-style:none}
+    details.ignored summary::-webkit-details-marker,details.left summary::-webkit-details-marker{display:none}
+    details.ignored summary::after,details.left summary::after{content:"+";margin-left:10px;color:var(--accent)}
+    details.ignored[open] summary::after,details.left[open] summary::after{content:"\\2212"}
+    details.ignored li,details.left li{display:flex;justify-content:space-between;gap:12px;align-items:center}
+    .lo{flex:none;color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+    @media (max-width:860px){details.ignored,details.left{padding-left:22px;padding-right:22px}}
     .ledger{list-style:none;padding:0;margin:0}
     .ledger li{padding:12px 0;border-bottom:1px solid var(--line)}
     .ledger li .k{display:block;margin-top:2px;text-transform:none;letter-spacing:0;font-weight:500}
@@ -332,10 +340,7 @@ def render(d, interactive=False, token='', rev=''):
 .igbar button,.undo{font:600 13px "Inter",sans-serif;border:0;border-radius:999px;padding:8px 16px;cursor:pointer;background:var(--lime);color:var(--lime-ink)}
 .undo{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .undo:hover{border-color:var(--ink)}
-#sec-ignored{padding:40px 56px 24px;border-top:1px solid var(--line)}
-#sec-ignored h2{font:600 28px/1.1 "Inter",sans-serif;letter-spacing:-.02em;margin:0 0 12px}
-#sec-ignored li{display:flex;justify-content:space-between;gap:12px;align-items:center}
-@media (max-width:860px){#sec-ignored{padding-left:22px;padding-right:22px}.igbar{right:12px;bottom:70px}}
+@media (max-width:860px){.igbar{right:12px;bottom:70px}}
 """
     IJS = """
 (function(){
@@ -367,11 +372,32 @@ def render(d, interactive=False, token='', rev=''):
         rows = [r for r in (d.get('ignored') or []) if isinstance(r, dict)]
         if not rows:
             return ''
+
+        def undo(r):
+            if not interactive:
+                return ''
+            return (f'<button type="button" class="undo" data-undo="{int(r.get("n") or 0)}" '
+                    f'aria-label="Undo ignoring {E(r.get("subject"))}">Undo</button>')
         items = ''.join(
             f'<li><span><b>{E(r.get("subject"))}</b> <span class="k">{len(r.get("cards") or [])} card'
-            f'{"" if len(r.get("cards") or []) == 1 else "s"}</span></span>'
-            f'<button type="button" class="undo" data-undo="{int(r.get("n") or 0)}" aria-label="Undo ignoring {E(r.get("subject"))}">Undo</button></li>' for r in rows)
-        return f'<section class="phase" id="sec-ignored"><h2>Ignored ({len(rows)})</h2><ul class="ledger">{items}</ul></section>'
+            f'{"" if len(r.get("cards") or []) == 1 else "s"}</span></span>{undo(r)}</li>' for r in rows)
+        return (f'<details class="ignored" open id="sec-ignored"><summary>Ignored ({len(rows)})</summary>'
+                f'<ul class="ledger">{items}</ul></details>')
+
+    def left_out_html():
+        rows = [r for r in (d.get('excluded') or []) if isinstance(r, dict)]
+        if not rows:
+            return ''
+
+        def open_link(r):
+            url = str(r.get('link') or '')
+            return (f'<a class="lo" href="{E(url)}" target="_blank" rel="noopener noreferrer">Open</a>'
+                    if url.startswith('https://') else '')
+        items = ''.join(
+            f'<li><span><b>{E(r.get("subject"))}</b> <span class="k">{E(r.get("from"))} &middot; {E(r.get("reason"))}</span></span>'
+            f'{open_link(r)}</li>' for r in rows)
+        return (f'<details class="left" id="sec-left"><summary>Left out of this brief ({len(rows)})</summary>'
+                f'<ul class="ledger">{items}</ul></details>')
 
     def js_literal(value):
         return json.dumps(str(value)).replace('<', '\\u003c')
@@ -395,7 +421,7 @@ def render(d, interactive=False, token='', rev=''):
                 f'{phase_html}'
                 f'{section(5, "commit", "Commitments", counts_commit, "<ul class=\"ledger\">" + commit_html + "</ul>")}'
                 f'{section(6, "meet", "Meeting prep", len(meet), meet_html)}'
-                f'{ignored_html() if interactive else ""}'
+                f'{ignored_html()}{left_out_html()}'
                 f'<p class="foot">{E(d.get("summary"))}</p></main>'
                 f'<div class="bar" role="region" aria-label="Next action"><span class="c">{bar_counts}</span>{bar_action}</div>'
                 f'{IBAR if interactive else ""}'
