@@ -6,9 +6,10 @@ render(data) takes the board dict (after the usual VIP, topic and ordering steps
 Read-only: there is no Ignore, Undo or Re-write here. Every card field stays on the page (the face or Details).
 """
 import html
+import json
 
 
-def render(d):
+def render(d, interactive=False, token='', rev=''):
     E = lambda s: html.escape(str(s if s is not None else ''), quote=True)
     ok = lambda v: v not in (None, '', [], {})
 
@@ -74,6 +75,12 @@ def render(d):
                        for k, val in pairs if ok(val))
 
 
+    def select_box(c):
+        if not interactive:
+            return ''
+        return (f'<label class="sel"><input type="checkbox" class="pick" data-n="{c["n"]}" '
+                f'aria-label="Select card {c["n"]}"></label>')
+
     def story(c):
         """One compact card. The face carries what V1 showed: who, subject, the ask, why, due, how sure. Details hold only what the
         face does not: action, ownership, thread size and the three updates (or sent and staleness for a request you made)."""
@@ -97,7 +104,7 @@ def render(d):
         detail = (f'<details><summary>Details <span aria-hidden="true">+</span></summary><div class="dgrid">{grid_html}</div>'
                   + (f'<div class="dupd"><span class="k">Updates</span>{upd_html}</div>' if upd_html else '') + '</details>')
         return (f'<article class="item reveal" id="c{c["n"]}" data-n="{c["n"]}" data-sec="{c["key"]}">'
-                f'<p class="kind"><span class="cn">{c["n"]:02d}</span>{E(KIND[c["key"]])} &middot; <span class="when">{E(due_text(c) or "No due date")}</span></p>'
+                f'<p class="kind">{select_box(c)}<span class="cn">{c["n"]:02d}</span>{E(KIND[c["key"]])} &middot; <span class="when">{E(due_text(c) or "No due date")}</span></p>'
                 f'<h3>{E(ask(c))}</h3><p class="by">{E(who(c))} &middot; {E(v.get("subject"))}{topic}</p>'
                 f'<p class="why">{line_html}</p>{detail}{link}</article>')
 
@@ -316,21 +323,80 @@ def render(d):
     """
 
 
+    ICSS = """
+.sel{display:inline-flex;margin-right:10px;vertical-align:middle}
+.pick{width:18px;height:18px;accent-color:var(--accent,#4F6B00);cursor:pointer}
+.item[aria-selected="true"]{border-color:var(--accent,#4F6B00);box-shadow:0 0 0 2px rgba(79,107,0,.25)}
+.igbar{position:fixed;right:24px;bottom:84px;z-index:6;display:flex;align-items:center;gap:12px;background:var(--lime-ink);color:var(--lime);border-radius:999px;padding:8px 8px 8px 18px;font:600 14px "Inter",sans-serif;box-shadow:0 18px 40px -12px rgba(20,35,28,.35)}
+.igbar[hidden]{display:none}
+.igbar button,.undo{font:600 13px "Inter",sans-serif;border:0;border-radius:999px;padding:8px 16px;cursor:pointer;background:var(--lime);color:var(--lime-ink)}
+.undo{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.undo:hover{border-color:var(--ink)}
+#sec-ignored{padding:40px 56px 24px;border-top:1px solid var(--line)}
+#sec-ignored h2{font:600 28px/1.1 "Inter",sans-serif;letter-spacing:-.02em;margin:0 0 12px}
+#sec-ignored li{display:flex;justify-content:space-between;gap:12px;align-items:center}
+@media (max-width:860px){#sec-ignored{padding-left:22px;padding-right:22px}.igbar{right:12px;bottom:70px}}
+"""
+    IJS = """
+(function(){
+  var TOKEN=__TOKEN__, REV=__REV__;
+  var picks=[].slice.call(document.querySelectorAll('.pick'));
+  var bar=document.getElementById('igbar'), txt=document.getElementById('igtxt'), btn=document.getElementById('igbtn');
+  function chosen(){return picks.filter(function(p){return p.checked;}).map(function(p){return parseInt(p.dataset.n,10);});}
+  function refresh(){var c=chosen();bar.hidden=!c.length;txt.textContent=c.length?('Ignore '+c.join(', ')):'';}
+  function act(path,numbers){
+    fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Board-Token':TOKEN},body:JSON.stringify({numbers:numbers,rev:REV})})
+      .then(function(r){return r.json().then(function(j){return {status:r.status,body:j};});})
+      .then(function(res){
+        if(res.status===200||res.status===409){location.reload();return;}
+        bar.hidden=false;txt.textContent=(res.body&&res.body.error)||'Something went wrong';
+      })
+      .catch(function(){bar.hidden=false;txt.textContent='Could not reach the board server';});
+  }
+  picks.forEach(function(p){p.addEventListener('change',function(){
+    var item=p.closest('.item');if(item)item.setAttribute('aria-selected',p.checked?'true':'false');refresh();});});
+  btn.addEventListener('click',function(){var c=chosen();if(c.length)act('/ignore',c);});
+  [].slice.call(document.querySelectorAll('[data-undo]')).forEach(function(b){
+    b.addEventListener('click',function(){act('/undo',[parseInt(b.dataset.undo,10)]);});});
+})();
+"""
+
+    def ignored_html():
+        rows = [r for r in (d.get('ignored') or []) if isinstance(r, dict)]
+        if not rows:
+            return ''
+        items = ''.join(
+            f'<li><span><b>{E(r.get("subject"))}</b> <span class="k">{len(r.get("cards") or [])} card'
+            f'{"" if len(r.get("cards") or []) == 1 else "s"}</span></span>'
+            f'<button type="button" class="undo" data-undo="{int(r.get("n") or 0)}">Undo</button></li>' for r in rows)
+        return f'<section class="phase" id="sec-ignored"><h2>Ignored ({len(rows)})</h2><ul class="ledger">{items}</ul></section>'
+
+    def js_literal(value):
+        return json.dumps(str(value)).replace('<', '\\u003c')
+
+    VO_TEXT = ('Ignore hides cards on this board only. Nothing in Outlook changes.' if interactive else
+               'View only. Ignore, Undo and draft Re-write need write access and are not available yet.')
+
+    IBAR = '<div id="igbar" class="igbar" role="status" aria-live="polite" hidden><span id="igtxt"></span><button id="igbtn" type="button">Ignore</button></div>'
+    ISCRIPT = '<script>' + IJS.replace('__TOKEN__', js_literal(token)).replace('__REV__', js_literal(rev)) + '</script>'
+
     def build():
         return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                f'<title>Daily brief</title><style>{CSS}</style></head><body><div class="shell">'
+                f'<title>Daily brief</title><style>{CSS}{ICSS if interactive else ""}</style></head><body><div class="shell">'
                 f'<aside class="rail"><span class="brand">Daily brief</span><span class="date">{E(d.get("asOf"))}</span>'
                 f'<nav aria-label="Summary">{kpi_pills()}</nav>'
                 f'<span class="vert">{E(d.get("vipLine"))}</span></aside>'
                 f'<main><section class="hero"><span class="ghostword" aria-hidden="true">{len(cards):02d}</span>'
                 f'<h1>{counts["past"] + counts["today"]} to act on, <em>{len(cards)}</em> open.</h1>'
                 f'<p>{E(d.get("summary"))}</p>'
-                '<p class="vo">View only. Ignore, Undo and draft Re-write need write access and are not available yet.</p></section>'
+                f'<p class="vo">{VO_TEXT}</p></section>'
                 f'{phase_html}'
                 f'{section(5, "commit", "Commitments", counts_commit, "<ul class=\"ledger\">" + commit_html + "</ul>")}'
                 f'{section(6, "meet", "Meeting prep", len(meet), meet_html)}'
+                f'{ignored_html() if interactive else ""}'
                 f'<p class="foot">{E(d.get("summary"))}</p></main>'
                 f'<div class="bar" role="region" aria-label="Next action"><span class="c">{bar_counts}</span>{bar_action}</div>'
-                f'<script>{JS}</script></div></body></html>')
+                f'{IBAR if interactive else ""}'
+                f'<script>{JS}</script>{ISCRIPT if interactive else ""}</div></body></html>')
 
     return build()

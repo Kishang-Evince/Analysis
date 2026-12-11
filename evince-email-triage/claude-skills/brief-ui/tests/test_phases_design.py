@@ -99,6 +99,37 @@ class PhasesDesign(unittest.TestCase):
             self.assertIn('class="kp"', page)
             self.assertIn('View only', page)
 
+    def test_default_output_is_unchanged_without_interactive(self):
+        b = board()
+        self.assertEqual(phases_ui.render(b), phases_ui.render(b, interactive=False))
+        self.assertNotIn('class="pick"', phases_ui.render(b))
+
+    def test_interactive_has_one_checkbox_per_card(self):
+        page = phases_ui.render(board(), interactive=True, token='t', rev='r')
+        self.assertEqual(len(re.findall(r'class="pick"', page)), 3)
+
+    def test_interactive_lists_ignored_rows_with_undo(self):
+        b = board()
+        b['ignored'] = [{'n': 1, 'subject': 'Old thread', 'cards': [{'section': 'must', 'index': 0, 'card': {}}]}]
+        page = phases_ui.render(b, interactive=True, token='t', rev='r')
+        self.assertIn('Old thread', text_of(page))
+        self.assertEqual(len(re.findall(r'data-undo="1"', page)), 1)
+
+    def test_interactive_embeds_token_and_rev_escaped(self):
+        page = phases_ui.render(board(), interactive=True, token='a</script>b', rev='r1')
+        self.assertNotIn('a</script>b', page)
+        self.assertIn('a\\u003c/script>b', page)
+        self.assertIn('"r1"', page)
+
+    def test_interactive_script_sends_the_token_header(self):
+        page = phases_ui.render(board(), interactive=True, token='t', rev='r')
+        self.assertIn('X-Board-Token', page)
+
+    def test_interactive_note_says_ignore_only_hides(self):
+        t = text_of(phases_ui.render(board(), interactive=True, token='t', rev='r'))
+        self.assertIn('Ignore hides cards on this board only', t)
+        self.assertNotIn('View only', t)
+
 
 if __name__ == '__main__':
     unittest.main()

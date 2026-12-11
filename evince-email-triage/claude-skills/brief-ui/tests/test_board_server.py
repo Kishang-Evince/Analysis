@@ -80,6 +80,13 @@ class BoardServer(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('Daily brief', data.decode())
 
+    def test_served_page_is_interactive_and_carries_the_current_rev(self):
+        status, data = self.s.req('GET', f'/?t={TOKEN}', token=False)
+        page = data.decode()
+        self.assertEqual(page.count('class="pick"'), 4)
+        self.assertIn(json.dumps(self.s.rev()), page)
+        self.assertIn(json.dumps(TOKEN), page)
+
     def test_get_root_without_token_is_403(self):
         status, _ = self.s.req('GET', '/', token=False)
         self.assertEqual(status, 403)

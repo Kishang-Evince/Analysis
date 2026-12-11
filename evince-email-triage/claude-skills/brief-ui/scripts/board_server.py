@@ -97,7 +97,7 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
             try:
                 if url.path == '/state':
                     return self.send_json(200, {'ignored': rd.ignored_rows(data), 'rev': rev_of(raw)})
-                page = phases_ui.render(rd.prepare(data))
+                page = phases_ui.render(rd.prepare(data), interactive=True, token=token, rev=rev_of(raw))
             except co.StructuralError as e:
                 return self.fail(400, str(e))
             self.send_body(200, page, 'text/html; charset=utf-8')
