@@ -157,6 +157,8 @@ Outcome: a pilot user can run the board in Claude and get the same sections as V
 
 ## Milestone 3: Ignore and Undo
 
+**Status 2026-12-11:** the board side is built as a local server in Claude Code, see `docs/superpowers/specs/2026-12-11-local-ignore-server-design.md` and the plan beside it. Ignore and Undo work with one click and by typed command, and the list lives in `board.json` for the session. Ignore hides cards on the board only. Setting the Outlook category waits for write access (probe P2). The steps below that depend on categories are still open.
+
 Outcome: Ignore and Undo work and last between chats, or are shipped as per-chat only as the spike decided.
 
 ### Task 3.1: Ignore and Undo
@@ -226,8 +228,8 @@ Outcome: the pilot group can install and use it, and the admin knows what to swi
 
 **Interfaces:** Produces one zip per skill in `claude-skills/dist/`, each holding a top-level `SKILL.md`.
 
-- [ ] **Step 1:** Write a test that builds the zips and asserts each holds `SKILL.md` at the top level.
-- [ ] **Step 2:** Implement `build_zips.py` from the V2 folder's `skills/build_zip.py`. Run it and the test.
-- [ ] **Step 3:** Write the admin steps: enable the connector, Entra consent, write tools set to Needs approval, add the skills for the pilot group by the route that matches the plan tier.
-- [ ] **Step 4:** Write the release note for end users in plain words, grouped by feature with a short example each, and review it with the user before anything is shared.
+- [x] **Step 1:** Write a test that builds the zips and asserts each holds `SKILL.md` at the top level.
+- [x] **Step 2:** Implement `build_zips.py` from the V2 folder's `skills/build_zip.py`. Run it and the test.
+- [x] **Step 3:** Write the admin steps: enable the connector, Entra consent, write tools set to Needs approval, add the skills for the pilot group by the route that matches the plan tier. Done in `claude-skills/pilot/admin-steps.md`, with a Claude Code route (skills as folders). Write tools stay out until write access is approved.
+- [ ] **Step 4:** Write the release note for end users in plain words, grouped by feature with a short example each, and review it with the user before anything is shared. Draft written in `claude-skills/pilot/release-note.md` (2026-12-11). Waiting for the user's review. The pilot guide is in `claude-skills/pilot/pilot-guide.md`.
 - [ ] **Step 5:** Add each pilot user, run one board with them, and record their feedback for the next round.
