@@ -3,7 +3,7 @@
 
 Usage: python3 resolve.py N[,N...]        (Ignore: N is a card number)
        python3 resolve.py --undo N[,N...] (Undo: N is a row number of "Ignored this session", the ids come with the ignore category taken out of their categories)
-Reads /home/user/output/board.json and the List messages results that the run saved, and prints one line of JSON:
+Reads board.json of the run folder (TRIAGE_WORKDIR) and the List messages results that the run saved, and prints one line of JSON:
 {"items": [{"n", "subject", "found", "already", "messages": [{"id", "categories"}]}], "files": N}
 N is the card number of the board (order must, waitingYou, waiting, review, the same as the board script prints).
 messages holds the key message of the card (the newest of its conversation) and the unmarked twins of the same ask (same subject, sender and day).
@@ -19,7 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ignore_filter as f  # noqa: E402
 
-BOARD = '/home/user/output/board.json'
+BOARD = os.path.join(os.environ.get('TRIAGE_WORKDIR', 'triage_work'), 'board.json')
 KEYS = ('must', 'waitingYou', 'waiting', 'review')
 
 

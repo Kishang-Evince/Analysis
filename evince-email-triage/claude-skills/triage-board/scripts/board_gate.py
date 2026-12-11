@@ -208,7 +208,7 @@ REQUEST_NOTE = ' (this reason names a request or an ask, so the row needs a card
 CODE_NOTE = ' (start the reason with a code: ACK, INFO, DUP, REPLIED or LATER, then a colon)'
 INBOUND_ASK_NOTE = ' (this mail asks you for something, it needs a card, or NOASK: <words> when nothing is really asked of you)'
 SENT_ASK_NOTE = ' (this sent mail asks for something and has no real reply yet (an out of office or delivery failure is not one), it needs a Waiting on others card, or NOASK: <words> when nothing is really asked)'
-CUT_NOTE = ' (the preview was cut off, read the full message with Get email message and save its text in bodies.json under this label, then run the gate again)'
+CUT_NOTE = ' (the preview was cut off, read the full message with read_resource and save its text in bodies.json under this label, then run the gate again)'
 
 
 def norm(reason):

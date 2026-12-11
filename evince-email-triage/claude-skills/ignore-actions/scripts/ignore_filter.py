@@ -13,7 +13,7 @@ import json
 import os
 import sys
 
-MAIL_GLOB = '/home/user/tool_output/OUTLOOK_LIST_MESSAGES_*/OUTLOOK_LIST_MESSAGES_*.json'
+MAIL_GLOB = os.path.join(os.environ.get('TRIAGE_WORKDIR', 'triage_work'), 'mail_*.json')
 IGNORED = 'Brief: Ignored'
 
 

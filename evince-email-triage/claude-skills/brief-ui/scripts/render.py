@@ -27,8 +27,9 @@ import email_ui  # noqa: E402
 
 NEW_REPLY = 'New reply since ignored.'
 IGNORED = 'Brief: Ignored'
-MAIL_GLOB = '/home/user/tool_output/OUTLOOK_LIST_MESSAGES_*/OUTLOOK_LIST_MESSAGES_*.json'
-GATE = '/home/user/skills/triage-board/scripts/board_gate.py'
+WORKDIR = os.environ.get('TRIAGE_WORKDIR', 'triage_work')  # the run folder
+MAIL_GLOB = os.path.join(WORKDIR, 'drafts_*.json')  # draft lists, only used once drafts exist (write access)
+GATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'triage-board', 'scripts', 'board_gate.py')
 
 # ---- chat data ops (ported from board-widget) ---------------------------
 

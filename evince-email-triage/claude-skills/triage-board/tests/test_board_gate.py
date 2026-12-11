@@ -247,7 +247,7 @@ class CommitmentGapTests(unittest.TestCase):
 
 
 class CutPreviewTests(unittest.TestCase):
-    NOTE = ' (the preview was cut off, read the full message with Get email message and save its text in bodies.json under this label, then run the gate again)'
+    NOTE = ' (the preview was cut off, read the full message with read_resource and save its text in bodies.json under this label, then run the gate again)'
 
     def test_info_on_a_cut_off_preview_needs_its_full_text_saved(self):
         row = {'previewCut': True, 'auto': False}
