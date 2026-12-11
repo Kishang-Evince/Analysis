@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 'scripts'))
 sys.path.insert(0, HERE)
 
 import board_server as bs  # noqa: E402
+import render as rd  # noqa: E402
 from test_phases_design import board  # noqa: E402
 
 TOKEN = 'tok-123'
@@ -220,6 +221,39 @@ class BoardServerEdges(unittest.TestCase):
         self.addCleanup(s.close)
         status, _ = s.req('GET', f'/?t={TOKEN}', token=False)
         self.assertEqual(status, 422)
+
+
+class AtomicWrite(unittest.TestCase):
+    def test_roundtrip_keeps_non_ascii_text(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'board.json')
+            rd.write_json_atomic(path, {'who': 'Zoë Müller'})
+            with open(path, encoding='utf-8') as f:
+                self.assertEqual(json.load(f), {'who': 'Zoë Müller'})
+            self.assertEqual(os.listdir(d), ['board.json'])
+
+    def test_failed_write_keeps_the_old_file_and_leaves_no_tmp(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'board.json')
+            rd.write_json_atomic(path, {'ok': 1})
+            with self.assertRaises(TypeError):
+                rd.write_json_atomic(path, {'bad': object()})
+            with open(path, encoding='utf-8') as f:
+                self.assertEqual(json.load(f), {'ok': 1})
+            self.assertEqual(os.listdir(d), ['board.json'])
+
+    def test_typed_ignore_leaves_no_tmp_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, 'board.json')
+            with open(src, 'w', encoding='utf-8') as f:
+                json.dump(four_card_board(), f)
+            r = subprocess.run([sys.executable, os.path.join(HERE, '..', 'scripts', 'render.py'), src, os.path.join(d, 'out.html'),
+                                '--mode', 'chat', '--view-only', '--design', 'phases', '--ignore', '1'],
+                               capture_output=True, text=True, env=dict(os.environ, TRIAGE_WORKDIR=d))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual([x for x in os.listdir(d) if x.endswith('.tmp')], [])
+            with open(src, encoding='utf-8') as f:
+                self.assertEqual(len(json.load(f)['ignored']), 1)
 
 
 class BoardServerCli(unittest.TestCase):

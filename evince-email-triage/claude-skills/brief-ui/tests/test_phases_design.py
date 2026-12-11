@@ -99,10 +99,13 @@ class PhasesDesign(unittest.TestCase):
             self.assertIn('class="kp"', page)
             self.assertIn('View only', page)
 
-    def test_default_output_is_unchanged_without_interactive(self):
+    def test_default_output_has_none_of_the_interactive_parts(self):
         b = board()
-        self.assertEqual(phases_ui.render(b), phases_ui.render(b, interactive=False))
-        self.assertNotIn('class="pick"', phases_ui.render(b))
+        b['ignored'] = [{'n': 1, 'subject': 'Old thread', 'cards': []}]
+        page = phases_ui.render(b)
+        for part in ('class="pick"', 'igbar', 'data-undo', 'sec-ignored', 'X-Board-Token', 'Ignore hides cards'):
+            self.assertNotIn(part, page, part)
+        self.assertIn('View only', page)
 
     def test_interactive_has_one_checkbox_per_card(self):
         page = phases_ui.render(board(), interactive=True, token='t', rev='r')
@@ -124,6 +127,17 @@ class PhasesDesign(unittest.TestCase):
     def test_interactive_script_sends_the_token_header(self):
         page = phases_ui.render(board(), interactive=True, token='t', rev='r')
         self.assertIn('X-Board-Token', page)
+
+    def test_undo_button_names_its_subject(self):
+        b = board()
+        b['ignored'] = [{'n': 1, 'subject': 'Old thread', 'cards': []}]
+        page = phases_ui.render(b, interactive=True, token='t', rev='r')
+        self.assertIn('aria-label="Undo ignoring Old thread"', page)
+
+    def test_interactive_script_explains_stale_and_unreadable_replies(self):
+        page = phases_ui.render(board(), interactive=True, token='t', rev='r')
+        self.assertIn('The board changed, reloading', page)
+        self.assertIn('unexpected reply', page)
 
     def test_interactive_note_says_ignore_only_hides(self):
         t = text_of(phases_ui.render(board(), interactive=True, token='t', rev='r'))

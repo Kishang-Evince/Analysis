@@ -74,6 +74,22 @@ def numbered(data):
     return out
 
 
+def write_json_atomic(path, data):
+    """Write data as JSON beside path, then swap it in with one rename, so a reader never sees half a file and a failed write
+    leaves the old file and no temp file behind."""
+    tmp = f'{path}.{os.getpid()}.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8', newline='') as f:
+            json.dump(data, f, ensure_ascii=False)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def prepare(data):
     """The steps every board goes through before it is drawn or changed: join people, mark VIP and topics, order the cards."""
     return co.order_cards(co.mark_vip_topics(co.join_people(data)))
@@ -425,8 +441,7 @@ def main(argv):
                 for row in dr.show(data, parse_numbers(opval, 'show-drafts')):
                     print(json.dumps(row, ensure_ascii=False))
                 if filled:
-                    with open(source, 'w', encoding='utf-8', newline='') as f:
-                        json.dump(data, f, ensure_ascii=False)
+                    write_json_atomic(source, data)
                 return 0
             if op == 'ignore':
                 data, missing = apply_ignore(data, parse_numbers(opval, 'ignore'))
@@ -468,8 +483,7 @@ def main(argv):
     with open(target, 'w', encoding='utf-8', newline='') as f:
         f.write(html)
     if mode == 'chat' and (op or filled or summary.get('labeled') or summary.get('dropped')):
-        with open(source, 'w', encoding='utf-8', newline='') as f:
-            json.dump(data, f, ensure_ascii=False)
+        write_json_atomic(source, data)
     print(json.dumps(summary, ensure_ascii=False, separators=(',', ':')))
     return 0
 

@@ -346,10 +346,12 @@ def render(d, interactive=False, token='', rev=''):
   function refresh(){var c=chosen();bar.hidden=!c.length;txt.textContent=c.length?('Ignore '+c.join(', ')):'';}
   function act(path,numbers){
     fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Board-Token':TOKEN},body:JSON.stringify({numbers:numbers,rev:REV})})
-      .then(function(r){return r.json().then(function(j){return {status:r.status,body:j};});})
+      .then(function(r){return r.json().then(function(j){return {status:r.status,body:j};},function(){return {status:r.status,body:null};});})
       .then(function(res){
-        if(res.status===200||res.status===409){location.reload();return;}
-        bar.hidden=false;txt.textContent=(res.body&&res.body.error)||'Something went wrong';
+        if(res.status===200){location.reload();return;}
+        bar.hidden=false;
+        if(res.status===409){txt.textContent='The board changed, reloading';setTimeout(function(){location.reload();},900);return;}
+        txt.textContent=(res.body&&res.body.error)||('The board server sent an unexpected reply ('+res.status+')');
       })
       .catch(function(){bar.hidden=false;txt.textContent='Could not reach the board server';});
   }
@@ -368,7 +370,7 @@ def render(d, interactive=False, token='', rev=''):
         items = ''.join(
             f'<li><span><b>{E(r.get("subject"))}</b> <span class="k">{len(r.get("cards") or [])} card'
             f'{"" if len(r.get("cards") or []) == 1 else "s"}</span></span>'
-            f'<button type="button" class="undo" data-undo="{int(r.get("n") or 0)}">Undo</button></li>' for r in rows)
+            f'<button type="button" class="undo" data-undo="{int(r.get("n") or 0)}" aria-label="Undo ignoring {E(r.get("subject"))}">Undo</button></li>' for r in rows)
         return f'<section class="phase" id="sec-ignored"><h2>Ignored ({len(rows)})</h2><ul class="ledger">{items}</ul></section>'
 
     def js_literal(value):

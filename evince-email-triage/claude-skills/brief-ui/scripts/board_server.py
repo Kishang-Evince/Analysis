@@ -165,10 +165,7 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
                     data, missing = op(rd.prepare(data), sorted(set(nums)))
                 except co.StructuralError as e:
                     return self.fail(400, str(e))
-                tmp = board_path + '.tmp'
-                with open(tmp, 'w', encoding='utf-8', newline='') as f:
-                    json.dump(data, f, ensure_ascii=False)
-                os.replace(tmp, board_path)
+                rd.write_json_atomic(board_path, data)
                 with open(board_path, 'rb') as f:
                     new_rev = rev_of(f.read())
             self.send_json(200, {'ok': True, 'rev': new_rev, 'missing': missing})
