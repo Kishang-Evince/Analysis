@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""A small local server for the board page, so Ignore and Undo work with one click in Claude Code.
+
+make_server(workdir, token) serves the board in workdir/board.json on 127.0.0.1 and writes every change back to that file,
+the same file the typed commands use. Routes: GET / (the page, needs ?t=token), GET /state, POST /ignore, POST /undo, POST /quit.
+Writes need the X-Board-Token header, a local Host and Origin, a body under 4096 bytes and the current rev (a hash of the file),
+so a stale page cannot ignore the wrong card. Standard library only.
+"""
+import hashlib
+import hmac
+import json
+import os
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+import components as co
+import phases_ui
+import render as rd
+
+MAX_BODY = 4096
+
+
+def rev_of(raw):
+    return hashlib.sha256(raw).hexdigest()[:12]
+
+
+def make_server(workdir, token, host='127.0.0.1', port=0):
+    lock = threading.Lock()
+    board_path = os.path.join(workdir, 'board.json')
+
+    class Handler(BaseHTTPRequestHandler):
+        server_version = 'BoardServer'
+
+        def log_message(self, *args):
+            pass
+
+        def send_body(self, status, body, ctype):
+            data = body.encode('utf-8') if isinstance(body, str) else body
+            self.send_response(status)
+            self.send_header('Content-Type', ctype)
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(data)
+
+        def send_json(self, status, obj):
+            self.send_body(status, json.dumps(obj, ensure_ascii=False), 'application/json; charset=utf-8')
+
+        def fail(self, status, message):
+            self.send_json(status, {'ok': False, 'error': message})
+
+        def is_local(self):
+            port_now = self.server.server_address[1]
+            hosts = {f'127.0.0.1:{port_now}', f'localhost:{port_now}'}
+            if self.headers.get('Host', '') not in hosts:
+                return False
+            origin = self.headers.get('Origin')
+            return origin is None or origin in {f'http://{h}' for h in hosts}
+
+        def has_token(self, query):
+            given = self.headers.get('X-Board-Token') or (query.get('t') or [''])[0]
+            return hmac.compare_digest(given.encode(), token.encode())
+
+        def load(self):
+            """The board file as (raw bytes, data), or None after sending the error."""
+            try:
+                with open(board_path, 'rb') as f:
+                    raw = f.read()
+            except FileNotFoundError:
+                self.fail(404, 'board.json was not found in the run folder')
+                return None
+            try:
+                data = json.loads(raw)
+            except ValueError as e:
+                self.fail(500, f'board.json is not valid JSON: {e}')
+                return None
+            if not isinstance(data, dict):
+                self.fail(500, 'board.json must hold one JSON object')
+                return None
+            if data.get('gate') == 'refused':
+                self.fail(422, 'The board check refused this board, so it is not shown')
+                return None
+            return raw, data
+
+        def do_GET(self):
+            url = urlparse(self.path)
+            query = parse_qs(url.query)
+            if not self.is_local() or not self.has_token(query):
+                return self.fail(403, 'forbidden')
+            if url.path not in ('/', '/state'):
+                return self.fail(404, 'not found')
+            loaded = self.load()
+            if loaded is None:
+                return
+            raw, data = loaded
+            try:
+                if url.path == '/state':
+                    return self.send_json(200, {'ignored': rd.ignored_rows(data), 'rev': rev_of(raw)})
+                page = phases_ui.render(rd.prepare(data))
+            except co.StructuralError as e:
+                return self.fail(400, str(e))
+            self.send_body(200, page, 'text/html; charset=utf-8')
+
+        def do_POST(self):
+            path = urlparse(self.path).path
+            if not self.is_local() or not self.has_token({}):
+                return self.fail(403, 'forbidden')
+            if path not in ('/ignore', '/undo', '/quit'):
+                return self.fail(404, 'not found')
+            try:
+                length = int(self.headers.get('Content-Length') or 0)
+            except ValueError:
+                return self.fail(400, 'bad Content-Length')
+            if length > MAX_BODY:
+                return self.fail(413, 'request too large')
+            body = self.rfile.read(length) if length else b''
+            if path == '/quit':
+                self.send_json(200, {'ok': True})
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return
+            try:
+                req = json.loads(body)
+            except ValueError:
+                return self.fail(400, 'body must be JSON')
+            nums = req.get('numbers') if isinstance(req, dict) else None
+            if (not isinstance(nums, list) or not nums
+                    or any(isinstance(n, bool) or not isinstance(n, int) or n < 1 for n in nums)):
+                return self.fail(400, 'numbers must be a list of whole card numbers, 1 or more')
+            with lock:
+                loaded = self.load()
+                if loaded is None:
+                    return
+                raw, data = loaded
+                if req.get('rev') != rev_of(raw):
+                    return self.fail(409, 'the board changed, reload the page')
+                try:
+                    op = rd.apply_ignore if path == '/ignore' else rd.apply_undo
+                    data, missing = op(rd.prepare(data), sorted(set(nums)))
+                except co.StructuralError as e:
+                    return self.fail(400, str(e))
+                tmp = board_path + '.tmp'
+                with open(tmp, 'w', encoding='utf-8', newline='') as f:
+                    json.dump(data, f, ensure_ascii=False)
+                os.replace(tmp, board_path)
+                with open(board_path, 'rb') as f:
+                    new_rev = rev_of(f.read())
+            self.send_json(200, {'ok': True, 'rev': new_rev, 'missing': missing})
+
+    server = ThreadingHTTPServer((host, port), Handler)
+    server.daemon_threads = True
+    return server

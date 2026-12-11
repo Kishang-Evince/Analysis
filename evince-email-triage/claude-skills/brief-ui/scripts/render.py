@@ -74,6 +74,11 @@ def numbered(data):
     return out
 
 
+def prepare(data):
+    """The steps every board goes through before it is drawn or changed: join people, mark VIP and topics, order the cards."""
+    return co.order_cards(co.mark_vip_topics(co.join_people(data)))
+
+
 def apply_ignore(data, ns):
     """Remove the cards numbered ns. Distinct cards each become their own "ignored" row (grouped by subject,
     so duplicate cards of one item still share a row). Numbers with no card are skipped and returned in missing."""
@@ -396,7 +401,7 @@ def main(argv):
             print('The board check refused this board, so it was not drawn and must not be sent:')
             print(co.text(data.get('gateRefusal')))
             return 3
-        data = co.order_cards(co.mark_vip_topics(co.join_people(data)))
+        data = prepare(data)
         if mode == 'chat' and not op and isinstance(data, dict) and co.greeting_cards(data):
             for key, subject in co.greeting_cards(data):
                 print(f'ask is a greeting|{key}|{subject}')
