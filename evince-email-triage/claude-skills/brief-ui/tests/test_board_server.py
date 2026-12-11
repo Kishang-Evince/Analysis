@@ -88,6 +88,26 @@ class BoardServer(unittest.TestCase):
         self.assertIn(json.dumps(self.s.rev()), page)
         self.assertIn(json.dumps(TOKEN), page)
 
+    def test_negative_content_length_is_400_and_does_not_hang(self):
+        status, _ = self.s.req('POST', '/ignore', None, headers={'Content-Length': '-1'})
+        self.assertEqual(status, 400)
+
+    def test_ignored_row_with_a_bad_number_gives_a_json_500_not_an_empty_reply(self):
+        b = self.s.read()
+        b['ignored'] = [{'n': 'abc', 'subject': 'Odd row', 'cards': []}]
+        self.s.write(b)
+        status, data = self.s.req('GET', f'/?t={TOKEN}', token=False)
+        self.assertEqual(status, 500)
+        self.assertFalse(json.loads(data)['ok'])
+
+    def test_a_card_that_is_not_an_object_gives_a_json_500(self):
+        b = self.s.read()
+        b['must'][0] = 'oops'
+        self.s.write(b)
+        status, data = self.s.req('GET', f'/?t={TOKEN}', token=False)
+        self.assertEqual(status, 500)
+        self.assertIn('error', json.loads(data))
+
     def test_get_root_without_token_is_403(self):
         status, _ = self.s.req('GET', '/', token=False)
         self.assertEqual(status, 403)

@@ -89,6 +89,25 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
 
         def do_GET(self):
             self.server.last_request = time.time()
+            try:
+                self.handle_get()
+            except Exception as e:
+                self.fail_unexpected(e)
+
+        def do_POST(self):
+            self.server.last_request = time.time()
+            try:
+                self.handle_post()
+            except Exception as e:
+                self.fail_unexpected(e)
+
+        def fail_unexpected(self, e):
+            try:
+                self.fail(500, f'The board could not be drawn or saved: {type(e).__name__}: {e}')
+            except OSError:
+                pass
+
+        def handle_get(self):
             url = urlparse(self.path)
             query = parse_qs(url.query)
             if not self.is_local() or not self.has_token(query):
@@ -107,8 +126,7 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
                 return self.fail(400, str(e))
             self.send_body(200, page, 'text/html; charset=utf-8')
 
-        def do_POST(self):
-            self.server.last_request = time.time()
+        def handle_post(self):
             path = urlparse(self.path).path
             if not self.is_local() or not self.has_token({}):
                 return self.fail(403, 'forbidden')
@@ -117,6 +135,8 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
             try:
                 length = int(self.headers.get('Content-Length') or 0)
             except ValueError:
+                return self.fail(400, 'bad Content-Length')
+            if length < 0:
                 return self.fail(400, 'bad Content-Length')
             if length > MAX_BODY:
                 return self.fail(413, 'request too large')
