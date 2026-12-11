@@ -32,7 +32,7 @@ Never add a query to these searches. Page each search with offset set to the ret
 
 A search result holds only: id, subject, sender, senderName, recipients, namedRecipients, receivedDateTime, sentDateTime, summary, isRead, hasAttachments, importance, webLink. The field summary is the bodyPreview (about 250 characters). There is no conversationId, flag, categories or inferenceClassification in a search result. A full read in Step 3B adds them. Do not request any other field.
 
-Save what you read. Write the file search.json in the run folder, copying only the fields listed above from each result and no others: {"inbox": [[page 1 results], [page 2 results]], "sent": [[page 1 results]], "moreInbox": false, "moreSent": false}. Then run the script run_adapt.py of the skill triage-board with that file. It builds conversations, drops calendar replies (Accepted, Declined, Tentative) and saves the pages the triage script reads. The run folder is the folder in the environment variable TRIAGE_WORKDIR, set TRIAGE_WORKDIR to a new empty folder at the start of every run and set TRIAGE_PAGE_LIMIT to 25.
+Save what you read. Write the file search.json in the run folder, copying only the fields listed above from each result and no others, with every value copied exactly from the result (never rebuild an id or a webLink): {"inbox": [[page 1 results], [page 2 results]], "sent": [[page 1 results]], "moreInbox": false, "moreSent": false}. Then run the script run_adapt.py of the skill triage-board with that file. It builds conversations, drops calendar replies (Accepted, Declined, Tentative) and saves the pages the triage script reads. The run folder is the folder in the environment variable TRIAGE_WORKDIR, set TRIAGE_WORKDIR to a new empty folder at the start of every run and set TRIAGE_PAGE_LIMIT to 25.
 
 Combine inbox results and deduplicate by message ID.
 
@@ -308,7 +308,7 @@ Run it after Step 8E. Skip this step when INCLUDE_CALENDAR is no. Otherwise call
 
 Step 9: Present the Action Board
 
-Before writing anything for this step, read the skill board-layout, then write the board exactly in its layout, in the brief, and in the chat reply only when the skill brief-ui cannot show it, never in another layout. In a chat, show the board with the skill brief-ui in chat mode. In a chat, write the "VIP and topics" line (the entries the user named for this run, even if the board is clear) above the title, each entry joined with " | ".
+Before writing anything for this step, read the skill board-layout, then write the board exactly in its layout, in the brief, and in the chat reply only when the skill brief-ui cannot show it, never in another layout. In a chat, show the board with the skill brief-ui in chat mode and always with --view-only, because the Ignore and Re-write buttons need write access. In a chat, write the "VIP and topics" line (the entries the user named for this run, even if the board is clear) above the title, each entry joined with " | ".
 
 Section 1: 🔴 Must Do Today
 

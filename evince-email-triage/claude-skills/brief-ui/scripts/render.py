@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unified Outlook action board renderer.
 
-Usage: python3 render.py <board.json> <out.html> --mode email|chat [--ignore N[,N] | --undo N]
+Usage: python3 render.py <board.json> <out.html> --mode email|chat [--view-only] [--ignore N[,N] | --undo N]
 Writes the HTML file (UTF-8), prints one line of JSON with the counts, exits 0.
 A structural error prints "error: <path>: <message>" to stderr and exits 2.
 
@@ -326,9 +326,15 @@ def gate_refusal(board_path):
     return proc.stdout.strip() if proc.returncode == 1 else ''
 
 
+# View-only pages (no write access to the mailbox): hide Select, Ignore, Re-write and the Ignored grid. Tiles and links still work.
+VIEW_ONLY_CSS = '<style>.toolbar,.strip .chk,[data-act],#ign,.fbrow{display:none!important}</style>'
+VIEW_ONLY_NOTE = '<p class="line">View only. Ignore, Undo and draft Re-write need write access and are not available yet.</p>'
+
+
 def main(argv):
     args = argv[1:]
     mode = 'email'
+    view_only = False
     op = opval = None
     positional = []
     i = 0
@@ -338,6 +344,10 @@ def main(argv):
             if i + 1 < len(args):
                 mode = args[i + 1]
             i += 2
+            continue
+        if a == '--view-only':
+            view_only = True
+            i += 1
             continue
         if a == '--existing-drafts':
             op, opval = 'existing-drafts', ''
@@ -438,6 +448,8 @@ def main(argv):
     except co.StructuralError as e:
         print(f'error: {e}', file=sys.stderr)
         return 2
+    if view_only and mode == 'chat':
+        html = html.replace('</head>', VIEW_ONLY_CSS + '</head>', 1).replace('</header>', '</header>' + VIEW_ONLY_NOTE, 1)
     os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
     with open(target, 'w', encoding='utf-8', newline='') as f:
         f.write(html)
