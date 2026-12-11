@@ -84,3 +84,52 @@ class BatchIgnore(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def board_with_commitments():
+    b = board7()
+    b['commitments'] = dict(
+        mine=[dict(who='Dan Lee', what='Ship the deck', due='Oct 24', status='Open', cid='M1', link='https://x/1'),
+              dict(who='Eve Fox', what='Send the plan', due='Oct 25', status='Open', cid='M2', link='https://x/2')],
+        others=[dict(who='Ravi Rao', what='Approve the budget', due='Oct 26', status='Open', cid='O1', link='https://x/3')])
+    return b
+
+
+class CommitmentIgnore(unittest.TestCase):
+    """Commitment rows are numbered after the cards (7 cards here, so the rows are 8, 9 and 10) and ignored like a card."""
+
+    def test_a_commitment_row_is_numbered_after_the_cards(self):
+        _, summary, _ = run(board_with_commitments())
+        self.assertEqual([x['n'] for x in summary['numbers']][-3:], [8, 9, 10])
+        self.assertEqual([x['subject'] for x in summary['numbers']][-3:], ['Ship the deck', 'Send the plan', 'Approve the budget'])
+
+    def test_ignore_takes_a_commitment_out_and_undo_puts_it_back_in_place(self):
+        before = board_with_commitments()
+        proc, _, after = run(before, '--ignore', '9')
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual([r['what'] for r in after['commitments']['mine']], ['Ship the deck'])
+        self.assertEqual(after['hidden'], 1)
+        self.assertEqual([r['subject'] for r in after['ignored']], ['Send the plan'])
+        proc, _, restored = run(after, '--undo', '1')
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(restored['commitments'], before['commitments'])
+        self.assertEqual(restored['hidden'], 0)
+
+    def test_a_card_and_a_commitment_can_be_ignored_together(self):
+        proc, _, after = run(board_with_commitments(), '--ignore', '1,10')
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(len(after['must']), 3)
+        self.assertEqual(after['commitments']['others'], [])
+        self.assertEqual(after['hidden'], 2)
+
+    def test_a_completed_commitment_has_no_number(self):
+        b = board_with_commitments()
+        b['commitments']['mine'][0]['status'] = 'Completed'
+        _, summary, _ = run(b)
+        self.assertEqual([x['n'] for x in summary['numbers']][-2:], [8, 9])
+
+    def test_a_commitment_without_cid_is_numbered_so_numbers_stay_stable(self):
+        b = board_with_commitments()
+        del b['commitments']['mine'][0]['cid']
+        _, summary, _ = run(b)
+        self.assertEqual([x['n'] for x in summary['numbers']][-3:], [8, 9, 10])

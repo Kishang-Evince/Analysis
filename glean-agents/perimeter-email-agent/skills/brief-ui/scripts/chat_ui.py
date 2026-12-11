@@ -99,9 +99,13 @@ def commit_html(rows):
         for r in group:
             st = (f'<span class="days ok">{E(r["status"])}</span>' if r['status'] else '') + ('<span class="days late">Overdue</span>' if r['overdue'] else '')
             link = f'<a class="btn sm" href="{E(r["link"])}" target="_blank" rel="noopener noreferrer">Open in Outlook {OUT}</a>' if r['link'] else ''
-            out.append(f'<div class="crow"><span class="badge {"mine" if kind == "mine" else "owes"}">{E(r["badge"])}</span>'
-                       f'<div class="main"><b>{co.esc(r["headline"])}</b><div class="meta">{co.esc(r["sentence"])} &middot; Due {co.esc(r["due"])}</div></div>'
-                       f'<div class="st">{st}{link}</div></div>')
+            pick = (f'<label class="chk"><input type="checkbox" class="pick" aria-label="Select commitment {r["n"]}"><span>Select to Ignore</span></label>') if r.get('n') and r.get('cid') else ''
+            rank = f'<span class="rank" title="Commitment {r["n"]}. You can also type: Ignore {r["n"]}">{r["n"]}</span>' if r.get('n') else ''
+            strip = f'<div class="strip">{pick}<span class="spacer"></span>{link}</div>' if (pick or link) else ''
+            out.append(f'<div class="crow ccard" data-n="{r["n"]}" data-sec="commitments" id="card-{r["n"]}">'
+                       f'<div class="top ctop">{rank}<div class="who"><b>{co.esc(r["who"] or "Promise")}</b><span>{co.esc(r["sentence"])} &middot; Due {co.esc(r["due"])}</span></div>'
+                       f'<div class="st">{st}</div></div>'
+                       f'<div class="cbody"><b>{co.esc(r["what"])}</b></div>{strip}</div>')
     return ''.join(out)
 
 

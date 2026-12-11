@@ -66,18 +66,25 @@ class EmailPage(unittest.TestCase):
         self.assertNotIn('href="#', self.html)
 
     def test_buttons_never_wrap(self):
-        self.assertRegex(self.html, r'<a [^>]*white-space:nowrap[^>]*>Glean Agent &#8599;</a>')
+        self.assertRegex(self.html, r'<a [^>]*white-space:nowrap[^>]*>Open this run in Glean &#8599;</a>')
 
-    def test_glean_agent_button_opens_the_run_chat_when_the_board_has_a_chat_id(self):
+    def test_open_this_run_button_opens_the_run_chat_when_the_board_has_a_chat_id(self):
         cid = '87293288bc534284be30a1b50d917dab'
         _, html, _ = run_email(board(chatId=cid))
         self.assertIn('href="https://app.glean.com/chat/' + cid + '?qe=', html)
         self.assertNotIn('/chat/agents/', html)
 
-    def test_glean_agent_button_falls_back_to_the_agent_page_without_a_valid_chat_id(self):
+    def test_open_this_run_button_falls_back_to_the_agent_page_without_a_valid_chat_id(self):
         for bad in (None, '', 'abc', 'x' * 32, '87293288bc534284be30a1b50d917dab/../x'):
             _, html, _ = run_email(board(chatId=bad) if bad is not None else board())
             self.assertIn('href="https://app.glean.com/chat/agents/', html, bad)
+
+    def test_open_glean_button_points_to_the_main_screen_whatever_the_board_holds(self):
+        home = 'href="https://app.glean.com/?qe=https%3A%2F%2Fperimeterhealthcare-be.glean.com"'
+        for extra in ({}, {'chatId': '87293288bc534284be30a1b50d917dab'}, {'chatId': 'abc'}):
+            _, html, _ = run_email(board(**extra))
+            self.assertIn(home, html)
+            self.assertIn(home + ' target="_blank" rel="noopener noreferrer" style="display:inline-block', html)
 
     def test_divider_lines_sit_in_the_vertical_middle_of_the_pill(self):
         line = ('valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>'
@@ -185,8 +192,9 @@ class EmailPage(unittest.TestCase):
         self.assertNotIn('>Outlook &#8599;</a>', html)
 
     def test_live_board_button_and_no_ignore_controls(self):
-        self.assertEqual(self.html.count('>Glean Agent'), 1)
-        self.assertEqual(self.html.count('app.glean.com'), 1)
+        self.assertEqual(self.html.count('>Open this run in Glean'), 1)
+        self.assertEqual(self.html.count('>Open Glean &#8599;'), 1)
+        self.assertEqual(self.html.count('app.glean.com'), 2)
         for gone in ('>Ignore<', 'Select all', 'Select this section', 'Ignored this session', 'type="checkbox"'):
             self.assertNotIn(gone, self.html)
 
@@ -333,7 +341,7 @@ class Variants(unittest.TestCase):
         proc, html, _ = run_email(empty)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn('Inbox is clear.', html)
-        for gone in ('Must do overdue', '>Glean Agent'):
+        for gone in ('Must do overdue', '>Open this run in Glean', '>Open Glean &#8599;'):
             self.assertNotIn(gone, html)
 
     def test_an_old_mode_key_changes_nothing(self):
@@ -366,3 +374,15 @@ class RefusedBoard(unittest.TestCase):
         proc, html, _ = run_email(board(gate='ok'))
         self.assertEqual(proc.returncode, 0)
         self.assertIsNotNone(html)
+
+
+class CommitmentNoControls(unittest.TestCase):
+    def test_email_commitment_row_has_no_checkbox_and_no_number(self):
+        data = dict(asOf='Oct 23, 2026', must=[], waitingYou=[], waiting=[], review=[], notes=[], summary='ok', ignored=[], hidden=0,
+                    meetings=dict(entries=[], unsummarized=[]),
+                    commitments=dict(mine=[dict(who='Dan Lee', what='Ship the deck', due='Oct 24', status='Open', cid='M1')], others=[]))
+        proc, html, _ = run_email(data)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('Ship the deck', html)
+        self.assertNotIn('type="checkbox"', html)
+        self.assertNotIn('data-n=', html)

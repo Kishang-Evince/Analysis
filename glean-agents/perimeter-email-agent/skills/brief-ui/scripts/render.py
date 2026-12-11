@@ -63,13 +63,38 @@ def ignored_rows(data):
     return ig
 
 
+COMMIT_KEYS = ('commitments.mine', 'commitments.others')
+
+
+def commit_rows_of(data):
+    """(key, index, row) of every commitment row the page shows: the open ones (Step 6D drops a completed promise), none when the
+    section is hidden. The index is the place in the saved list, so Undo can put a row back where it was."""
+    hide = data.get('hide') if isinstance(data.get('hide'), list) else []
+    c = data.get('commitments') if isinstance(data.get('commitments'), dict) else {}
+    if 'commitments' in hide:
+        return []
+    return [(f'commitments.{k}', i, r) for k in ('mine', 'others') for i, r in enumerate(c.get(k) if isinstance(c.get(k), list) else [])
+            if isinstance(r, dict) and co.text(r.get('status')).strip().lower() != 'completed']
+
+
 def numbered(data):
+    """Every card in board order, then every open commitment row (mine, then others owe me)."""
     out, n = [], 0
     for key, _, _ in co.SECTIONS:
         for i, c in enumerate(local_items(data, key)):
             n += 1
             out.append((n, key, i, c))
+    for key, i, r in commit_rows_of(data):
+        n += 1
+        out.append((n, key, i, r))
     return out
+
+
+def list_of(data, key):
+    """The saved list behind a section key, made when it is missing."""
+    if key in COMMIT_KEYS:
+        return data.setdefault('commitments', {}).setdefault(key.split('.')[1], [])
+    return data.setdefault(key, [])
 
 
 def apply_ignore(data, ns):
@@ -84,12 +109,12 @@ def apply_ignore(data, ns):
         raise co.StructuralError('ignore', 'no card ' + ', '.join(str(n) for n in missing))
     removed = [by_n[n] for n in valid]
     for key, i, _ in reversed(removed):
-        del data[key][i]
+        del list_of(data, key)[i]
     count = len(ignored_rows(data))
     rows = data.get('ignored', [])
     groups, order = {}, []
     for key, i, c in removed:
-        subj = co.text(c.get('subject'))
+        subj = co.text(c.get('subject') or c.get('what'))
         if subj not in groups:
             groups[subj] = []
             order.append(subj)
@@ -119,7 +144,7 @@ def apply_undo(data, ns):
         saved += x['cards']
     rows[:] = [x for x in rows if co.text(x.get('n')) not in wanted]
     for r in sorted(saved, key=lambda r: r['index']):
-        lst = data.setdefault(r['section'], [])
+        lst = list_of(data, r['section'])
         lst.insert(min(r['index'], len(lst)), r['card'])
     for k, x in enumerate(rows, start=1):
         x['n'] = k
@@ -151,7 +176,7 @@ def find_messages(obj, out):
 
 
 def load_mail(pattern):
-    paths = sorted(glob.glob(pattern), key=lambda p: (os.path.getmtime(p), p))
+    paths = co.this_run(sorted(glob.glob(pattern), key=lambda p: (os.path.getmtime(p), p)))
     by_key = {}
     for path in paths:
         try:
@@ -224,6 +249,18 @@ def apply_marks(data, mail):
             kept.append(c)
         if key in data:
             data[key] = kept
+    rows = data.get('commitments') if isinstance(data.get('commitments'), dict) else {}
+    for k in ('mine', 'others'):  # a commitment row goes the same way as a card: its conversation is ignored when the newest message is marked
+        if not isinstance(rows.get(k), list):
+            continue
+        kept = []
+        for r in rows[k]:
+            msgs = by_cid.get(co.text(r.get('cid'))) if isinstance(r, dict) and has(r.get('cid')) else None
+            if msgs and is_marked(max(msgs, key=mail_time)):
+                dropped += 1
+                continue
+            kept.append(r)
+        rows[k] = kept
     if dropped:
         data['hidden'] = hidden_count(data) + dropped
     return data, labeled, dropped
@@ -266,13 +303,18 @@ def build_ctx(data):
         sections.append((key, title, tone, items))
     open_rows = lambda rows: [r for r in rows if co.text(r.get('status')).strip().lower() != 'completed']  # Step 6D drops a fulfilled promise
     commit = [co.commit_view(r, 'mine') for r in open_rows(commit_rows['mine'])] + [co.commit_view(r, 'others') for r in open_rows(commit_rows['others'])]
+    cards = n
+    for v in commit:  # the rows come after the cards in the numbering, so Ignore N works on them too
+        n += 1
+        v['n'] = n
+        numbers.append({'n': n, 'subject': v['what'], 'section': 'commitments'})
     links = {co.text(c.get('subject')).strip().lower(): co.https_link(c.get('link')) for key, _, _ in co.SECTIONS for c in lists[key] if co.https_link(c.get('link'))}
     links.update({co.text(r.get('what')).strip().lower(): co.https_link(r.get('link')) for k in ('mine', 'others') for r in commit_rows[k] if co.https_link(r.get('link'))})
     meet_views = co.meeting_views(meet, as_of, links, co.saved_entries(data)[1]) if meet else []
-    empty = n == 0 and not commit and not meet_views
+    empty = cards == 0 and not commit and not meet_views
     return {'as_of': co.text(as_of), 'vip': co.vip_pills(data.get('vipLine')),
             'kpis': co.kpis(data, lists, commit, None if not isinstance(data.get('meetings'), dict) else meet_views), 'sections': sections, 'commit': commit, 'meet': meet_views,
-            'notes': notes, 'summary': re.sub(r'(\d+) noise\b', r'\1 with no ask or left for later', co.text(data.get('summary'))) if co.show_left_out(data) else '', 'live_link': co.run_link(data), 'empty': empty, 'excluded': co.excluded_views(data), 'show_left_out': co.show_left_out(data), 'total': n, 'numbers': numbers,
+            'notes': notes, 'summary': re.sub(r'(\d+) noise\b', r'\1 with no ask or left for later', co.text(data.get('summary'))) if co.show_left_out(data) else '', 'live_link': co.run_link(data), 'empty': empty, 'excluded': co.excluded_views(data), 'show_left_out': co.show_left_out(data), 'total': cards, 'numbers': numbers,
             'empty_text': 'Inbox is clear.',
             'drafts_on': any(v.get('draft') for _, _, _, items in sections for _, v in items)}
 
@@ -342,7 +384,7 @@ def main(argv):
             op, opval = 'existing-drafts', ''
             i += 1
             continue
-        if a in ('--ignore', '--undo', '--redo', '--show-drafts'):
+        if a in ('--ignore', '--undo', '--redo', '--show-drafts', '--drop-drafts'):
             op = a[2:]
             opval = args[i + 1] if i + 1 < len(args) else ''
             i += 2
@@ -354,7 +396,7 @@ def main(argv):
             positional.append('')
             mode = 'chat'
         else:
-            print('usage: render.py <board.json> <out.html> --mode email|chat [--ignore N[,N] | --undo N | --redo texts.json]\n'
+            print('usage: render.py <board.json> <out.html> --mode email|chat [--ignore N[,N] | --undo N | --redo texts.json | --drop-drafts N[,N]]\n'
                   '       render.py <board.json> --show-drafts N[,N]\n'
                   '       render.py <board.json> --existing-drafts', file=sys.stderr)
             return 2
@@ -417,11 +459,18 @@ def main(argv):
                 data, missing = dr.apply_redo(data, texts)
                 if missing:
                     print('note: no draft on card ' + ', '.join(str(n) for n in missing), file=sys.stderr)
+            elif op == 'drop-drafts':
+                data, missing = dr.drop(data, parse_numbers(opval, 'drop-drafts'))
+                if missing:
+                    print('note: no draft on card ' + ', '.join(str(n) for n in missing), file=sys.stderr)
             elif op == 'undo':
                 data, missing = apply_undo(data, parse_numbers(opval, 'undo'))
                 if missing:
                     print('note: no ignored item ' + ', '.join(str(n) for n in missing), file=sys.stderr)
             html, summary = render_chat(data, mail=[])
+            if not op and not re.fullmatch(r'[0-9a-f]{32}', co.text(data.get('chatId')).strip().lower()):
+                print('note: chatId is missing in board.json, so the Glean Agent button of the email opens the agent page. Put the id of this chat in chatId '
+                      '(the 32 character code after /chat/ in its address) and run this command again. Leave it out only when you cannot tell it.', file=sys.stderr)
             summary['labeled'], summary['dropped'] = labeled, dropped
         elif mode == 'email':
             html, summary = render_email(data)

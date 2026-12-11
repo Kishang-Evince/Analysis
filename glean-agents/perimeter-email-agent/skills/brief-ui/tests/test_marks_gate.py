@@ -182,3 +182,31 @@ class HeaderExtras(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CommitmentMarks(unittest.TestCase):
+    """A commitment row whose conversation has the ignore category on its newest message is dropped, like a card."""
+
+    def with_rows(self):
+        return board(commitments=dict(
+            mine=[dict(who='Dan Lee', what='Send the plan', due='Oct 25', status='Open', cid='K1'),
+                  dict(who='Eve Fox', what='Ship the deck', due='Oct 26', status='Open', cid='K2')], others=[]))
+
+    def test_newest_marked_drops_the_commitment_and_counts_hidden(self):
+        mail = [msg('K1', '2026-10-20T08:00:00Z', [IGN]), msg('K2', '2026-10-20T09:00:00Z', [])]
+        _, html, after, _ = run(self.with_rows(), mail=mail)
+        self.assertEqual([r['what'] for r in after['commitments']['mine']], ['Ship the deck'])
+        self.assertEqual(after['hidden'], 1)
+        self.assertNotIn('Send the plan', html)
+
+    def test_a_commitment_with_an_older_marked_message_stays(self):
+        mail = [msg('K1', '2026-10-20T08:00:00Z', [IGN]), msg('K1', '2026-10-21T08:00:00Z', [])]
+        _, _, after, _ = run(self.with_rows(), mail=mail)
+        self.assertEqual(len(after['commitments']['mine']), 2)
+        self.assertEqual(after['hidden'], 0)
+
+    def test_a_commitment_without_cid_is_never_dropped(self):
+        b = self.with_rows()
+        del b['commitments']['mine'][0]['cid']
+        _, _, after, _ = run(b, mail=[msg('K1', '2026-10-20T08:00:00Z', [IGN])])
+        self.assertEqual(len(after['commitments']['mine']), 2)

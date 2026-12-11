@@ -42,8 +42,28 @@ def find_messages(obj, out):
             find_messages(v, out)
 
 
+RUN_STARTED = '/home/user/output/run_started'
+
+
+def run_started():
+    """Unix seconds when this run began, written at Step 1. None when the file is missing or not a number."""
+    try:
+        with open(os.environ.get('BOARD_RUN_STARTED_FILE', RUN_STARTED), encoding='utf-8') as f:
+            return float(f.read().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def this_run(paths):
+    """Only the saved tool results of this run: a rerun in the same chat must not read the mail or calendar of an earlier run."""
+    start = run_started()
+    if start is None:
+        return list(paths)
+    return [p for p in paths if int(os.path.getmtime(p)) >= int(start)]
+
+
 def load_mail(pattern):
-    paths = sorted(glob.glob(pattern), key=lambda p: (os.path.getmtime(p), p))
+    paths = this_run(sorted(glob.glob(pattern), key=lambda p: (os.path.getmtime(p), p)))
     by_key = {}
     for path in paths:
         try:
@@ -76,7 +96,7 @@ def unpaged(pattern):
     an empty one after it. Such a result was cut at the limit and its next page was never fetched. The token itself is not saved, so a
     full page counts as possibly cut until a later fetch of the same kind exists."""
     files = []
-    for path in sorted(glob.glob(pattern), key=lambda p: (os.path.getmtime(p), p)):
+    for path in this_run(sorted(glob.glob(pattern), key=lambda p: (os.path.getmtime(p), p))):
         try:
             with open(path, encoding='utf-8') as fh:
                 found = []
@@ -300,7 +320,7 @@ def load_events(globs=None):
     different folders), a file counts when it holds event-shaped objects. Cancelled events are left out, times stay in the
     returned local time as YYYY-MM-DDTHH:MM."""
     globs = globs or [g for g in os.environ.get('TRIAGE_CAL_GLOBS', os.pathsep.join(CAL_GLOBS)).split(os.pathsep) if g]
-    paths = sorted({p for g in globs for p in glob.glob(g, recursive=True)}, key=lambda p: (os.path.getmtime(p), p))
+    paths = this_run(sorted({p for g in globs for p in glob.glob(g, recursive=True)}, key=lambda p: (os.path.getmtime(p), p)))
     by_key, files = {}, []
     for path in paths:
         try:

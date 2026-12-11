@@ -31,7 +31,7 @@ def find_drafts(obj, out):
 def load_drafts(pattern):
     """Every saved draft, newest file last, one entry per id."""
     by_id = {}
-    for path in sorted(glob.glob(pattern), key=lambda p: (os.path.getmtime(p), p)):
+    for path in co.this_run(sorted(glob.glob(pattern), key=lambda p: (os.path.getmtime(p), p))):
         try:
             with open(path, encoding='utf-8') as f:
                 found = []
@@ -148,6 +148,8 @@ def match_all(data, drafts, mail):
     """Exact match of drafts to cards. Rule 1: the draft is in the card's conversation. Rule 2, for a draft written as a new mail: the same
     subject (Re: and Fw: ignored), a recipient that is exactly an address of the mail answered, and created after that mail. A draft that
     rule 2 gives to two cards goes to neither and is reported as ambiguous. Returns {card index: (draft, how)} and the ambiguous draft ids."""
+    gone = set(data.get('goneDrafts') or [])  # drafts deleted in Outlook: the saved listing on disk still holds them
+    drafts = [d for d in drafts if d['id'] not in gone]
     by_cid = {}
     for m in mail:
         by_cid.setdefault(co.text(m.get('conversationId')), []).append(m)
@@ -235,6 +237,22 @@ def show(data, ns):
         rows.append({'n': n, 'found': True, 'draftId': d['id'], 'to': d.get('to'), 'subject': co.text(c.get('subject')),
                      'current': d.get('body'), 'original': o.get('body', ''), 'originalFrom': o.get('from', '')})
     return rows
+
+
+def drop(data, ns):
+    """The draft of card n is gone from Outlook. Take it off the card and remember its id, so the saved listing cannot put it back.
+    Returns the numbers that had no draft."""
+    cards, missing = cards_by_number(data), []
+    for n in ns:
+        c = cards.get(n, (None, None))[1]
+        d = c.get('draft') if isinstance(c, dict) and isinstance(c.get('draft'), dict) else None
+        if not d or not co.has(d.get('id')):
+            missing.append(n)
+            continue
+        data.setdefault('goneDrafts', []).append(d['id'])
+        del c['draft']
+        c.pop('originalMail', None)
+    return data, sorted(missing)
 
 
 def apply_redo(data, texts):

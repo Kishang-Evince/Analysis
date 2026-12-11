@@ -7,6 +7,7 @@ so the two outputs show the same content in the same order.
 """
 import datetime
 import math
+import os
 import re
 
 TITLE = 'Daily'
@@ -23,6 +24,10 @@ MONTHS = {m: i + 1 for i, m in enumerate(('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Ju
 LIVE_LINK = 'https://app.glean.com/chat/agents/9953ac0a90ab49c9b72298bfd3b89815?qe=https%3A%2F%2Fperimeterhealthcare-be.glean.com'
 
 
+# The second button of the brief email: the Glean main screen, where the most recent board is at the top of the left list.
+GLEAN_HOME = 'https://app.glean.com/?qe=https%3A%2F%2Fperimeterhealthcare-be.glean.com'
+
+
 def run_link(data):
     """The link behind the Glean Agent button: this run's own chat when the board carries its chatId, else the agent page."""
     cid = text(data.get('chatId')).strip().lower() if isinstance(data, dict) else ''
@@ -34,6 +39,26 @@ class StructuralError(Exception):
 
     def __init__(self, path, message):
         super().__init__(f'{path}: {message}')
+
+
+RUN_STARTED = '/home/user/output/run_started'
+
+
+def run_started():
+    """Unix seconds when this run began, written at Step 1. None when the file is missing or not a number."""
+    try:
+        with open(os.environ.get('BOARD_RUN_STARTED_FILE', RUN_STARTED), encoding='utf-8') as f:
+            return float(f.read().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def this_run(paths):
+    """Only the saved tool results of this run: a rerun in the same chat must not read the mail or drafts of an earlier run."""
+    start = run_started()
+    if start is None:
+        return list(paths)
+    return [p for p in paths if int(os.path.getmtime(p)) >= int(start)]
 
 
 def text(value):
@@ -243,7 +268,8 @@ def commit_view(r, kind):
     due = text(r.get('due')).strip()
     due = due if due and due.lower() != 'not given' else 'No due date'
     return {'badge': initials(who) if who else '?', 'who': who, 'what': what, 'headline': headline, 'sentence': sentence, 'due': due,
-            'status': text(r.get('status')), 'overdue': flag(r.get('overdue')), 'link': https_link(r.get('link')), 'kind': kind}
+            'status': text(r.get('status')), 'overdue': flag(r.get('overdue')), 'link': https_link(r.get('link')), 'kind': kind,
+            'cid': text(r.get('cid')).strip()}
 
 
 LEVEL_ORDER = {'first': 0, 'look': 1, 'none': 2}

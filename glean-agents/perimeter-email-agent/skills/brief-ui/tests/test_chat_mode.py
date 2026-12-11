@@ -212,15 +212,21 @@ class CommitmentRows(unittest.TestCase):
             mine=[dict(who='Dana Whitfield', what='Send the revised forecast', due='Oct 24', status='Open', link='https://outlook.office.com/mail/c1')],
             others=[dict(who='Ravi Shah', what='Approve the budget', due='Oct 25', status='Waiting')])))
 
-    def test_row_names_the_person_in_the_headline_and_says_who_promised_whom(self):
-        self.assertIn('<b>Send the revised forecast for Dana</b>', self.html)
+    def test_the_chat_card_names_the_person_in_the_header_so_the_headline_is_the_plain_promise(self):
+        self.assertIn('<b>Dana Whitfield</b>', self.html)
+        self.assertIn('<div class="cbody"><b>Send the revised forecast</b></div>', self.html)
+        self.assertIn('<div class="cbody"><b>Approve the budget</b></div>', self.html)
+        self.assertNotIn('Send the revised forecast for Dana', self.html)
+        self.assertNotIn('Ravi: Approve', self.html)
+
+    def test_row_says_who_promised_whom(self):
         self.assertIn('You promised Dana Whitfield &middot; Due Oct 24', self.html)
         self.assertIn('Ravi Shah promised you &middot; Due Oct 25', self.html)
 
     def test_only_a_row_with_a_link_gets_the_outlook_button(self):
         self.assertIn('<a class="btn sm" href="https://outlook.office.com/mail/c1" target="_blank" rel="noopener noreferrer">Open in Outlook', self.html)
-        row = self.html.split('Ravi Shah promised you')[1].split('</div></div>')[0]
-        self.assertNotIn('Open in Outlook', row)
+        row = self.html[self.html.index('<b>Ravi Shah</b>'):]
+        self.assertNotIn('Open in Outlook', row[:row.index('Left out') if 'Left out' in row else len(row)])
 
 
 class UpdatesColumn(unittest.TestCase):
@@ -404,3 +410,76 @@ class LeftOutSwitch(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CommitmentSelect(unittest.TestCase):
+    """A commitment row can be ticked and ignored like a card. Its number follows the cards."""
+
+    def two(self):
+        return board(commitments=dict(
+            mine=[dict(who='Dan Lee', what='Ship the deck', due='Oct 24', status='Open', cid='M1')],
+            others=[dict(who='Ravi Rao', what='Approve the budget', due='Oct 26', status='Open', cid='O1')]))
+
+    def test_chat_commitment_row_has_a_select_box_with_its_number(self):
+        _, html, summary, _ = run_chat(self.two())
+        # 4 cards in the board, so the two rows are 5 and 6
+        self.assertIn('<div class="crow ccard" data-n="5"', html)
+        self.assertIn('<div class="crow ccard" data-n="6"', html)
+        self.assertIn('aria-label="Select commitment 5"', html)
+        self.assertEqual(html.count('class="pick"'), 6)
+
+    def test_a_commitment_card_has_the_full_name_in_the_header_and_no_initials_or_checkbox_there(self):
+        _, html, _, _ = run_chat(self.two())
+        card = html[html.index('<div class="crow ccard" data-n="5"'):html.index('<div class="crow ccard" data-n="6"')]
+        head = card[:card.index('<div class="strip">')]
+        self.assertIn('<b>Dan Lee</b>', head)
+        self.assertNotIn('class="badge', card)
+        self.assertNotIn('type="checkbox"', head)
+
+    def test_a_commitment_card_has_a_footer_like_the_cards(self):
+        b = self.two()
+        b['commitments']['mine'][0]['link'] = 'https://outlook.office.com/mail/k'
+        _, html, _, _ = run_chat(b)
+        card = html[html.index('<div class="crow ccard" data-n="5"'):html.index('<div class="crow ccard" data-n="6"')]
+        foot = card[card.index('<div class="strip">'):]
+        self.assertIn('class="pick"', foot)
+        self.assertIn('Select to Ignore', foot)
+        self.assertIn('Open in Outlook', foot)
+        self.assertIn('href="https://outlook.office.com/mail/k"', foot)
+
+    def test_a_commitment_row_shows_its_number_like_a_card(self):
+        _, html, _, _ = run_chat(self.two())
+        self.assertIn('<span class="rank" title="Commitment 5. You can also type: Ignore 5">5</span>', html)
+        self.assertIn('<span class="rank" title="Commitment 6. You can also type: Ignore 6">6</span>', html)
+        self.assertEqual(html.count('<span class="rank"'), 6)
+
+    def test_a_commitment_without_cid_has_a_number_but_no_select_box(self):
+        b = self.two()
+        del b['commitments']['mine'][0]['cid']
+        _, html, _, _ = run_chat(b)
+        self.assertIn('<div class="crow ccard" data-n="5"', html)
+        self.assertNotIn('Select commitment 5', html)
+        self.assertIn('Select commitment 6', html)
+
+    def test_the_ignored_grid_lists_an_ignored_commitment(self):
+        _, html, _, after = run_chat(self.two(), '--ignore', '5')
+        self.assertEqual([r['subject'] for r in after['ignored']], ['Ship the deck'])
+        self.assertIn('Ship the deck', html[html.index('id="ign"'):])
+
+
+class ChatIdReminder(unittest.TestCase):
+    """A board without a chatId makes the Glean Agent button open the agent page, so the script reminds the agent to write it."""
+
+    def test_a_board_without_chat_id_gets_a_reminder_on_stderr(self):
+        proc, html, _, _ = run_chat(board())
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('chatId is missing', proc.stderr)
+        self.assertIsNotNone(html)
+
+    def test_a_board_with_a_valid_chat_id_gets_no_reminder(self):
+        proc, _, _, _ = run_chat(board(chatId='87293288bc534284be30a1b50d917dab'))
+        self.assertNotIn('chatId', proc.stderr)
+
+    def test_a_command_that_only_ignores_never_reminds(self):
+        proc, _, _, _ = run_chat(board(), '--ignore', '1')
+        self.assertNotIn('chatId', proc.stderr)

@@ -121,7 +121,7 @@ details.more[open] summary::after{content:"\2212"}
 .badge.meet{background:var(--pink-soft);color:var(--pink);border:2px solid var(--pink);border-radius:10px}
 .meetrow:hover{border-color:var(--pink)}
 .meetrow{position:relative;--tc:var(--pink)}.meetrow details.mfold{position:relative;z-index:1;margin-top:10px}.meetrow details.mfold summary{font-size:13px}.meetrow details.mfold>:not(summary){margin-top:6px}.stretch{color:inherit;text-decoration:none}.stretch::after{content:"";position:absolute;inset:0}
-.crow .main{flex:1 1 240px;min-width:240px}.crow .main b{font-size:15px}
+.crow.ccard{display:block;padding:0;overflow:hidden}.ccard .ctop{padding:14px 18px 6px;align-items:center}.ccard .cbody{padding:2px 18px 14px}.ccard .cbody b{font-size:15px}.ccard .strip{margin:0}.ccard .st{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.crow[data-sec="commitments"]{--tc:var(--plum);--tcs:var(--plum-soft)}.crow.sel{border-color:var(--plum);box-shadow:0 0 0 3px color-mix(in srgb,var(--plum) 18%,transparent)}.crow>.chk{align-self:center}.crow .main{flex:1 1 240px;min-width:240px}.crow .main b{font-size:15px}
 .crow .meta{color:var(--muted);font-size:13px}
 .crow .st{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .group{font:700 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px}

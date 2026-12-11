@@ -29,8 +29,28 @@ def find_messages(obj, out):
             find_messages(v, out)
 
 
+RUN_STARTED = '/home/user/output/run_started'
+
+
+def run_started():
+    """Unix seconds when this run began, written at Step 1. None when the file is missing or not a number."""
+    try:
+        with open(os.environ.get('BOARD_RUN_STARTED_FILE', RUN_STARTED), encoding='utf-8') as fh:
+            return float(fh.read().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def this_run(paths):
+    """Only the saved tool results of this run: a rerun in the same chat must not read the mail of an earlier run."""
+    start = run_started()
+    if start is None:
+        return list(paths)
+    return [p for p in paths if int(os.path.getmtime(p)) >= int(start)]
+
+
 def load_mail(pattern):
-    paths = sorted(glob.glob(pattern), key=lambda p: (os.path.getmtime(p), p))
+    paths = this_run(sorted(glob.glob(pattern), key=lambda p: (os.path.getmtime(p), p)))
     by_key = {}
     for path in paths:
         try:

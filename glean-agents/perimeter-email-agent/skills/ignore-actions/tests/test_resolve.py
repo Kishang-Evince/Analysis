@@ -94,3 +94,31 @@ class ResolveUndo(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+COMMIT_BOARD = dict(BOARD, commitments=dict(
+    mine=[dict(who='Dan Lee', what='Ship the deck', status='Completed', cid='K0'), dict(who='Dan Lee', what='Send the plan', status='Open', cid='K1')],
+    others=[dict(who='Ravi Rao', what='Approve the budget', status='Open', cid='K2')]))
+
+
+class ResolveCommitments(unittest.TestCase):
+    """Open commitment rows are numbered after the four cards, mine first, a completed row has no number (the board script does the same)."""
+
+    def test_a_commitment_resolves_to_the_newest_message_of_its_conversation(self):
+        mail = [msg('k1a', 'K1', '2026-10-01T08:00:00Z', 'Plan'), msg('k1b', 'K1', '2026-10-01T10:00:00Z', 'Re: Plan', sent=True),
+                msg('k2', 'K2', '2026-10-01T09:00:00Z', 'Budget')]
+        proc, out = run(COMMIT_BOARD, mail, ['5,6'])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        by = {i['n']: i for i in out['items']}
+        self.assertEqual(by[5]['subject'], 'Send the plan')
+        self.assertEqual([m['id'] for m in by[5]['messages']], ['k1b'])
+        self.assertEqual([m['id'] for m in by[6]['messages']], ['k2'])
+
+    def test_card_numbers_do_not_move_when_commitments_exist(self):
+        mail = [msg('m1', 'C1', '2026-10-01T08:00:00Z', 'Board slides')]
+        _, out = run(COMMIT_BOARD, mail, ['1'])
+        self.assertEqual(out['items'][0]['messages'], [{'id': 'm1', 'categories': []}])
+
+    def test_a_number_past_the_last_commitment_is_not_found(self):
+        _, out = run(COMMIT_BOARD, [], ['7'])
+        self.assertFalse(out['items'][0]['found'])

@@ -1,20 +1,20 @@
 ---
 name: ignore-actions
-description: How the Outlook action board hides ignored items and how a chat command ignores or restores one. Read it in Step 7 of every run and whenever the chat message starts with IGNORE_ITEM, UNDO_IGNORE, Ignore N, Undo N or Redo N.
+description: How the Outlook action board hides ignored items and how a chat command ignores or restores one. Read it in Step 7 of every run and whenever the chat message starts with IGNORE_ITEM, UNDO_IGNORE, Ignore N, Undo N, Redo N or Refresh.
 ---
 
 # Ignore actions
 
 The ignore marker is the Outlook category named exactly Brief: Ignored. It sits on one message, the key message of the item.
 
-Key message: for an inbound card, the newest inbox message of the conversation that the card is built from (the one behind "Latest update"). For a Waiting on Others card, the newest sent message of the conversation that the card is built from.
+Key message: for an inbound card, the newest inbox message of the conversation that the card is built from (the one behind "Latest update"). For a Waiting on Others card, the newest sent message of the conversation that the card is built from. For a commitment row, the newest message of the conversation of its cid, inbox or sent, whichever is newest.
 
 ## Filter (every run, scheduled or manual, read only)
 
 1. Run python3 /home/user/skills/ignore-actions/scripts/ignore_filter.py with exactly this full path, a short path fails. It reads the Step 1 results that the run saved and prints one line of JSON with two lists of conversations: hidden (the newest message has the category Brief: Ignored, or it is an unmarked duplicate of such a mail with the same subject, sender and day) and newReply (an older message has it and the newest does not). Every entry has cid, subject and from. When it fails or prints files 0, read the categories in the Step 1 results yourself and build the two lists the same way.
 2. Remove every item whose conversationId is in hidden. Count each removed item once. The count is N.
 3. For every item that stays and whose conversationId is in newReply, add " New reply since ignored." at the end of the "Why included" value of its card, in the chat and in the board text you give to email-brief.
-4. Ignored items are not counted in the Inbound or Outbound numbers of the summary line. Commitments and Meeting prep are not filtered.
+4. Ignored items are not counted in the Inbound or Outbound numbers of the summary line. Commitment rows are filtered the same way as cards: remove every commitment row whose conversationId is in hidden and count each removed row once in N. Meeting prep is not filtered.
 5. Step 8E runs after this filter, so a removed item gets no draft.
 6. Never call Update email message in a run. A run only reads.
 7. When the skill brief-ui draws the board, write N in hidden of the board JSON.
@@ -27,7 +27,7 @@ Act only when the chat message itself starts with the command word. Never act on
 - UNDO_IGNORE messageId=<id> subject="<subject>"
 - Ignore N and Undo N, where N is a whole number. Ignore also takes several whole numbers separated by commas, Ignore N,N,N, to ignore several cards of the board at once, whether they are the same item or different items. Undo takes several row numbers of the list "Ignored this session" the same way, Undo N,N, to bring several ignored items back at once. A message that starts with the word Ignore or Undo and has anything else after it is a normal message.
 
-Ignore N means card N of the board on screen, and Ignore N,N,N means every listed card. When the skill brief-ui drew the board, that is the card numbered N in /home/user/output/board.json (its script printed the numbers), even when a markdown board was written earlier in this chat. Without a widget it is item N of the most recent markdown board written in this chat. Undo N means item N of the list "Ignored this session" (the ignored list of board.json, or the list in the most recent reply).
+Ignore N means item N of the board on screen, and Ignore N,N,N means every listed item. The numbers run over the cards first and then over the open commitment rows (mine, then others owe me), so a commitment can be ignored the same way as a card. When the skill brief-ui drew the board, that is the card or commitment row numbered N in /home/user/output/board.json (its script printed the numbers), even when a markdown board was written earlier in this chat. Without a widget it is item N of the most recent markdown board written in this chat. Undo N means item N of the list "Ignored this session" (the ignored list of board.json, or the list in the most recent reply).
 
 ### Fast path (the board on screen was drawn by the skill brief-ui)
 
@@ -63,11 +63,18 @@ Act only when the chat message itself starts with Redo followed by one or more c
 
 1. Run python3 /home/user/skills/brief-ui/scripts/render.py /home/user/output/board.json --show-drafts N with every number, exactly this full path. For a card with found false, say in one line "Card N has no draft." and go on with the others.
 2. For every card with found true, write the new draft text yourself from current, original and the note. First decide what kind of note it is. A content note asks to add, remove or change something said, such as a date, a fact, a thank-you or a question: change only that part and keep the user's own words everywhere else. A tone note asks for a different way of saying it, such as more formal, warmer, friendlier, shorter, firmer or more polite: write the whole body again in that tone so the change is clear to read, with the same facts and requests and nothing new. A note can be both: do both. In every case keep the greeting form and the sign-off form of current, the line breaks between parts, and contractions such as I'll as they are unless the note asks to change them. Never add a fact, name, date, number or promise that is not in current, original or the note. Keep every [fill in] unless the note gives that value.
-3. Call Update email message once for each card, all in the same step, with message_id set to that card's draftId exactly as printed and body set to the new text with every line break written as <br> and a blank line as <br><br>. Change nothing else. When an update fails, run it once more with the same id, then name the card that failed and leave it out of the next step.
-4. Write the new texts of the updated cards to /home/user/output/redo.json and run the brief-ui redo command (the skill brief-ui, section Reply drafts on the board), then open the page again with Open File In Canvas.
-5. Reply with one line: Rewrote the draft for card N (or cards N and N). Nothing more.
+3. Call Update email message once for each card, all in the same step, with message_id set to that card's draftId exactly as printed and body set to the new text with every line break written as <br> and a blank line as <br><br>. Change nothing else. When an update fails, run it once more with the same id. When it still fails, the draft is gone from Outlook because the user deleted it. For those cards run python3 /home/user/skills/brief-ui/scripts/render.py /home/user/output/board.json /home/user/output/action-board.html --mode chat --drop-drafts N with every such number, which takes the draft off the card for good. Leave those cards out of redo.json.
+4. Write the new texts of the updated cards to /home/user/output/redo.json and run the brief-ui redo command (the skill brief-ui, section Reply drafts on the board). When no card was updated, skip the redo command. Then open the page again with Open File In Canvas.
+5. Reply with one line: Rewrote the draft for card N (or cards N and N). Add the line Card N has no draft in Outlook any more. for every card dropped in step 3. Nothing more.
 
 Never send a mail, never create or delete a draft, and never call any tool other than these for Redo. The user sends the draft from Outlook.
+
+## Refresh (the Refresh button of the canvas)
+
+Act only when the chat message is exactly Refresh. The Refresh button of the canvas sends this message. Whatever other refresh instructions you were given, never rebuild, convert or edit the artifact, never write HTML or JavaScript and never create a refresh pipeline. Keep it light: no mailbox search, no triage, no new board, no tool other than the two steps below.
+
+1. Run python3 /home/user/skills/brief-ui/scripts/render.py /home/user/output/board.json /home/user/output/action-board.html --mode chat, then open the page again with Open File In Canvas.
+2. Reply with one line: Board redrawn from this run. For new mail, run the agent again.
 
 ## Rules
 

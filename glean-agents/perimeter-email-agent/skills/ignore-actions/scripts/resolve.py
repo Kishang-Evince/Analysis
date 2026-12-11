@@ -5,7 +5,7 @@ Usage: python3 resolve.py N[,N...]        (Ignore: N is a card number)
        python3 resolve.py --undo N[,N...] (Undo: N is a row number of "Ignored this session", the ids come with the ignore category taken out of their categories)
 Reads /home/user/output/board.json and the List messages results that the run saved, and prints one line of JSON:
 {"items": [{"n", "subject", "found", "already", "messages": [{"id", "categories"}]}], "files": N}
-N is the card number of the board (order must, waitingYou, waiting, review, the same as the board script prints).
+N is the number of the board: the cards (order must, waitingYou, waiting, review), then the open commitment rows (mine, then others owe me), the same as the board script prints.
 messages holds the key message of the card (the newest of its conversation) and the unmarked twins of the same ask (same subject, sender and day).
 A message that already has the category Brief: Ignored is left out and already is true. found is false when the saved results do not hold the conversation,
 then the slow search of the skill is the fallback. Nothing is written or sent.
@@ -28,9 +28,17 @@ def norm(subject):
 
 
 def numbered(board):
+    """The cards, then the open commitment rows (mine, then others owe me), the same order and filter as the board script.
+    A commitment row gets a subject from its promise text so the answer can name it."""
     out = []
     for key in KEYS:
         out += [c for c in board.get(key) or [] if isinstance(c, dict)]
+    hide = board.get('hide') if isinstance(board.get('hide'), list) else []
+    rows = board.get('commitments') if isinstance(board.get('commitments'), dict) else {}
+    if 'commitments' not in hide:
+        for k in ('mine', 'others'):
+            out += [dict(r, subject=r.get('subject') or r.get('what')) for r in rows.get(k) or []
+                    if isinstance(r, dict) and str(r.get('status') or '').strip().lower() != 'completed']
     return out
 
 

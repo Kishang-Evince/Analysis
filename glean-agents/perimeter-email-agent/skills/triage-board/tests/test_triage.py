@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.join(HERE, '..', 'scripts')
@@ -613,3 +614,42 @@ class MeetingTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RunWindowTests(unittest.TestCase):
+    """A rerun in the same chat reads only the tool results saved since this run started (the marker file written at Step 1)."""
+
+    def marker(self, d, value):
+        path = os.path.join(d, 'run_started')
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write(value)
+        return mock.patch.dict(os.environ, {'BOARD_RUN_STARTED_FILE': path})
+
+    def test_load_mail_skips_lists_saved_before_this_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            mail_file(d, 'OUTLOOK_LIST_MESSAGES_0.json', [inbound('A', '2026-11-04T09:00:00Z')], mtime=1000)
+            mail_file(d, 'OUTLOOK_LIST_MESSAGES_1.json', [inbound('B', '2026-11-04T10:00:00Z')], mtime=2000)
+            with self.marker(d, '1500'):
+                got = t.load_mail(os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json'))
+        self.assertEqual([m['conversationId'] for m in got], ['B'])
+
+    def test_unpaged_ignores_a_cut_page_from_an_earlier_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            mail_file(d, 'OUTLOOK_LIST_MESSAGES_0.json', [inbound(f'C{i}', '2026-11-04T09:00:00Z') for i in range(50)], mtime=1000)
+            with self.marker(d, '1500'):
+                self.assertEqual(t.unpaged(os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json')), [])
+
+    def test_load_events_skips_calendar_saved_before_this_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            pattern = calendar_file(d, 'old.json')
+            os.utime(os.path.join(d, 'old.json'), (1000, 1000))
+            with self.marker(d, '1500'):
+                events, files = t.load_events([pattern])
+        self.assertEqual((events, files), ([], []))
+
+    def test_no_marker_reads_every_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            mail_file(d, 'OUTLOOK_LIST_MESSAGES_0.json', [inbound('A', '2026-11-04T09:00:00Z')], mtime=1000)
+            with mock.patch.dict(os.environ, {'BOARD_RUN_STARTED_FILE': os.path.join(d, 'missing')}):
+                got = t.load_mail(os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json'))
+        self.assertEqual([m['conversationId'] for m in got], ['A'])

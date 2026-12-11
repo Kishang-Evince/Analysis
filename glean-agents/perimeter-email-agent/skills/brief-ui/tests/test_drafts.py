@@ -47,15 +47,22 @@ DRAFTS = {'value': [draft('D1', 'C1', 'dana.whitfield.test@yopmail.com', 'Hi Dan
                     draft('D3', 'NEW', 'alice.morgan.test@yopmail.com', '<p>Hi Alice,</p><p>Any update on the files?</p>', subject='Re: Audit evidence')]}
 
 
-def run(data, *extra, files=(MAIL, DRAFTS), out=True):
+def run(data, *extra, files=(MAIL, DRAFTS), out=True, mtimes=None, marker=None):
     d = tempfile.mkdtemp()
     for i, payload in enumerate(files):
-        with open(os.path.join(d, f'OUTLOOK_LIST_MESSAGES_{i}.json'), 'w', encoding='utf-8') as f:
+        path = os.path.join(d, f'OUTLOOK_LIST_MESSAGES_{i}.json')
+        with open(path, 'w', encoding='utf-8') as f:
             json.dump(payload, f)
+        if mtimes:
+            os.utime(path, (mtimes[i], mtimes[i]))
+    if marker is not None:
+        with open(os.path.join(d, 'run_started'), 'w', encoding='utf-8') as f:
+            f.write(marker)
     src, page = os.path.join(d, 'board.json'), os.path.join(d, 'board.html')
     with open(src, 'w', encoding='utf-8') as f:
         json.dump(data, f)
-    env = dict(os.environ, BOARD_WIDGET_MAIL_GLOB=os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json'), BOARD_WIDGET_GATE=os.path.join(d, 'no_gate.py'))
+    env = dict(os.environ, BOARD_WIDGET_MAIL_GLOB=os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json'), BOARD_WIDGET_GATE=os.path.join(d, 'no_gate.py'),
+               BOARD_RUN_STARTED_FILE=os.path.join(d, 'run_started'))
     args = [src, page, '--mode', 'chat'] if out else [src]
     proc = subprocess.run([sys.executable, '-I', RENDER, *args, *extra], capture_output=True, text=True, env=env)
     html = open(page, encoding='utf-8').read() if out and os.path.exists(page) else ''
@@ -163,6 +170,35 @@ class Drafts(unittest.TestCase):
         self.assertIn('class="dchip rewritten">Rewritten', html)
         _, html, again, _ = run(after)
         self.assertEqual(again['must'][0]['draft']['body'], 'Hi Dana,\nShorter now.\n\nRegards,\nKishan')
+
+    def test_a_draft_deleted_in_outlook_leaves_its_card_and_the_saved_list_cannot_bring_it_back(self):
+        _, _, first, _ = run(board())
+        self.assertEqual(first['must'][0]['draft']['id'], 'D1')
+        proc, html, after, _ = run(first, '--drop-drafts', '1,2')
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('no draft on card 2', proc.stderr)
+        self.assertNotIn('draft', after['must'][0])
+        self.assertNotIn('originalMail', after['must'][0])
+        self.assertEqual(html.count('class="dchip ready"'), 1)  # only the follow-up draft D3 is left on the board
+        self.assertEqual(after['goneDrafts'], ['D1'])
+        # the saved listing on disk still holds D1 (and the follow-up draft D3 on the waiting card), only D1 stays off
+        _, html, again, _ = run(after)
+        self.assertNotIn('draft', again['must'][0])
+        self.assertEqual(again['waiting'][0]['draft']['id'], 'D3')
+
+    def test_a_rerun_reads_only_this_runs_draft_list(self):
+        # run 1 saved the mail and the draft D1 at 1000, the user deleted D1, run 2 started at 1500 and saved the mail without drafts
+        _, _, after, _ = run(board(), files=(MAIL, DRAFTS, MAIL), mtimes=(1000, 1000, 2000), marker='1500')
+        self.assertNotIn('draft', after['must'][0])
+        self.assertNotIn('draft', after['waiting'][0])
+
+    def test_a_marker_with_junk_text_reads_every_file(self):
+        _, _, after, _ = run(board(), mtimes=(1000, 1000), marker='abc')
+        self.assertEqual(after['must'][0]['draft']['id'], 'D1')
+
+    def test_a_file_saved_in_the_second_the_run_started_is_read(self):
+        _, _, after, _ = run(board(), mtimes=(1000, 1000), marker='1000.7')
+        self.assertEqual(after['must'][0]['draft']['id'], 'D1')
 
     def test_the_review_box_has_no_send_button(self):
         _, html, _, _ = run(board())

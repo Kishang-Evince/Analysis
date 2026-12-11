@@ -108,3 +108,19 @@ class CliTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RunWindowTests(unittest.TestCase):
+    def test_ignore_reads_only_this_runs_lists(self):
+        with tempfile.TemporaryDirectory() as d:
+            mail_file(d, 'OUTLOOK_LIST_MESSAGES_0.json', [msg('OLD', '2026-11-01T10:00:00Z', [IGN])], mtime=1000)
+            mail_file(d, 'OUTLOOK_LIST_MESSAGES_1.json', [msg('NEW', '2026-11-04T10:00:00Z', [])], mtime=2000)
+            marker = os.path.join(d, 'run_started')
+            with open(marker, 'w', encoding='utf-8') as fh:
+                fh.write('1500')
+            os.environ['BOARD_RUN_STARTED_FILE'] = marker
+            try:
+                got = f.load_mail(os.path.join(d, 'OUTLOOK_LIST_MESSAGES_*.json'))
+            finally:
+                del os.environ['BOARD_RUN_STARTED_FILE']
+        self.assertEqual([m['conversationId'] for m in got], ['NEW'])
