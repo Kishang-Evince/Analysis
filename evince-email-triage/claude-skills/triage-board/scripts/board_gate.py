@@ -22,8 +22,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import triage as t  # noqa: E402
 
-BOARD = '/home/user/output/board.json'
-CLASSIFIED = '/home/user/output/classified.json'
+BOARD = os.path.join(t.WORKDIR, 'board.json')
+CLASSIFIED = os.path.join(t.WORKDIR, 'classified.json')
 SECTIONS = ('must', 'waitingYou', 'waiting', 'review')
 IGNORED = 'Brief: Ignored'
 
@@ -743,11 +743,11 @@ def check(skip=None, seen=None):
         seen.update(result=result, board=board)
     cut = t.unpaged(pattern)
     if cut:
-        print(f'mailbox not complete, {len(cut)} List messages results are full')
+        print(f'mailbox not complete, {len(cut)} mail searches have more results')
         for kind, n in cut:
-            print(f'{kind}|{n} messages, the page limit')
-        print('Call List messages again for each one with the same filters and the returned next_page_token as page_token, until no token comes back, '
-              'then run the triage and the gate again. If paging is not possible, write the truncated note and go on.')
+            print(f'{kind}|{n} messages read, more exist')
+        print('Search again for each one with the same filters and offset set to the nextOffset the search returned, until no more results come back, '
+              'add the new pages to the search file, run run_adapt.py, then run the triage and the gate again. If paging is not possible, write the truncated note and go on.')
         return 1
     classified = load_json(os.environ.get('BOARD_GATE_CLASSIFIED', CLASSIFIED)) or {}
     total = len(labelled(result))

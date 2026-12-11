@@ -43,6 +43,13 @@ Mail search (`outlook_email_search`)
 - Sent Items search does return recipients (addresses and names), as one combined list. To and Cc cannot be told apart. Inbox results show recipients as empty, so who a received mail was addressed to is only known from a full read. Sent Items showed a total count (163 in the test mailbox), so paging can be counted exactly.
 - Accepted calendar and meeting invites appear in Sent Items as mails with no summary. They are automatic replies in V2 terms and must be filtered.
 
+- Correction from a second check: a search with the folder named (Inbox) does return recipients for received mail, the earlier null came from a search with no folder. So always search with folderName set to Inbox or Sent Items. A group-list mail (sent to a group address) returned no named recipients.
+- Inbox total counts are returned too (271 in the test mailbox).
+- Real-data smoke test (8 inbox, 8 sent, kept in the scratchpad, not in the repo): the adapter and the saved-pages runner fed the real triage script. Calendar accepts were dropped, two sent replies to the same people joined one conversation, newsletter senders were flagged automatic by the existing rule except one (a Zoom marketing address), and both folders were flagged unfinished because only a few results were read.
+- Calendar events come back with times in UTC and a timeZone field. V2's script treats the time as local, so a calendar step must convert to the mailbox time zone, or show the zone. Still open for Task 1.3.
+
+Storage check (2026-12-10, user asked to look for storage before choosing how to get mail to the scripts): reading a mail message with `?as=file` is ignored, the message comes back inline as JSON. The file option exists only for OneDrive and SharePoint files and mail attachments. The Files permission is read-only, so nothing can be written to OneDrive. The connector therefore offers no place where the scripts can reach mail. Decision (user, 2026-12-10): go with option a, copy only the fields the adapter reads and cap at the newest 100 messages per folder. The board says when it was capped, and the "mailbox not complete" check enforces it. Note: in Claude Code, large tool results are saved to disk automatically, but the pilot runs on the web and desktop app where that is not known, so the design does not rely on it.
+
 Decision (2026-12-10, user): conversation grouping uses option a, the hybrid. Search the inbox and Sent Items, group by cleaned subject and people, and do a full read only for candidate threads, capped at 15 as in V2. Revisit with option c (read when grouping looks uncertain) if testing shows grouping errors.
 
 Full message (`read_resource` on a mail uri)

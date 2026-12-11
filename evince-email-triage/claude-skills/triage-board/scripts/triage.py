@@ -16,8 +16,9 @@ import os
 import re
 import sys
 
-MAIL_GLOB = '/home/user/tool_output/OUTLOOK_LIST_MESSAGES_*/OUTLOOK_LIST_MESSAGES_*.json'
-BODIES = '/home/user/output/bodies.json'
+WORKDIR = os.environ.get('TRIAGE_WORKDIR', 'triage_work')  # the run folder: mail_*.json, calendar_*.json, bodies.json, board.json
+MAIL_GLOB = os.path.join(WORKDIR, 'mail_*.json')
+BODIES = os.path.join(WORKDIR, 'bodies.json')
 BRIEF_PREFIXES = ('daily brief:', 'weekly brief:')
 AUTO_SENDER = re.compile(r'no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|notifications?@|newsletter|updates?(@|$)|[a-z]updates@')
 AUTO_SUBJECT = ('automatic reply', 'automatic response', 'autoreply', 'out of office', 'undeliverable', 'delivery status notification',
@@ -58,6 +59,8 @@ def load_mail(pattern):
 
 
 PAGE_LIMITS = {'unread': 50, 'read': 100, 'sent': 100}  # the top of each Step 1 query
+if os.environ.get('TRIAGE_PAGE_LIMIT'):  # the connector search returns 25 a page
+    PAGE_LIMITS = dict.fromkeys(PAGE_LIMITS, int(os.environ['TRIAGE_PAGE_LIMIT']))
 
 
 def page_kind(found):
@@ -88,6 +91,11 @@ def unpaged(pattern):
     for i, (kind, n) in enumerate(files):
         if kind and n >= PAGE_LIMITS[kind] and not any(k in (kind, '') for k, _ in files[i + 1:]):
             out.append((kind, n))
+    try:  # incomplete.json, written by run_adapt.py: {"unread": 25} for a folder whose search said more results exist
+        with open(os.path.join(os.path.dirname(pattern), 'incomplete.json'), encoding='utf-8') as fh:
+            out += [(k, int(v)) for k, v in sorted(json.load(fh).items()) if k in PAGE_LIMITS]
+    except (OSError, ValueError, AttributeError):
+        pass
     return out
 
 
@@ -278,7 +286,7 @@ def weak_phrases(text):
             if m.group(0).split()[0].lower() in WEAK_PREPOSITIONS]
 
 
-CAL_GLOBS = ('/home/user/tool_output/**/*.json', '/home/user/.tool_approval_results/*.json')
+CAL_GLOBS = (os.path.join(WORKDIR, 'calendar_*.json'),)
 
 
 def find_events(obj, out):
@@ -606,7 +614,7 @@ def main():
         bodies = load_bodies(os.environ.get('TRIAGE_BODIES', BODIES))
         lines = render(triage(load_mail(pattern), today=today, read_days=read_days, bodies=bodies), files)
         for kind, n in unpaged(pattern):
-            lines.insert(1, f'truncated {kind} {n}: this List messages result is full, fetch its next page with page_token and run the triage again')
+            lines.insert(1, f'truncated {kind} {n}: this mail search has more results, search the next page with offset, run run_adapt.py and run the triage again')
         print('\n'.join(lines))
     except ValueError as e:
         print(f'error: --today needs YYYY-MM-DD and --read-days a whole number ({e})')
