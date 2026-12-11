@@ -308,7 +308,7 @@ Run it after Step 8E. Skip this step when INCLUDE_CALENDAR is no. Otherwise call
 
 Step 9: Present the Action Board
 
-Before writing anything for this step, read the skill board-layout, then write the board exactly in its layout, in the brief, and in the chat reply only when the skill brief-ui cannot show it, never in another layout. In a chat, show the board with the skill brief-ui in chat mode and always with --view-only and --design phases, because the Ignore and Re-write buttons need write access and the phases page is the board design for this version. In a chat, write the "VIP and topics" line (the entries the user named for this run, even if the board is clear) above the title, each entry joined with " | ".
+Before writing anything for this step, read the skill board-layout, then write the board exactly in its layout, in the brief, and in the chat reply only when the skill brief-ui cannot show it, never in another layout. In a chat, show the board with the skill brief-ui in chat mode and always with --view-only and --design phases, because the Ignore and Re-write buttons need write access and the phases page is the board design for this version. In Claude Code, offer the interactive board from the skill brief-ui (its section Make the board interactive) so the reader can ignore cards with one click. In a chat, write the "VIP and topics" line (the entries the user named for this run, even if the board is clear) above the title, each entry joined with " | ".
 
 Section 1: 🔴 Must Do Today
 

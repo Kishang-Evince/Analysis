@@ -15,6 +15,16 @@ The script makes the HTML. You write only the JSON, once per run. The email and 
 4. Show the page to the user as the board (as an HTML artifact when the chat can show one, otherwise give the file). Do not copy or retype its HTML and do not write the markdown board in the reply.
 5. When the script exits with code 3 it printed the rows it refused and did not draw the page. A line that starts with ask is a greeting means that card's ask is only a salutation: write the request itself and run the command again. For the other rows the completeness gate refused, look at each listed row again, add its card to board.json or a valid reason (a code, a colon and the words) to classified.json, and run the same command again. Never write the markdown board to get around it. When the script exits with code 2 or the page cannot be shown, show the board in markdown as the skill board-layout says, and say nothing about the script.
 
+## Make the board interactive (Claude Code only)
+
+In Claude Code the board can have one-click Ignore and Undo. It needs the run folder to hold board.json, written as in step 1 above.
+
+1. Start the server in the background: python3 scripts/board_server.py --workdir "$TRIAGE_WORKDIR". Read the first line it prints. It is one JSON object with url, port and pid.
+2. Open that url in the browser pane. The page now has a Select box on every card, an Ignore bar that shows the chosen numbers (for example "Ignore 3, 5"), and an Ignored list with Undo. Tell the reader this. Say plainly that Ignore hides cards on the board only and nothing in Outlook changes.
+3. The server writes every change to board.json, so the page and the typed commands share one list. After a typed command (render.py --ignore 3 or --undo 3) tell the reader to reload the page.
+4. When the reader is done, stop the server: send POST /quit with the header X-Board-Token set to the t value in the url. It also stops by itself after 30 minutes with no request. Then read board.json: its ignored list is the final state.
+5. If the url does not open in the pane, give the url to the reader to open in a browser on this computer. If the server cannot start, use the plain page from step 2 above and the typed commands.
+
 ## Build the email (not available in this version)
 
 Sending the brief by mail needs write access. Skip this section until it is enabled.

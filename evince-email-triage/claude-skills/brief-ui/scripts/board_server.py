@@ -6,11 +6,15 @@ the same file the typed commands use. Routes: GET / (the page, needs ?t=token), 
 Writes need the X-Board-Token header, a local Host and Origin, a body under 4096 bytes and the current rev (a hash of the file),
 so a stale page cannot ignore the wrong card. Standard library only.
 """
+import argparse
 import hashlib
 import hmac
 import json
 import os
+import secrets
+import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -84,6 +88,7 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
             return raw, data
 
         def do_GET(self):
+            self.server.last_request = time.time()
             url = urlparse(self.path)
             query = parse_qs(url.query)
             if not self.is_local() or not self.has_token(query):
@@ -103,6 +108,7 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
             self.send_body(200, page, 'text/html; charset=utf-8')
 
         def do_POST(self):
+            self.server.last_request = time.time()
             path = urlparse(self.path).path
             if not self.is_local() or not self.has_token({}):
                 return self.fail(403, 'forbidden')
@@ -149,4 +155,34 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
 
     server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True
+    server.last_request = time.time()
     return server
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description='Serve the board page with one-click Ignore and Undo on 127.0.0.1.')
+    ap.add_argument('--workdir', default=os.environ.get('TRIAGE_WORKDIR', 'triage_work'), help='the run folder that holds board.json')
+    ap.add_argument('--port', type=int, default=0, help='0 picks a free port')
+    ap.add_argument('--idle', type=int, default=1800, help='stop after this many seconds without a request')
+    args = ap.parse_args(argv)
+    token = secrets.token_urlsafe(16)
+    server = make_server(args.workdir, token, port=args.port)
+    port = server.server_address[1]
+    print(json.dumps({'url': f'http://127.0.0.1:{port}/?t={token}', 'port': port, 'pid': os.getpid()}), flush=True)
+
+    def watch():
+        while True:
+            time.sleep(0.5)
+            if time.time() - server.last_request > args.idle:
+                server.shutdown()
+                return
+    threading.Thread(target=watch, daemon=True).start()
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,6 +1,7 @@
 import http.client
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -199,6 +200,41 @@ class BoardServerEdges(unittest.TestCase):
         self.addCleanup(s.close)
         status, _ = s.req('GET', f'/?t={TOKEN}', token=False)
         self.assertEqual(status, 422)
+
+
+class BoardServerCli(unittest.TestCase):
+    SCRIPT = os.path.join(HERE, '..', 'scripts', 'board_server.py')
+
+    def start(self, *extra):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        with open(os.path.join(d.name, 'board.json'), 'w', encoding='utf-8') as f:
+            json.dump(four_card_board(), f)
+        p = subprocess.Popen([sys.executable, self.SCRIPT, '--workdir', d.name, *extra], stdout=subprocess.PIPE, text=True)
+        self.addCleanup(p.kill)
+        timer = threading.Timer(10, p.kill)
+        timer.start()
+        self.addCleanup(timer.cancel)
+        return p, json.loads(p.stdout.readline())
+
+    def test_cli_prints_url_line_and_serves_then_quits(self):
+        p, info = self.start('--idle', '60')
+        self.assertEqual(set(info), {'url', 'port', 'pid'})
+        self.assertTrue(info['url'].startswith(f'http://127.0.0.1:{info["port"]}/?t='))
+        token = info['url'].split('?t=')[1]
+        conn = http.client.HTTPConnection('127.0.0.1', info['port'], timeout=5)
+        conn.request('GET', '/?t=' + token)
+        self.assertEqual(conn.getresponse().status, 200)
+        conn.close()
+        conn = http.client.HTTPConnection('127.0.0.1', info['port'], timeout=5)
+        conn.request('POST', '/quit', b'{}', {'X-Board-Token': token, 'Content-Type': 'application/json'})
+        self.assertEqual(conn.getresponse().status, 200)
+        conn.close()
+        self.assertEqual(p.wait(timeout=5), 0)
+
+    def test_cli_exits_after_idle_time(self):
+        p, info = self.start('--idle', '1')
+        self.assertEqual(p.wait(timeout=8), 0)
 
 
 if __name__ == '__main__':
