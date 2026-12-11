@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unified Outlook action board renderer.
 
-Usage: python3 render.py <board.json> <out.html> --mode email|chat [--view-only] [--ignore N[,N] | --undo N]
+Usage: python3 render.py <board.json> <out.html> --mode email|chat [--view-only] [--design phases] [--ignore N[,N] | --undo N]
 Writes the HTML file (UTF-8), prints one line of JSON with the counts, exits 0.
 A structural error prints "error: <path>: <message>" to stderr and exits 2.
 
@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chat_ui  # noqa: E402
 import components as co  # noqa: E402
 import drafts as dr  # noqa: E402
+import phases_ui  # noqa: E402
 import email_ui  # noqa: E402
 
 NEW_REPLY = 'New reply since ignored.'
@@ -327,14 +328,15 @@ def gate_refusal(board_path):
 
 
 # View-only pages (no write access to the mailbox): hide Select, Ignore, Re-write and the Ignored grid. Tiles and links still work.
-VIEW_ONLY_CSS = '<style>.toolbar,.strip .chk,[data-act],#ign,.fbrow{display:none!important}</style>'
-VIEW_ONLY_NOTE = '<p class="line">View only. Ignore, Undo and draft Re-write need write access and are not available yet.</p>'
+VIEW_ONLY_CSS = '<style>.toolbar,.strip .chk,[data-act],#ign,.fbrow,#nobridge{display:none!important}.strip:not(:has(a)){display:none}</style>'
+VIEW_ONLY_NOTE = '<p class="line vo">View only. Ignore, Undo and draft Re-write need write access and are not available yet.</p>'
 
 
 def main(argv):
     args = argv[1:]
     mode = 'email'
     view_only = False
+    design = ''
     op = opval = None
     positional = []
     i = 0
@@ -348,6 +350,11 @@ def main(argv):
         if a == '--view-only':
             view_only = True
             i += 1
+            continue
+        if a == '--design':
+            if i + 1 < len(args):
+                design = args[i + 1]
+            i += 2
             continue
         if a == '--existing-drafts':
             op, opval = 'existing-drafts', ''
@@ -448,7 +455,9 @@ def main(argv):
     except co.StructuralError as e:
         print(f'error: {e}', file=sys.stderr)
         return 2
-    if view_only and mode == 'chat':
+    if design == 'phases' and mode == 'chat':
+        html = phases_ui.render(data)  # light phases page, read only, has its own view-only note
+    elif view_only and mode == 'chat':
         html = html.replace('</head>', VIEW_ONLY_CSS + '</head>', 1).replace('</header>', '</header>' + VIEW_ONLY_NOTE, 1)
     os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
     with open(target, 'w', encoding='utf-8', newline='') as f:

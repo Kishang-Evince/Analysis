@@ -184,3 +184,124 @@ details.review{display:block}
 .toolbar .fbrow.bulk{flex-basis:100%}
 .card{scroll-margin-top:92px}
 @media (max-width:620px){.panes{grid-template-columns:1fr}}
+
+/* ===== Daily brief, in the Tendwell program style: paper ground, sage panel for the summary, serif section heads, sun call-to-action, uppercase eyebrows. ===== */
+:root{
+  /* layout idea: a sage summary panel of serif figures, then each section as a serif heading over white cards; sun marks the action, clay marks overdue */
+  --bg:#F7F2E8;--surface:#FFFDF8;--sunken:#EFE7D6;--ink:#16302A;--muted:#485C55;--line:rgba(22,48,42,.14);
+  --sage:#DDE8D9;--sun:#F2B441;--sun-soft:#FCEBC6;--sun-text:#7A5206;
+  --accent:#F2B441;--accent-soft:#FCEBC6;--accent-ink:#16302A;--accent-text:#7A5206;
+  --crit:#A8431F;--crit-soft:#F6DCCD;--warn:#7A5206;--warn-soft:#FCEBC6;--ok:#1D5547;--ok-soft:#DDE8D9;
+  --teal:#1D5547;--teal-soft:#D8ECE8;--plum:#1D5547;--plum-soft:#DDE8D9;--green:#1D5547;--green-soft:#DDE8D9;--pink:#A8431F;--pink-soft:#F6DCCD;
+  --bad:var(--crit);--bad-soft:var(--crit-soft);
+  --pine:#1D5547;--pine-dark:#12352D;--pine-mid:#3F7A63;
+  --shadow:0 1px 2px rgba(22,48,42,.06),0 18px 40px -18px rgba(22,48,42,.22);
+  --sans:"Figtree","Helvetica Neue",Arial,sans-serif;
+  --serif:"Fraunces","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10261F;--surface:#173A31;--sunken:#1D463B;--ink:#F7F2E8;--muted:#BFD2C8;--line:rgba(247,242,232,.18);
+  --sage:#1D463B;--sun:#F2B441;--sun-soft:#3A3014;--sun-text:#F6C566;
+  --accent:#F2B441;--accent-soft:#3A3014;--accent-ink:#16302A;--accent-text:#F6C566;
+  --crit:#F2A07F;--crit-soft:#3E2419;--warn:#F6C566;--warn-soft:#3A3014;--ok:#A9D5D0;--ok-soft:#1D463B;
+  --teal:#A9D5D0;--teal-soft:#1D463B;--plum:#A9D5D0;--plum-soft:#1D463B;--green:#A9D5D0;--green-soft:#1D463B;--pink:#F2A07F;--pink-soft:#3E2419;
+  --pine:#A9D5D0;--pine-dark:#A9D5D0;--pine-mid:#A9D5D0;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 18px 40px -18px rgba(0,0,0,.5);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10261F;--surface:#173A31;--sunken:#1D463B;--ink:#F7F2E8;--muted:#BFD2C8;--line:rgba(247,242,232,.18);
+  --sage:#1D463B;--sun:#F2B441;--sun-soft:#3A3014;--sun-text:#F6C566;
+  --accent:#F2B441;--accent-soft:#3A3014;--accent-ink:#16302A;--accent-text:#F6C566;
+  --crit:#F2A07F;--crit-soft:#3E2419;--warn:#F6C566;--warn-soft:#3A3014;--ok:#A9D5D0;--ok-soft:#1D463B;
+  --teal:#A9D5D0;--teal-soft:#1D463B;--plum:#A9D5D0;--plum-soft:#1D463B;--green:#A9D5D0;--green-soft:#1D463B;--pink:#F2A07F;--pink-soft:#3E2419;
+  --pine:#A9D5D0;--pine-dark:#A9D5D0;--pine-mid:#A9D5D0;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 18px 40px -18px rgba(0,0,0,.5);color-scheme:dark}
+
+html{scrollbar-color:var(--line) var(--bg)}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.6;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;min-height:100vh}
+::selection{background:var(--sun);color:var(--accent-ink)}
+a:focus-visible,summary:focus-visible,button:focus-visible{outline:2px solid var(--pine);outline-offset:3px;border-radius:999px}
+.wrap{max-width:900px;padding:40px 24px 88px}
+
+/* header: uppercase eyebrow, large serif title, pine subject */
+h1{font-family:var(--serif);font-size:clamp(40px,7vw,64px);font-weight:400;letter-spacing:-.02em;line-height:1.06;color:var(--ink);text-wrap:balance}
+h1 em{font-style:normal;color:var(--sun-text)}
+.sub{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.pill{background:var(--sage);color:var(--ok);border:0;border-radius:999px;font-size:13px;font-weight:600;padding:4px 12px;letter-spacing:0;text-transform:none}
+.vo{margin:18px 0;padding:10px 18px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:15px;box-shadow:var(--shadow)}
+.line.vo{color:var(--muted)}
+
+/* summary panel: sage, large radius, white tiles of serif figures; the action tile takes the sun tint */
+.kpis{gap:14px;margin:0;background:var(--sage);border-radius:28px;padding:20px}
+.kpi{--kc:var(--ink);background:var(--surface);border:0;border-radius:18px;box-shadow:none;padding:18px 20px;gap:0;overflow:hidden}
+.kpi .lab{font-size:15px;font-weight:600;color:var(--muted);margin:0}
+.kpi b{font-family:var(--serif);font-size:46px;line-height:1;font-weight:400;letter-spacing:-.02em;margin:10px 0 6px;color:var(--ink)}
+.kpi .knote{font-size:13px;color:var(--muted);margin:0}
+.kpi.bad:not(.zero){background:var(--sun);color:var(--accent-ink)}
+.kpi.bad:not(.zero) .lab,.kpi.bad:not(.zero) .knote{color:var(--accent-ink)}
+.kpi.bad:not(.zero) b{color:var(--accent-ink)}
+.kpi.zero{background:transparent;border:1px dashed var(--line);box-shadow:none}
+.kpi.zero b{color:var(--muted)}
+.kpi:hover{transform:none;box-shadow:0 0 0 2px var(--line)}
+.kpi .go{color:var(--muted);top:16px;right:18px}
+
+/* section heads: serif title with a hairline and a count pill */
+.sec{margin:52px 0 16px;gap:16px}
+.sec .secline.lead{display:none}
+.sec .secline{border-top:1px solid var(--line)!important;opacity:1}
+.secpill{background:transparent!important;color:var(--ink)!important;padding:0;border-radius:0;font:400 32px/1.1 var(--serif);letter-spacing:-.02em;text-transform:none;white-space:normal;text-wrap:balance}
+.secpill .n{font:700 13px/1 var(--sans);color:var(--ok);background:var(--sage);border-radius:999px;padding:6px 11px;margin-right:12px;vertical-align:6px}
+button.secpill:hover{text-decoration:underline;text-underline-offset:6px;filter:none}
+
+/* cards: white, 28px radius on the large panels, 18px on rows, soft lift; chips in sage or sun */
+.card{--tc:var(--pine);background:var(--surface);border:0;border-radius:18px;box-shadow:var(--shadow);margin:0 0 14px;overflow:hidden;position:relative}
+.card:hover{box-shadow:0 22px 46px -20px rgba(22,48,42,.3)}
+.body{padding:24px 26px 18px}
+.top{gap:14px;align-items:center}
+.rank{width:36px;height:36px;border:0;border-radius:999px;background:var(--sage);color:var(--ok);font-family:var(--serif);font-size:17px;font-weight:400}
+.who b{font:600 20px/1.3 var(--serif);color:var(--ink);letter-spacing:-.005em}
+.who>span{display:block;color:var(--muted);font-size:15px;margin-top:2px}
+.days{border-radius:999px;font-size:13px;font-weight:600;padding:6px 14px;background:var(--sage);color:var(--ok);border:0}
+.card[data-due="overdue"] .days.days{background:var(--crit-soft);color:var(--crit)}
+.card[data-due="today"] .days.days{background:var(--sun);color:var(--accent-ink)}
+.days.late{background:var(--crit-soft);color:var(--crit)}
+.ask{margin:18px 0 14px;padding:18px 22px;background:var(--sunken);border:0;border-radius:18px}
+.card[data-due="today"] .ask{background:var(--sun-soft)}
+.card[data-due="overdue"] .ask{background:var(--crit-soft)}
+.lab{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.ask p{font:400 23px/1.3 var(--serif);color:var(--ink);letter-spacing:-.01em}
+.line{font-size:16px;line-height:1.6;color:var(--ink)}
+.line b{font-weight:600;color:var(--muted)}
+details.more summary{display:inline-flex;padding:6px 0;font-size:15px;font-weight:600;color:var(--pine);text-decoration:underline;text-underline-offset:4px}
+details.more summary:hover{color:var(--ink)}
+.grid{background:var(--sunken);border:0;border-radius:18px;padding:16px 18px;gap:12px 16px}
+.strip{background:transparent;border-top:1px solid var(--line);padding:16px 26px;justify-content:flex-end}
+/* primary action: the sun pill from the program page's Donate button */
+.btn,.strip .btn{background:var(--sun);color:var(--accent-ink);border:0;border-radius:999px;font-size:15px;font-weight:600;padding:11px 24px;box-shadow:none}
+.btn:hover{background:#E9A62C}
+.pane.mine{border-left:1px solid var(--pine)}
+
+/* commitments and meetings: same cards, lighter */
+.group{font:700 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:20px 0 8px}
+.crow{background:var(--surface);border:0;border-radius:18px;box-shadow:var(--shadow);padding:16px 22px}
+.badge{width:40px;height:40px;border:0;border-radius:999px;background:var(--sage);color:var(--ok);font-size:12px;font-weight:700}
+.badge.owes{background:var(--sun-soft);color:var(--sun-text)}
+.foot{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
+details.left summary{font:400 24px var(--serif);color:var(--ink)}
+.meetrow ul,.body ul{list-style:none;padding-left:0}
+.body li{position:relative;padding-left:18px}
+.body li::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:999px;background:var(--pine-mid)}
+
+@media (max-width:620px){
+  .wrap{padding:28px 16px 64px}
+  .kpis{padding:14px;border-radius:22px}
+  .kpi b{font-size:38px}
+  .top{flex-wrap:wrap}
+  .who{flex:1 1 calc(100% - 54px)}
+  .days{margin-left:50px}
+  .body{padding:20px 18px 14px}
+  .strip{padding:14px 18px}
+  .grid{grid-template-columns:1fr 1fr}
+  .ask p{font-size:21px}
+  .secpill{font-size:27px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

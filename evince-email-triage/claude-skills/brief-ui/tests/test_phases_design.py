@@ -1,0 +1,104 @@
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'scripts'))
+RENDER = os.path.join(HERE, '..', 'scripts', 'render.py')
+
+import phases_ui  # noqa: E402
+
+
+def board():
+    return dict(
+        asOf='Dec 11, 2026', vipLine='VIP: dana | TOPIC: pricing sheet',
+        must=[dict(person='Alice Morgan', subject='Audit evidence', vip=True, ask='Send the audit pack.', action='Reply', confidence='High',
+                   ownership='Owned', messages=3, why='Past deadline.', due='Dec 9, 2026 (Wed), passed', original='Dec 3, Alice',
+                   latest='Dec 10, Alice', more='Also the vendor list.', link='https://outlook.office.com/x', cid='c1'),
+              dict(person='Bob Singh', subject='PO 4471', ask='Approve PO 4471.', action='Approve', confidence='High', ownership='Owned',
+                   messages=1, why='Budget owner asked.', due='Dec 11, 2026 (Fri)', original='o', latest='l', link='https://outlook.office.com/y', cid='c2')],
+        waitingYou=[], review=[],
+        waiting=[dict(recipients='Micah', subject='Feedback', daysWaiting=5, asked='Share the details.', sent='Dec 6, 2026',
+                      staleness='Getting stale', followUp='Nudge Monday', responses='Replied: none.', link='https://outlook.office.com/z', cid='w1')],
+        commitments=dict(mine=[dict(who='Bob Singh', what='Get back on the budget', due='Dec 12, 2026', status='Open', overdue=False, cid='m1')], others=[]),
+        meetings=dict(entries=['Project sync, Dec 14, 2026, 3:00 PM UTC\nRelated: feedback thread.'], unsummarized=[]),
+        summary='Inbound: 13 emails excluded.')
+
+
+def text_of(page):
+    t = re.sub(r'<style.*?</style>|<script.*?</script>', ' ', page, flags=re.S)
+    return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', t)))
+
+
+class PhasesDesign(unittest.TestCase):
+    def test_every_value_is_on_the_page(self):
+        b = board()
+        t = text_of(phases_ui.render(b))
+        values = []
+
+        def walk(o):
+            if isinstance(o, dict):
+                for k, v in o.items():
+                    if k not in ('cid', 'overdue', 'vip', 'link'):
+                        walk(v)
+            elif isinstance(o, list):
+                for x in o:
+                    walk(x)
+            elif isinstance(o, str) and o:
+                values.append(o.split('\n')[0])
+        walk(b)
+        self.assertEqual([v for v in values if v not in t], [])
+        page = phases_ui.render(b)
+        for card in b['must'] + b['waiting']:
+            self.assertIn(f'href="{card["link"]}"', page)
+
+    def test_six_pills_each_have_a_section(self):
+        page = phases_ui.render(board())
+        ids = set(re.findall(r'id="([^"]+)"', page))
+        targets = re.findall(r'class="kp" href="#([^"]+)"', page)
+        self.assertEqual(len(targets), 6)
+        self.assertEqual([x for x in targets if x not in ids], [])
+
+    def test_titles_match_between_pills_and_sections(self):
+        page = phases_ui.render(board())
+        for title in ('Must do today', 'Awaiting you', 'Waiting on others', 'Review quickly', 'Commitments', 'Meeting prep'):
+            self.assertGreaterEqual(page.count(title), 2, title)
+
+    def test_today_comes_from_as_of_not_a_fixed_date(self):
+        b = board()
+        b['asOf'] = 'Jan 5, 2027'
+        b['must'][1]['due'] = 'Jan 5, 2027 (Tue)'
+        self.assertIn('1 today', text_of(phases_ui.render(b)))
+
+    def test_arrow_button_has_a_label_and_no_text_link(self):
+        page = phases_ui.render(board())
+        self.assertNotIn('Open in Outlook &rarr;', page)
+        self.assertIn('aria-label="Open in Outlook"', page)
+
+    def test_values_are_escaped(self):
+        b = board()
+        b['must'][0]['ask'] = '<script>alert(1)</script>'
+        self.assertNotIn('<script>alert(1)</script>', phases_ui.render(b))
+
+    def test_render_py_design_flag_writes_the_phases_page(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, 'board.json')
+            out = os.path.join(d, 'out.html')
+            with open(src, 'w', encoding='utf-8') as f:
+                json.dump(board(), f)
+            r = subprocess.run([sys.executable, RENDER, src, out, '--mode', 'chat', '--view-only', '--design', 'phases'],
+                               capture_output=True, text=True, env=dict(os.environ, TRIAGE_WORKDIR=d))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(out, encoding='utf-8') as f:
+                page = f.read()
+            self.assertIn('class="kp"', page)
+            self.assertIn('View only', page)
+
+
+if __name__ == '__main__':
+    unittest.main()

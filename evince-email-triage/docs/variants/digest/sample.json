@@ -1,0 +1,235 @@
+{
+ "asOf": "Dec 11, 2026",
+ "vipLine": "VIP: dana | TOPIC: pricing sheet",
+ "must": [
+  {
+   "person": "Alice Morgan",
+   "subject": "Audit evidence for Q4 review",
+   "vip": true,
+   "ask": "Send the audit evidence pack.",
+   "action": "Reply",
+   "confidence": "High",
+   "ownership": "Owned",
+   "messages": 3,
+   "why": "Direct request with a past deadline.",
+   "due": "Dec 9, 2026 (Wed), passed",
+   "original": "Dec 3, 2026, Alice Morgan",
+   "latest": "Dec 10, 2026, Alice Morgan",
+   "more": "Also needs the signed vendor list.",
+   "link": "https://outlook.office.com/x",
+   "cid": "c1"
+  },
+  {
+   "person": "Bob Singh",
+   "subject": "Approve PO 4471",
+   "ask": "Approve purchase order 4471.",
+   "action": "Approve",
+   "confidence": "High",
+   "ownership": "Owned",
+   "messages": 1,
+   "why": "Direct ask from the budget owner.",
+   "due": "Dec 11, 2026 (Fri)",
+   "original": "Dec 11, 2026, Bob Singh",
+   "latest": "Dec 11, 2026, Bob Singh",
+   "link": "https://outlook.office.com/x",
+   "cid": "c2"
+  },
+  {
+   "person": "Priya Nair",
+   "subject": "Q4 vendor invoice approval",
+   "vip": true,
+   "ask": "Approve invoice INV-2281.",
+   "action": "Approve",
+   "confidence": "High",
+   "ownership": "Owned",
+   "messages": 2,
+   "why": "Finance cannot pay the vendor until you approve.",
+   "due": "Dec 11, 2026 (Fri)",
+   "original": "Dec 9, 2026, Priya Nair",
+   "latest": "Dec 10, 2026, Priya Nair",
+   "more": "Vendor has sent two reminders.",
+   "link": "https://outlook.office.com/x",
+   "cid": "c4"
+  },
+  {
+   "person": "Tom Okafor",
+   "subject": "Board deck sign-off",
+   "ask": "Confirm the slide 4 numbers.",
+   "action": "Reply",
+   "confidence": "High",
+   "ownership": "Owned",
+   "messages": 4,
+   "why": "Board pack goes out on Monday.",
+   "due": "Dec 10, 2026 (Thu), passed",
+   "original": "Dec 4, 2026, Tom Okafor",
+   "latest": "Dec 10, 2026, Tom Okafor",
+   "more": "Tom asked twice; slide 4 uses the old churn figure.",
+   "link": "https://outlook.office.com/x",
+   "cid": "c5"
+  }
+ ],
+ "waitingYou": [
+  {
+   "person": "Carol Reyes",
+   "subject": "Pricing sheet comments",
+   "topic": "pricing sheet",
+   "ask": "Send comments on the pricing sheet.",
+   "action": "Reply",
+   "confidence": "Medium",
+   "ownership": "Owned",
+   "messages": 2,
+   "why": "Direct question, no hard date.",
+   "due": "No due date",
+   "original": "Dec 8, 2026, Carol Reyes",
+   "latest": "Dec 9, 2026, Carol Reyes",
+   "cid": "c3"
+  },
+  {
+   "person": "Lena Fischer",
+   "subject": "Venue for January offsite",
+   "ask": "Pick one of the two venues.",
+   "action": "Reply",
+   "confidence": "Medium",
+   "ownership": "Owned",
+   "messages": 3,
+   "why": "She is holding both dates until you reply.",
+   "due": "No due date",
+   "original": "Dec 3, 2026, Lena Fischer",
+   "latest": "Dec 8, 2026, Lena Fischer",
+   "link": "https://outlook.office.com/x",
+   "cid": "c6"
+  },
+  {
+   "person": "Ravi Menon",
+   "subject": "Budget template v2",
+   "topic": "budget template",
+   "ask": "Confirm the new cost centres.",
+   "action": "Reply",
+   "confidence": "High",
+   "ownership": "Owned",
+   "messages": 2,
+   "why": "Finance locks the template on Tuesday.",
+   "due": "Dec 15, 2026 (Tue)",
+   "original": "Dec 9, 2026, Ravi Menon",
+   "latest": "Dec 10, 2026, Ravi Menon",
+   "link": "https://outlook.office.com/x",
+   "cid": "c7"
+  }
+ ],
+ "waiting": [
+  {
+   "recipients": "Micah Laughlin, Dharmesh Patt",
+   "subject": "Re: Outlook board feedback",
+   "daysWaiting": 5,
+   "asked": "Share details so the cause of the schedule problems can be found",
+   "sent": "Dec 6, 2026",
+   "staleness": "Getting stale",
+   "followUp": "Nudge Micah on Monday",
+   "responses": "Replied: none. Waiting: Micah Laughlin, Dharmesh Patt.",
+   "link": "https://outlook.office.com/x",
+   "cid": "w1"
+  },
+  {
+   "recipients": "Helen Park",
+   "subject": "Re: Contract redlines",
+   "daysWaiting": 9,
+   "asked": "Send back the redlined clauses 4 and 7.",
+   "sent": "Dec 2, 2026",
+   "staleness": "Overdue",
+   "followUp": "Call Helen on Friday",
+   "responses": "Replied: no. Waiting: Helen Park.",
+   "link": "https://outlook.office.com/x",
+   "cid": "w2"
+  },
+  {
+   "recipients": "Sam Ortiz, Wei Lin",
+   "subject": "Re: Hiring panel dates",
+   "daysWaiting": 3,
+   "asked": "Confirm the panel slots for next week.",
+   "sent": "Dec 8, 2026",
+   "staleness": "Fresh",
+   "followUp": "None yet",
+   "responses": "Replied: Wei Lin (one slot). Waiting: Sam Ortiz.",
+   "link": "https://outlook.office.com/x",
+   "cid": "w3"
+  }
+ ],
+ "review": [
+  {
+   "person": "Micah Laughlin",
+   "subject": "Re: URGENT issue with EFAX",
+   "ask": "Check that the efax problems Micah raised are fixed",
+   "action": "Review",
+   "confidence": "Low",
+   "ownership": "Shared",
+   "messages": 1,
+   "why": "Urgent request to Dharmesh's team, you are only on Cc.",
+   "due": "No due date",
+   "original": "Dec 4, 2026, Micah Laughlin",
+   "latest": "Dec 4, 2026, Micah Laughlin",
+   "link": "https://outlook.office.com/x",
+   "cid": "r1"
+  },
+  {
+   "person": "Yusuf Demir",
+   "subject": "Re: Pricing FAQ draft",
+   "ask": "Check the refund wording in the FAQ.",
+   "action": "Review",
+   "confidence": "Low",
+   "ownership": "Shared",
+   "messages": 1,
+   "why": "Public page; you are on Cc only.",
+   "due": "No due date",
+   "original": "Dec 10, 2026, Yusuf Demir",
+   "latest": "Dec 10, 2026, Yusuf Demir",
+   "link": "https://outlook.office.com/x",
+   "cid": "r2"
+  }
+ ],
+ "commitments": {
+  "mine": [
+   {
+    "who": "Bob Singh",
+    "what": "Get back to Bob on the budget",
+    "due": "Dec 12, 2026 (Sat)",
+    "status": "Open",
+    "cid": "m1"
+   },
+   {
+    "who": "Priya Nair",
+    "what": "Send the invoice policy summary",
+    "due": "Dec 15, 2026 (Tue)",
+    "status": "In progress",
+    "overdue": false,
+    "cid": "m2"
+   }
+  ],
+  "others": [
+   {
+    "who": "Dana Whitfield",
+    "what": "Send the signed partner contract to you",
+    "due": "Dec 14, 2026 (Mon)",
+    "status": "Open",
+    "overdue": false,
+    "cid": "o1"
+   },
+   {
+    "who": "Helen Park",
+    "what": "Return the signed NDA",
+    "due": "Dec 9, 2026 (Wed)",
+    "status": "Open",
+    "overdue": true,
+    "cid": "o2"
+   }
+  ]
+ },
+ "meetings": {
+  "entries": [
+   "Evince Project Updates, Dec 14, 2026, 3:00 PM UTC\nRelated: Re: Outlook board feedback, open question about schedule.\nLink: https://outlook.office.com/x",
+   "Board pack review, Dec 16, 2026, 10:00 AM UTC\nRelated: Re: Pricing FAQ draft; slide 4 numbers.\nLink: https://outlook.office.com/y"
+  ],
+  "unsummarized": []
+ },
+ "summary": "Inbound: 13 emails excluded (1 already replied to, 12 noise). Outbound: 1 sent emails excluded (informational, no ask).",
+ "gate": "ok"
+}
