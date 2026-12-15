@@ -341,6 +341,18 @@ def render(d, interactive=False, token='', rev=''):
 .undo{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .undo:hover{border-color:var(--ink)}
 @media (max-width:860px){.igbar{right:12px;bottom:70px}}
+.ddlg{border:0;border-radius:18px;padding:24px;width:min(560px,92vw);background:var(--panel);color:var(--ink);box-shadow:0 30px 60px -20px rgba(20,35,28,.4)}
+.ddlg::backdrop{background:rgba(20,35,28,.35)}
+.ddlg h3{font:600 20px "Inter",sans-serif;margin:0 0 6px}
+.ddlg label{display:grid;gap:6px;margin:10px 0;font:600 13px "Inter",sans-serif}
+.ddlg input,.ddlg textarea,.ddlg select{font:400 14px/1.45 "Inter",sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.ddlg .dbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.ddlg button,.drafts button{font:600 13px "Inter",sans-serif;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;background:var(--panel);color:var(--ink)}
+.ddlg #draft-save{background:var(--lime);color:var(--lime-ink);border-color:var(--lime)}
+.ddlg button:disabled{opacity:.45;cursor:default}
+.drafts{padding:8px 56px 24px}
+.draft-item{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+#draft-create{margin-top:12px}
 """
     IJS = """
 (function(){
@@ -400,18 +412,35 @@ def render(d, interactive=False, token='', rev=''):
                 f'<ul class="ledger">{items}</ul></details>')
 
     def drafts_html():
-        rows = [r for r in (d.get('drafts') or []) if isinstance(r, dict)]
         if not interactive:
             return ''
-        create_btn = '<button type="button" id="draft-create">+ New draft</button>'
-        if not rows:
-            return f'<div class="drafts">{create_btn}</div>'
-        draft_items = ''.join(
+        rows = [r for r in (d.get('drafts') or []) if isinstance(r, dict)]
+        cards = []
+        for key in ('must', 'waitingYou', 'waiting', 'review'):
+            for v in d.get(key, []):
+                if isinstance(v, dict) and str(v.get('cid') or '').strip():
+                    cards.append({'cid': str(v['cid']), 'subject': str(v.get('subject') or '')})
+        payload = json.dumps({'cards': cards, 'drafts': [{'messageId': str(r.get('messageId') or ''), 'subject': str(r.get('subject') or ''),
+                                                          'bodyHtml': str(r.get('bodyHtml') or '')} for r in rows]},
+                             ensure_ascii=False).replace('<', '\\u003c')
+        items = ''.join(
             f'<div class="draft-item"><b>{E(r.get("subject"))}</b> '
             f'<button type="button" class="draft-revise" data-id="{E(r.get("messageId"))}">Revise</button> '
             f'<button type="button" class="draft-copy" data-id="{E(r.get("messageId"))}">Copy to Copilot</button></div>'
             for r in rows)
-        return f'<div class="drafts"><details open><summary>Drafts ({len(rows)})</summary>{draft_items}</details>{create_btn}</div>'
+        listing = (f'<details open><summary>Drafts ({len(rows)})</summary>{items}</details>' if rows else '')
+        return (f'<div class="drafts">{listing}<button type="button" id="draft-create">+ New draft</button></div>'
+                '<dialog id="draft-dlg" class="ddlg" aria-labelledby="draft-title"><form method="dialog" onsubmit="return false">'
+                '<h3 id="draft-title">Reply draft</h3>'
+                '<label>Reply to <select id="draft-card"></select></label>'
+                '<label>Subject <input id="draft-subject" readonly></label>'
+                '<label>Reply body <textarea id="draft-body" rows="10"></textarea></label>'
+                '<p id="draft-status" role="status" aria-live="polite"></p>'
+                '<div class="dbtns"><button type="button" id="draft-save">Save draft</button>'
+                '<button type="button" id="draft-copy-prompt">Copy to Copilot</button>'
+                '<button type="button" id="draft-delete" disabled>Delete</button>'
+                '<button type="button" id="draft-cancel">Close</button></div></form></dialog>'
+                f'<script type="application/json" id="drafts-data">{payload}</script>')
 
     def js_literal(value):
         return json.dumps(str(value)).replace('<', '\\u003c')
@@ -421,6 +450,91 @@ def render(d, interactive=False, token='', rev=''):
 
     IBAR = '<div id="igbar" class="igbar" role="status" aria-live="polite" hidden><span id="igtxt"></span><button id="igbtn" type="button">Ignore</button></div>'
     ISCRIPT = '<script>' + IJS.replace('__TOKEN__', js_literal(token)).replace('__REV__', js_literal(rev)) + '</script>'
+    DJS = r"""
+(function(){
+  var TOKEN=__TOKEN__;
+  var node=document.getElementById('drafts-data');
+  var dlg=document.getElementById('draft-dlg');
+  if(!node||!dlg) return;
+  var data=JSON.parse(node.textContent);
+  var sel=document.getElementById('draft-card'), subj=document.getElementById('draft-subject'), body=document.getElementById('draft-body');
+  var status=document.getElementById('draft-status'), saveBtn=document.getElementById('draft-save'), delBtn=document.getElementById('draft-delete');
+  var existing=null;
+  function say(t){status.textContent=t;}
+  function findDraft(id){for(var i=0;i<data.drafts.length;i++){if(data.drafts[i].messageId===id)return data.drafts[i];}return null;}
+  function optionFor(id){for(var i=0;i<sel.options.length;i++){if(sel.options[i].value===id)return sel.options[i];}return null;}
+  function addOption(id,s){var o=document.createElement('option');o.value=id;o.textContent=s;o.dataset.subject=s;sel.appendChild(o);return o;}
+  function loadFor(id){
+    var draft=findDraft(id), o=optionFor(id);
+    subj.value=draft?draft.subject:(o?o.dataset.subject:'');
+    body.value=draft?draft.bodyHtml:'';
+    existing=draft?id:null;
+    delBtn.disabled=!draft;
+  }
+  function openEditor(id){
+    sel.innerHTML='';
+    data.cards.forEach(function(c){addOption(c.cid,c.subject);});
+    var draft=id?findDraft(id):null;
+    if(draft&&!optionFor(draft.messageId)) addOption(draft.messageId,draft.subject);
+    say('');
+    if(!sel.options.length){say('No card has an id to draft a reply to.');saveBtn.disabled=true;}
+    else{saveBtn.disabled=false;sel.value=draft?draft.messageId:sel.options[0].value;loadFor(sel.value);}
+    if(dlg.showModal){dlg.showModal();}else{dlg.setAttribute('open','');}
+  }
+  function post(path,obj,done){
+    fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Board-Token':TOKEN},body:JSON.stringify(obj)})
+      .then(function(r){return r.json().then(function(j){return {status:r.status,body:j};},function(){return {status:r.status,body:null};});})
+      .then(function(res){
+        if(res.status===200){done();return;}
+        say((res.body&&res.body.error)||('The board server sent an unexpected reply ('+res.status+')'));
+      })
+      .catch(function(){say('Could not reach the board server');});
+  }
+  function promptFor(id,s,text){
+    return 'Create an Outlook reply draft. Do not send it.\nReply to message ID: '+id+'\nSubject: '+s+'\nBody (plain text):\n'+text;
+  }
+  function copy(text){
+    function fallback(){
+      var t=document.createElement('textarea');t.value=text;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';
+      document.body.appendChild(t);t.select();var ok=false;
+      try{ok=document.execCommand('copy');}catch(e){}
+      document.body.removeChild(t);return ok;
+    }
+    function done(ok){say(ok?'Copied. Paste it into the chat.':'Could not copy. Select the text in the editor and copy it.');}
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){done(true);},function(){done(fallback());});
+    }else{done(fallback());}
+  }
+  document.getElementById('draft-create').addEventListener('click',function(){openEditor(null);});
+  [].slice.call(document.querySelectorAll('.draft-revise')).forEach(function(b){
+    b.addEventListener('click',function(){openEditor(b.dataset.id);});});
+  [].slice.call(document.querySelectorAll('.draft-copy')).forEach(function(b){
+    b.addEventListener('click',function(){
+      var d=findDraft(b.dataset.id);
+      if(d) copy(promptFor(d.messageId,d.subject,d.bodyHtml));
+    });});
+  sel.addEventListener('change',function(){loadFor(sel.value);});
+  saveBtn.addEventListener('click',function(){
+    var id=sel.value, text=body.value;
+    if(!id){say('No card has an id to draft a reply to.');return;}
+    if(!text.trim()){say('Write the reply first.');return;}
+    var o=optionFor(id);
+    post('/draft',{messageId:id,subject:o?o.dataset.subject:subj.value,bodyHtml:text},function(){location.reload();});
+  });
+  delBtn.addEventListener('click',function(){
+    if(!existing) return;
+    post('/draft/delete',{messageId:existing},function(){location.reload();});
+  });
+  document.getElementById('draft-copy-prompt').addEventListener('click',function(){
+    var o=optionFor(sel.value);
+    copy(promptFor(sel.value,o?o.dataset.subject:subj.value,body.value));
+  });
+  document.getElementById('draft-cancel').addEventListener('click',function(){
+    if(dlg.close){dlg.close();}else{dlg.removeAttribute('open');}
+  });
+})();
+"""
+    DSCRIPT = '<script>' + DJS.replace('__TOKEN__', js_literal(token)) + '</script>'
 
     def build():
         return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -439,6 +553,6 @@ def render(d, interactive=False, token='', rev=''):
                 f'<p class="foot">{E(d.get("summary"))}</p></main>'
                 f'<div class="bar" role="region" aria-label="Next action"><span class="c">{bar_counts}</span>{bar_action}</div>'
                 f'{IBAR if interactive else ""}'
-                f'<script>{JS}</script>{ISCRIPT if interactive else ""}</div></body></html>')
+                f'<script>{JS}</script>{(ISCRIPT + DSCRIPT) if interactive else ""}</div></body></html>')
 
     return build()
