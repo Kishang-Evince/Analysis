@@ -55,9 +55,9 @@ Outcome: Local board.json workflow works, user actions persist to `.claude/evinc
 
 **Interfaces:** Produces the data structure for ignored cards and draft replies. Built in `claude-skills/brief-ui/scripts/local_data.py`.
 
-- [ ] **Step 1:** Built schema: `ignored: [{cid, subject, ignoredAt}]`, `drafts: [{messageId, subject, bodyHtml, revised}]`. Deferred, not built yet: `undoStack`, `vipList`, `topicList`, `writingStyle`.
-- [ ] **Step 2:** Load returns empty defaults when the file does not exist. Save writes it atomically.
-- [ ] **Step 3:** Read and write helpers live in `claude-skills/brief-ui/scripts/local_data.py` (`load`, `save`, `save_draft`, `delete_draft`).
+- [x] **Step 1:** Built schema: `ignored: [{cid, subject, ignoredAt}]`, `drafts: [{messageId, subject, bodyHtml, revised}]`. Deferred, not built yet: `undoStack`, `vipList`, `topicList`, `writingStyle`.
+- [x] **Step 2:** Load returns empty defaults when the file does not exist. Save writes it atomically.
+- [x] **Step 3:** Read and write helpers live in `claude-skills/brief-ui/scripts/local_data.py` (`load`, `save`, `save_draft`, `delete_draft`).
 
 ### Task 0.2: Board rendering from local file
 
@@ -153,9 +153,9 @@ Outcome: Ignore and Undo work and last between chats via local data.json.
 
 ### Task 3.1: Ignore and Undo with local persistence
 
-**Files:** Modify `claude-skills/ignore-actions/SKILL.md`, `claude-skills/ignore-actions/scripts/resolve.py`, `claude-skills/ignore-actions/scripts/data_store.py`
+**Files:** Modify `claude-skills/ignore-actions/SKILL.md`, `claude-skills/ignore-actions/scripts/resolve.py`, `claude-skills/brief-ui/scripts/local_data.py`
 
-- [ ] **Step 1:** Integrate `data_store.py` to read/write ignored cards and undo stack to `.claude/evince-email-triage/data.json`.
+- [ ] **Step 1:** Integrate `local_data.py` (brief-ui) to read/write ignored cards to `~/.claude/evince-email-triage/data.json`. Undo stack deferred.
 - [ ] **Step 2:** Test `Ignore 4`, `Undo 1`, a wrong number, `Ignore` alone, a batch of several, and a duplicate pair. Expected: the same answers as in the V2 guide.
 - [ ] **Step 3:** Test Review Focus case 4: ignore a thread, reply to it (simulated), run again. Expected: the card returns with "New reply since ignored."
 
