@@ -30,6 +30,9 @@ class Server:
     def __init__(self, data=None):
         self.dir = tempfile.TemporaryDirectory()
         self.path = os.path.join(self.dir.name, 'board.json')
+        self.data_path = os.path.join(self.dir.name, 'data.json')
+        self.old_env = os.environ.get('BOARD_DATA')
+        os.environ['BOARD_DATA'] = self.data_path
         if data is not None:
             self.write(data)
         self.srv = bs.make_server(self.dir.name, TOKEN)
@@ -43,6 +46,12 @@ class Server:
 
     def read(self):
         with open(self.path, encoding='utf-8') as f:
+            return json.load(f)
+
+    def local(self):
+        if not os.path.exists(self.data_path):
+            return {'ignored': [], 'drafts': []}
+        with open(self.data_path, encoding='utf-8') as f:
             return json.load(f)
 
     def req(self, method, path, body=None, headers=None, token=True):
@@ -70,6 +79,10 @@ class Server:
             pass
         self.srv.server_close()
         self.dir.cleanup()
+        if self.old_env is None:
+            os.environ.pop('BOARD_DATA', None)
+        else:
+            os.environ['BOARD_DATA'] = self.old_env
 
 
 class BoardServer(unittest.TestCase):
@@ -93,10 +106,9 @@ class BoardServer(unittest.TestCase):
         status, _ = self.s.req('POST', '/ignore', None, headers={'Content-Length': '-1'})
         self.assertEqual(status, 400)
 
-    def test_ignored_row_with_a_bad_number_gives_a_json_500_not_an_empty_reply(self):
-        b = self.s.read()
-        b['ignored'] = [{'n': 'abc', 'subject': 'Odd row', 'cards': []}]
-        self.s.write(b)
+    def test_data_file_that_is_not_json_gives_a_json_500_not_an_empty_reply(self):
+        with open(self.s.data_path, 'w', encoding='utf-8') as f:
+            f.write('{not json')
         status, data = self.s.req('GET', f'/?t={TOKEN}', token=False)
         self.assertEqual(status, 500)
         self.assertFalse(json.loads(data)['ok'])
@@ -113,28 +125,31 @@ class BoardServer(unittest.TestCase):
         status, _ = self.s.req('GET', '/', token=False)
         self.assertEqual(status, 403)
 
-    def test_ignore_moves_card_to_ignored_and_writes_board_json(self):
+    def test_ignore_saves_the_card_id_to_the_data_file_and_leaves_board_json(self):
         before = self.s.read()
         status, data = self.s.req('POST', '/ignore', {'numbers': [2], 'rev': self.s.rev()})
         self.assertEqual(status, 200, data)
-        after = self.s.read()
-        self.assertEqual(len(after['ignored']), 1)
-        self.assertEqual(after['ignored'][0]['subject'], 'PO 4471')
-        self.assertEqual(len(after['must']), len(before['must']) - 1)
+        self.assertEqual(self.s.read(), before)
+        ignored = self.s.local()['ignored']
+        self.assertEqual([(e['cid'], e['subject']) for e in ignored], [('c2', 'PO 4471')])
         self.assertEqual(json.loads(data)['rev'], self.s.rev())
 
-    def test_undo_restores_the_card(self):
+    def test_ignored_card_is_hidden_on_the_next_load(self):
+        self.s.req('POST', '/ignore', {'numbers': [2], 'rev': self.s.rev()})
+        status, data = self.s.req('GET', f'/?t={TOKEN}', token=False)
+        self.assertEqual(status, 200)
+        self.assertEqual(data.decode().count('class="pick"'), 3)
+
+    def test_undo_removes_the_entry_from_the_data_file(self):
         self.s.req('POST', '/ignore', {'numbers': [2], 'rev': self.s.rev()})
         status, data = self.s.req('POST', '/undo', {'numbers': [1], 'rev': self.s.rev()})
         self.assertEqual(status, 200, data)
-        after = self.s.read()
-        self.assertEqual(after['ignored'], [])
-        self.assertEqual(len(after['must']), 2)
+        self.assertEqual(self.s.local()['ignored'], [])
 
     def test_post_without_token_is_403(self):
         status, _ = self.s.req('POST', '/ignore', {'numbers': [1], 'rev': self.s.rev()}, token=False)
         self.assertEqual(status, 403)
-        self.assertNotIn('ignored', self.s.read())
+        self.assertEqual(self.s.local()['ignored'], [])
 
     def test_wrong_host_header_is_403(self):
         status, _ = self.s.req('POST', '/ignore', {'numbers': [1], 'rev': 'x'}, headers={'Host': 'evil.example'})
@@ -149,7 +164,7 @@ class BoardServer(unittest.TestCase):
         for bad in ('a', [], [0], [1.5], [True], [99], ['1'], None):
             status, _ = self.s.req('POST', '/ignore', {'numbers': bad, 'rev': rev})
             self.assertEqual(status, 400, bad)
-        self.assertNotIn('ignored', self.s.read())
+        self.assertEqual(self.s.local()['ignored'], [])
 
     def test_malformed_json_is_400(self):
         status, _ = self.s.req('POST', '/ignore', b'{not json')
@@ -162,7 +177,7 @@ class BoardServer(unittest.TestCase):
     def test_stale_rev_is_409(self):
         status, _ = self.s.req('POST', '/ignore', {'numbers': [1], 'rev': 'deadbeef0000'})
         self.assertEqual(status, 409)
-        self.assertNotIn('ignored', self.s.read())
+        self.assertEqual(self.s.local()['ignored'], [])
 
     def test_two_simultaneous_clicks_one_wins_one_gets_409(self):
         rev = self.s.rev()
@@ -176,7 +191,7 @@ class BoardServer(unittest.TestCase):
         for t in ts:
             t.join()
         self.assertEqual(sorted(out), [200, 409])
-        self.assertEqual(len(self.s.read()['ignored']), 1)
+        self.assertEqual(len(self.s.local()['ignored']), 1)
 
     def test_chat_edit_is_seen_on_next_get(self):
         b = self.s.read()

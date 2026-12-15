@@ -21,8 +21,8 @@ In Claude Code the board can have one-click Ignore and Undo. It needs the run fo
 
 1. Start the server in the background: python3 scripts/board_server.py --workdir "$TRIAGE_WORKDIR". Read the first line it prints. It is one JSON object with url, port and pid.
 2. Open that url in the browser pane. The page now has a Select box on every card, an Ignore bar that shows the chosen numbers (for example "Ignore 3, 5"), and an Ignored list with Undo. Tell the reader this. Say plainly that Ignore hides cards on the board only and nothing in Outlook changes.
-3. The server writes every change to board.json, so the page and the typed commands share one list. After a typed command (render.py --ignore 3 or --undo 3) tell the reader to reload the page.
-4. When the reader is done, stop the server: send POST /quit with the header X-Board-Token set to the t value in the url. It also stops by itself after 30 minutes with no request. Then read board.json: its ignored list is the final state.
+3. The server saves every Ignore and Undo to the local data file, not to board.json. It is ~/.claude/evince-email-triage/data.json (or the file named by BOARD_DATA). Each run applies that list first, so an ignored card stays hidden in later runs. Drafts are saved there too. Typed commands (render.py --ignore 3 or --undo 3) still change board.json only; tell the reader to reload the page after one.
+4. When the reader is done, stop the server: send POST /quit with the header X-Board-Token set to the t value in the url. It also stops by itself after 30 minutes with no request. Then read the data file: its ignored list is the final state.
 5. If the url does not open in the pane, give the url to the reader to open in a browser on this computer. If the server cannot start, use the plain page from step 2 above and the typed commands.
 
 ## Build the email (not available in this version)

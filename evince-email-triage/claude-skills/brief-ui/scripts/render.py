@@ -23,6 +23,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chat_ui  # noqa: E402
 import components as co  # noqa: E402
 import drafts as dr  # noqa: E402
+import apply_ignored  # noqa: E402
+import local_data  # noqa: E402
 import phases_ui  # noqa: E402
 import email_ui  # noqa: E402
 
@@ -476,7 +478,7 @@ def main(argv):
         print(f'error: {e}', file=sys.stderr)
         return 2
     if design == 'phases' and mode == 'chat':
-        html = phases_ui.render(data)  # light phases page, read only, has its own view-only note
+        html = phases_ui.render(apply_ignored.apply(data, local_data.load().get('ignored', [])))  # light phases page, read only, has its own view-only note
     elif view_only and mode == 'chat':
         html = html.replace('</head>', VIEW_ONLY_CSS + '</head>', 1).replace('</header>', '</header>' + VIEW_ONLY_NOTE, 1)
     os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)

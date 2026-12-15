@@ -18,6 +18,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import apply_ignored
 import components as co
 import local_data
 import phases_ui
@@ -29,6 +30,49 @@ MAX_DRAFT_BODY = 32 * 1024
 
 def rev_of(raw):
     return hashlib.sha256(raw).hexdigest()[:12]
+
+
+def current_rev(raw):
+    try:
+        with open(local_data.path(), 'rb') as f:
+            local = f.read()
+    except FileNotFoundError:
+        local = b''
+    return rev_of(raw + local)
+
+
+def view_of(data):
+    entries = local_data.load().get('ignored', [])
+    return apply_ignored.apply(rd.prepare(data), entries), entries
+
+
+def ignore_numbers(view, entries, ns):
+    cards, n = {}, 0
+    for key in apply_ignored.KEYS:
+        for c in view.get(key, []):
+            n += 1
+            cards[n] = c
+    valid = [x for x in ns if x in cards]
+    if not valid:
+        raise co.StructuralError('ignore', 'no card ' + ', '.join(str(x) for x in ns))
+    out, seen = list(entries), {e.get('cid') for e in entries}
+    for x in valid:
+        c = cards[x]
+        cid = c.get('cid')
+        if not cid:
+            raise co.StructuralError('ignore', f'card {x} has no id, so it cannot be ignored')
+        if cid in seen:
+            continue
+        seen.add(cid)
+        out.append({'cid': cid, 'subject': c.get('subject') or '', 'ignoredAt': time.strftime('%Y-%m-%dT%H:%M:%S')})
+    return out, [x for x in ns if x not in cards]
+
+
+def undo_numbers(entries, ns):
+    valid = {x for x in ns if 1 <= x <= len(entries)}
+    if not valid:
+        raise co.StructuralError('undo', 'no ignored item ' + ', '.join(str(x) for x in ns))
+    return [e for i, e in enumerate(entries, 1) if i not in valid], [x for x in ns if x not in valid]
 
 
 def make_server(workdir, token, host='127.0.0.1', port=0):
@@ -121,10 +165,11 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
                 return
             raw, data = loaded
             try:
+                view, _ = view_of(data)
                 if url.path == '/state':
-                    return self.send_json(200, {'ignored': rd.ignored_rows(data), 'rev': rev_of(raw)})
-                page = phases_ui.render(rd.prepare({**data, 'drafts': local_data.load().get('drafts', [])}),
-                                        interactive=True, token=token, rev=rev_of(raw))
+                    return self.send_json(200, {'ignored': view['ignored'], 'rev': current_rev(raw)})
+                page = phases_ui.render({**view, 'drafts': local_data.load().get('drafts', [])},
+                                        interactive=True, token=token, rev=current_rev(raw))
             except co.StructuralError as e:
                 return self.fail(400, str(e))
             self.send_body(200, page, 'text/html; charset=utf-8')
@@ -183,16 +228,18 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
                 if loaded is None:
                     return
                 raw, data = loaded
-                if req.get('rev') != rev_of(raw):
+                if req.get('rev') != current_rev(raw):
                     return self.fail(409, 'the board changed, reload the page')
                 try:
-                    op = rd.apply_ignore if path == '/ignore' else rd.apply_undo
-                    data, missing = op(rd.prepare(data), sorted(set(nums)))
+                    view, entries = view_of(data)
+                    if path == '/ignore':
+                        entries, missing = ignore_numbers(view, entries, sorted(set(nums)))
+                    else:
+                        entries, missing = undo_numbers(entries, sorted(set(nums)))
                 except co.StructuralError as e:
                     return self.fail(400, str(e))
-                rd.write_json_atomic(board_path, data)
-                with open(board_path, 'rb') as f:
-                    new_rev = rev_of(f.read())
+                local_data.save({**local_data.load(), 'ignored': entries})
+                new_rev = current_rev(raw)
             self.send_json(200, {'ok': True, 'rev': new_rev, 'missing': missing})
 
     server = ThreadingHTTPServer((host, port), Handler)
