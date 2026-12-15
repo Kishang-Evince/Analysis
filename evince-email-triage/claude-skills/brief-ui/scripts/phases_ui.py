@@ -75,6 +75,8 @@ def render(d, interactive=False, token='', rev=''):
                        for k, val in pairs if ok(val))
 
 
+    drafts_by = {str(r.get('messageId') or ''): r for r in (d.get('drafts') or []) if isinstance(r, dict)}
+
     def select_box(c):
         if not interactive:
             return ''
@@ -89,7 +91,13 @@ def render(d, interactive=False, token='', rev=''):
                 '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
                 'stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></a>'
                 if ok(v.get('link')) else '')
+        vip = ' <span class="tag vip">VIP</span>' if v.get('vip') else ''
         topic = f' <span class="tag">Topic: {E(v.get("topic"))}</span>' if ok(v.get('topic')) else ''
+        dr = drafts_by.get(str(v.get('cid') or ''))
+        if dr:
+            label, cls = ('Rewritten', 'rewritten') if dr.get('state') == 'rewritten' else ('Draft ready', 'ready')
+            topic += f' <span class="tag draft {cls}">{label}</span>'
+        topic = vip + topic
         if c['key'] == 'waiting':
             line = [('Follow-up', v.get('followUp')), ('Responses', v.get('responses'))]
             grid = [('Sent', v.get('sent')), ('Staleness', v.get('staleness'))]
@@ -308,6 +316,9 @@ def render(d, interactive=False, token='', rev=''):
     .js .reveal.in{opacity:1;transform:none}
     @media (max-width:860px){.shell{grid-template-columns:minmax(0,1fr)}.rail{position:relative;height:auto;overflow:visible;flex-direction:column;align-items:stretch;gap:12px;padding:16px}.rail nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}.kp{min-width:0;grid-template-columns:22px 1fr auto;padding:8px 10px}.kp .kl{min-width:0;font-size:12px}.vert{display:none}.hero,.phase,.tail{padding-left:22px;padding-right:22px}.phase h2{font-size:34px}.phase>header{grid-template-columns:minmax(0,1fr)}.pn{display:none}.dgrid{grid-template-columns:1fr 1fr}.u{grid-template-columns:100px 1fr}.bar{bottom:10px}.bar .c{display:none}.hero h1{font-size:40px}.item{padding-right:64px}}
     @media (prefers-reduced-motion:reduce){.go{transition:none}.kp,.kp::after{transition:none}.item,.js .item.reveal{transition:none}.item:hover,.item:focus-within,.js .item.reveal.in:hover,.js .item.reveal.in:focus-within{transform:none}html{scroll-behavior:auto}.js .reveal{opacity:1;transform:none;transition:none}details summary span{transition:none}}
+.tag.vip{background:var(--lime);color:var(--lime-ink)}
+.tag.draft.ready{background:rgba(213,242,91,.55);color:var(--lime-ink)}
+.tag.draft.rewritten{background:rgba(79,107,0,.2);color:var(--accent)}
     """
 
     JS = """
@@ -425,6 +436,8 @@ def render(d, interactive=False, token='', rev=''):
                              ensure_ascii=False).replace('<', '\\u003c')
         items = ''.join(
             f'<div class="draft-item"><b>{E(r.get("subject"))}</b> '
+            f'<span class="tag draft {"rewritten" if r.get("state") == "rewritten" else "ready"}">'
+            f'{"Rewritten" if r.get("state") == "rewritten" else "Draft ready"}</span> '
             f'<button type="button" class="draft-revise" data-id="{E(r.get("messageId"))}">Revise</button> '
             f'<button type="button" class="draft-copy" data-id="{E(r.get("messageId"))}">Copy to Copilot</button></div>'
             for r in rows)

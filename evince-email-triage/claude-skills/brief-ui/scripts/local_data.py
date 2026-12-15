@@ -34,8 +34,10 @@ def save(data):
 
 def save_draft(message_id, subject, body_html):
     data = load()
+    earlier = [d for d in data.get('drafts', []) if d.get('messageId') == message_id]
     data['drafts'] = [d for d in data.get('drafts', []) if d.get('messageId') != message_id]
     data['drafts'].append({'messageId': message_id, 'subject': subject, 'bodyHtml': body_html,
+                           'state': 'rewritten' if earlier else 'ready',
                            'revised': time.strftime('%Y-%m-%dT%H:%M:%S')})
     save(data)
 
