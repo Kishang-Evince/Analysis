@@ -147,6 +147,20 @@ class PhasesDesign(unittest.TestCase):
         t = text_of(page)
         for part in ('Left out of this brief (1)', 'Zoom promo', 'teamzoom@e.zoom.us', 'promotion, no ask'):
             self.assertIn(part, t)
+
+    def test_interactive_has_drafts_section_with_create_button(self):
+        page = phases_ui.render(board(), interactive=True, token='t', rev='r')
+        self.assertIn('class="drafts"', page)
+        self.assertIn('id="draft-create"', page)
+
+    def test_drafts_section_shows_saved_drafts_with_revise_and_copy_buttons(self):
+        b = board()
+        b['drafts'] = [{'messageId': 'm1', 'subject': 'Re: Audit evidence', 'body': '<p>Here is the pack.</p>', 'revised': '2026-12-11T14:30:00'}]
+        page = phases_ui.render(b, interactive=True, token='t', rev='r')
+        t = text_of(page)
+        self.assertIn('Re: Audit evidence', t)
+        self.assertIn('class="draft-revise"', page)
+        self.assertIn('class="draft-copy"', page)
         self.assertIn('href="https://outlook.office.com/z"', page)
 
     def test_left_out_is_absent_when_nothing_was_left_out(self):

@@ -399,6 +399,20 @@ def render(d, interactive=False, token='', rev=''):
         return (f'<details class="left" id="sec-left"><summary>Left out of this brief ({len(rows)})</summary>'
                 f'<ul class="ledger">{items}</ul></details>')
 
+    def drafts_html():
+        rows = [r for r in (d.get('drafts') or []) if isinstance(r, dict)]
+        if not interactive:
+            return ''
+        create_btn = '<button type="button" id="draft-create">+ New draft</button>'
+        if not rows:
+            return f'<div class="drafts">{create_btn}</div>'
+        draft_items = ''.join(
+            f'<div class="draft-item"><b>{E(r.get("subject"))}</b> '
+            f'<button type="button" class="draft-revise" data-id="{E(r.get("messageId"))}">Revise</button> '
+            f'<button type="button" class="draft-copy" data-id="{E(r.get("messageId"))}">Copy to Copilot</button></div>'
+            for r in rows)
+        return f'<div class="drafts"><details open><summary>Drafts ({len(rows)})</summary>{draft_items}</details>{create_btn}</div>'
+
     def js_literal(value):
         return json.dumps(str(value)).replace('<', '\\u003c')
 
@@ -421,7 +435,7 @@ def render(d, interactive=False, token='', rev=''):
                 f'{phase_html}'
                 f'{section(5, "commit", "Commitments", counts_commit, "<ul class=\"ledger\">" + commit_html + "</ul>")}'
                 f'{section(6, "meet", "Meeting prep", len(meet), meet_html)}'
-                f'{ignored_html()}{left_out_html()}'
+                f'{drafts_html()}{ignored_html()}{left_out_html()}'
                 f'<p class="foot">{E(d.get("summary"))}</p></main>'
                 f'<div class="bar" role="region" aria-label="Next action"><span class="c">{bar_counts}</span>{bar_action}</div>'
                 f'{IBAR if interactive else ""}'
