@@ -9,7 +9,13 @@ This is the main skill. It runs the whole board in the order written in `referen
 
 ## Before you start
 
-- The Microsoft 365 connector must be on. The tools used are `outlook_email_search`, `outlook_calendar_search` and `read_resource`, all read only. If the connector is missing or a search fails with a permission error, say so in one line and stop. Do not try other tools.
+- The Microsoft 365 connector must be on. The tools used are `outlook_email_search`, `outlook_calendar_search` and `read_resource`, all read only. Do not try other tools.
+- If those tools are not available in this session, say "The Microsoft 365 connector is not on." and give these steps, then stop:
+  1. In Claude Desktop, open Settings, then Connectors.
+  2. Find Microsoft 365, click Connect, sign in with your work account and approve the read permissions.
+  3. If the approval page says an admin must approve it, ask your IT admin to approve the Microsoft 365 connector for your organization.
+  4. Start a new Claude Code session and ask again: "Run my Outlook action board".
+- If a search fails with a permission error, give the same steps and stop.
 - Code execution must be on, because the steps run the scripts of the skill `triage-board`. If code cannot run, say so and stop.
 - Create a new empty run folder, set the environment variable `TRIAGE_WORKDIR` to it and `TRIAGE_PAGE_LIMIT` to 25 for every script command of the run.
 
