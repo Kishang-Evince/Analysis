@@ -19,10 +19,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import components as co
+import local_data
 import phases_ui
 import render as rd
 
 MAX_BODY = 4096
+MAX_DRAFT_BODY = 32 * 1024
 
 
 def rev_of(raw):
@@ -121,16 +123,36 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
             try:
                 if url.path == '/state':
                     return self.send_json(200, {'ignored': rd.ignored_rows(data), 'rev': rev_of(raw)})
-                page = phases_ui.render(rd.prepare(data), interactive=True, token=token, rev=rev_of(raw))
+                page = phases_ui.render(rd.prepare({**data, 'drafts': local_data.load().get('drafts', [])}),
+                                        interactive=True, token=token, rev=rev_of(raw))
             except co.StructuralError as e:
                 return self.fail(400, str(e))
             self.send_body(200, page, 'text/html; charset=utf-8')
+
+        def handle_draft(self, path, req):
+            if not isinstance(req, dict):
+                return self.fail(400, 'body must be a JSON object')
+            message_id = req.get('messageId')
+            if not isinstance(message_id, str) or not message_id.strip():
+                return self.fail(400, 'messageId must be text')
+            if path == '/draft/delete':
+                with lock:
+                    local_data.delete_draft(message_id)
+                return self.send_json(200, {'ok': True})
+            subject, body_html = req.get('subject'), req.get('bodyHtml')
+            if not isinstance(subject, str) or not isinstance(body_html, str) or not body_html.strip():
+                return self.fail(400, 'subject and bodyHtml must be text, and the body must not be empty')
+            if len(body_html) > MAX_DRAFT_BODY:
+                return self.fail(413, 'draft body too large')
+            with lock:
+                local_data.save_draft(message_id, subject, body_html)
+            self.send_json(200, {'ok': True})
 
         def handle_post(self):
             path = urlparse(self.path).path
             if not self.is_local() or not self.has_token({}):
                 return self.fail(403, 'forbidden')
-            if path not in ('/ignore', '/undo', '/quit'):
+            if path not in ('/ignore', '/undo', '/quit', '/draft', '/draft/delete'):
                 return self.fail(404, 'not found')
             try:
                 length = int(self.headers.get('Content-Length') or 0)
@@ -138,7 +160,8 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
                 return self.fail(400, 'bad Content-Length')
             if length < 0:
                 return self.fail(400, 'bad Content-Length')
-            if length > MAX_BODY:
+            limit = MAX_DRAFT_BODY + MAX_BODY if path.startswith('/draft') else MAX_BODY
+            if length > limit:
                 return self.fail(413, 'request too large')
             body = self.rfile.read(length) if length else b''
             if path == '/quit':
@@ -149,6 +172,8 @@ def make_server(workdir, token, host='127.0.0.1', port=0):
                 req = json.loads(body)
             except ValueError:
                 return self.fail(400, 'body must be JSON')
+            if path.startswith('/draft'):
+                return self.handle_draft(path, req)
             nums = req.get('numbers') if isinstance(req, dict) else None
             if (not isinstance(nums, list) or not nums
                     or any(isinstance(n, bool) or not isinstance(n, int) or n < 1 for n in nums)):
