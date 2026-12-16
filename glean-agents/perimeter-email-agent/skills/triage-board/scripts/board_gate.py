@@ -500,12 +500,6 @@ def meeting_due_gaps(result, board, events):
 MEETING_MARKS = ('Alert:', 'On the board:', 'Your promise:')
 
 
-def first_name_in(name, addresses):
-    """True when the first name of a person is one part of one of the addresses (dana in dana.whitfield.test@mail.example)."""
-    first = (re.findall(r"[a-z]+", str(name or '').lower()) or [''])[0]
-    return bool(first) and any(first in re.split(r'[._@+-]', a) for a in addresses)
-
-
 def full_name_in(name, addresses):
     """True when every part of a person's name (two parts or more, titles in brackets left out) is a part of one attendee address,
     as dana and whitfield in dana.whitfield.test@mail.example. A first name alone never links."""
