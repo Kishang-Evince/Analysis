@@ -241,3 +241,7 @@ Plan to replace the Excel sheet with Glean Agent Memory for VIP, topics and writ
 
 Pending items from the full test on the new setup: pending-items.md
 Chat reply shortened to one line on 16 Dec 2026, because it repeated the board.
+
+Release note for the next publish, for review: release-note-publish-2026-12-16.md
+
+Published on 16 Dec 2026 (evening) with the short note of release-note-publish-2026-12-16.md, model Claude Sonnet 5.5 High, auto-upgrade off, "Activate this agent for me" ticked. The agent page shows the schedule "Every weekday at 9:00am" switched on. Not tested yet: the first scheduled run on this version, and a second user.
