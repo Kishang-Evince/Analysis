@@ -441,7 +441,17 @@ class CommitmentSelect(unittest.TestCase):
         self.assertIn('<div class="crow ccard" data-kind="mine" data-n="5"', html)
         self.assertIn('<div class="crow ccard" data-kind="others" data-n="6"', html)
         self.assertIn('.ccard[data-kind="mine"]{--tc:var(--sea);', css)
-        self.assertIn('.ccard[data-kind="others"]{--tc:color-mix(in srgb,var(--sea) 55%,var(--surface));', css)
+        self.assertIn('.ccard[data-kind="others"]{--tc:#75C7BB;', css)
+        self.assertNotIn('.ccard[data-kind="mine"] .rank{background', css)  # the Mine number is not filled
+        import re
+        for kind in ('mine', 'others'):  # resting border stays neutral like the cards, colour only on hover
+            rule = re.search(r'\.ccard\[data-kind="%s"\]\{[^}]*\}' % kind, css).group(0)
+            self.assertNotIn('border-color', rule)
+
+    def test_commitments_header_selects_every_commitment_row_like_the_card_sections(self):
+        _, html, _, _ = run_chat(self.two())
+        self.assertIn('<button class="secpill" type="button" data-selsec="commitments"', html)
+        self.assertEqual(html.count('data-selsec="commitments"'), 1)
 
     def test_chat_commitment_row_has_a_select_box_with_its_number(self):
         _, html, summary, _ = run_chat(self.two())

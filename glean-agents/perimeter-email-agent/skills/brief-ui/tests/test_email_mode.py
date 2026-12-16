@@ -163,6 +163,9 @@ class EmailPage(unittest.TestCase):
         self.assertIn('Ravi Shah promised you &middot; Due Oct 25', html)
         self.assertIn('href="https://outlook.office.com/mail/c1"', html)
         self.assertEqual(html.count('>Outlook &#8599;</a>'), 2)  # the seeded must card and the linked commitment
+        # the tag and the Outlook button have a gap, and the tag column has room from the text
+        self.assertIn('<div style="margin:8px 0 0 0"><a href="https://outlook.office.com/mail/c1"', html)
+        self.assertIn('<td align="right" valign="top" style="padding:0 0 0 12px">', html)
 
     def test_meeting_number_badge_is_a_pink_square_like_the_card_numbers(self):
         self.assertIn('border:2px solid #A3245F;border-radius:10px;background:#FFE0EE;color:#A3245F;font-size:13px', self.html)

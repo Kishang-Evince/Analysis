@@ -32,12 +32,12 @@ def pill(label, cls=''):
     return f'<span class="pill{" " + cls if cls else ""}">{E(label)}</span>'
 
 
-def sec_head(key, title, count, tone, select=True):
+def sec_head(key, title, count, tone, select=True, sel=None):
     lead = f'<span class="secline lead" style="border-top:2px solid {DOT[tone]}"></span>'
     tail = f'<span class="secline" style="border-top:2px solid {DOT[tone]}"></span>'
     style = f'background:{TONE_SOFT[tone]};color:{DOT[tone]}'
     label = f'<span class="n">{count}</span> &middot; {E(title)}'
-    badge = (f'<button class="secpill" type="button" data-selsec="{key}" style="{style}" title="Select every card in this section to ignore">{label}</button>'
+    badge = (f'<button class="secpill" type="button" data-selsec="{sel or key}" style="{style}" title="Select every card in this section to ignore">{label}</button>'
              if select else f'<span class="secpill" style="{style}">{label}</span>')
     return f'<div class="sec" id="sec-{key}">{lead}{badge}{tail}</div>'
 
@@ -182,7 +182,7 @@ def page(c):
         if items:
             body.append(sec_head(key, title, len(items), tone) + ''.join(card_html(n, key, v, c['drafts_on']) for n, v in items))
     if c['commit']:
-        body.append(sec_head('commit', 'Commitments', len(c['commit']), 'sea', False) + commit_html(c['commit']))
+        body.append(sec_head('commit', 'Commitments', len(c['commit']), 'sea', True, 'commitments') + commit_html(c['commit']))
     if c['meet']:
         body.append(sec_head('meet', 'Meeting prep', len(c['meet']), 'pink', False) + meeting_html(c['meet']))
     vips = ''.join(pill(x, 'vip') for x in c['vip'])
