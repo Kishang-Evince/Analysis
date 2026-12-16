@@ -203,6 +203,14 @@ class TriageTests(unittest.TestCase):
         out = t.triage([own, other])
         self.assertEqual([r['cid'] for r in out['conversations']], ['D2'])
 
+    def test_own_brief_mail_is_left_out_whatever_follows_the_words(self):
+        subs = ['Daily brief, Dec 16, 2026', 'Daily brief - Dec 16', 'daily brief', 'Weekly brief, Dec 14']
+        own = [inbound('B%d' % i, '2026-11-04T07:00:00Z', subject=x, sender='me@x.com', to=['me@x.com']) for i, x in enumerate(subs)]
+        other = inbound('K', '2026-11-04T07:00:00Z', subject='Daily briefing from the vendor', sender='news@x.com', to=['me@x.com'])
+        out = t.triage(own + [other])
+        self.assertEqual([r['cid'] for r in out['conversations']], ['K'])
+        self.assertIsNone(t.BRIEF_SUBJECT.match('Daily briefing notes'))  # only the two words count, not a longer word
+
     def test_row_facts(self):
         out = t.triage([inbound('A', '2026-11-04T10:00:00Z', read=True, cats=['Blue'], importance='high', flagged=True, sender='Boss@X.com')])
         row = out['conversations'][0]

@@ -18,7 +18,7 @@ import sys
 
 MAIL_GLOB = '/home/user/tool_output/OUTLOOK_LIST_MESSAGES_*/OUTLOOK_LIST_MESSAGES_*.json'
 BODIES = '/home/user/work/bodies.json'
-BRIEF_PREFIXES = ('daily brief:', 'weekly brief:')
+BRIEF_SUBJECT = re.compile(r'(daily|weekly) brief\b', re.I)
 AUTO_SENDER = re.compile(r'no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|notifications?@|newsletter|updates?(@|$)|[a-z]updates@')
 AUTO_SUBJECT = ('automatic reply', 'automatic response', 'autoreply', 'out of office', 'undeliverable', 'delivery status notification',
                 'automatische antwort', 'r\u00e9ponse automatique', 'respuesta autom\u00e1tica', 'mail delivery failed', 'delivery failure')
@@ -166,7 +166,7 @@ def is_inbound(m, me):
 
 def own_brief(m, me):
     """The brief this agent mailed to the user. Step 1 removes it, so the table leaves it out too."""
-    if not str(m.get('subject') or '').strip().lower().startswith(BRIEF_PREFIXES):
+    if not BRIEF_SUBJECT.match(str(m.get('subject') or '').strip()):
         return False
     if not is_inbound(m, me):
         return True
