@@ -13,8 +13,8 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets'
 NEW_REPLY = 'New reply since ignored.'
 NO_BRIDGE = 'The buttons need the Glean chat. Type Ignore N instead.'
 OUT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h7v7M13 3 5 11"/></svg>'
-DOT = {'bad': 'var(--bad)', 'warn': 'var(--warn)', 'teal': 'var(--teal)', 'blue': 'var(--accent)', 'green': 'var(--green)', 'plum': 'var(--plum)', 'pink': 'var(--pink)'}
-TONE_SOFT = {'bad': 'var(--bad-soft)', 'warn': 'var(--warn-soft)', 'teal': 'var(--teal-soft)', 'blue': 'var(--accent-soft)', 'green': 'var(--green-soft)', 'plum': 'var(--plum-soft)', 'pink': 'var(--pink-soft)'}
+DOT = {'bad': 'var(--bad)', 'warn': 'var(--warn)', 'teal': 'var(--teal)', 'blue': 'var(--accent)', 'green': 'var(--green)', 'sea': 'var(--sea)', 'pink': 'var(--pink)'}
+TONE_SOFT = {'bad': 'var(--bad-soft)', 'warn': 'var(--warn-soft)', 'teal': 'var(--teal-soft)', 'blue': 'var(--accent-soft)', 'green': 'var(--green-soft)', 'sea': 'var(--sea-soft)', 'pink': 'var(--pink-soft)'}
 E = co.escape
 SEC_TONE = {k: tone for k, _, tone in co.SECTIONS}
 
@@ -102,7 +102,7 @@ def commit_html(rows):
             pick = (f'<label class="chk"><input type="checkbox" class="pick" aria-label="Select commitment {r["n"]}"><span>Select to Ignore</span></label>') if r.get('n') and r.get('cid') else ''
             rank = f'<span class="rank" title="Commitment {r["n"]}. You can also type: Ignore {r["n"]}">{r["n"]}</span>' if r.get('n') else ''
             strip = f'<div class="strip">{pick}<span class="spacer"></span>{link}</div>' if (pick or link) else ''
-            out.append(f'<div class="crow ccard" data-n="{r["n"]}" data-sec="commitments" id="card-{r["n"]}">'
+            out.append(f'<div class="crow ccard" data-kind="{kind}" data-n="{r["n"]}" data-sec="commitments" id="card-{r["n"]}">'
                        f'<div class="top ctop">{rank}<div class="who"><b>{co.esc(r["who"] or "Promise")}</b><span>{co.esc(r["sentence"])} &middot; Due {co.esc(r["due"])}</span></div>'
                        f'<div class="st">{st}</div></div>'
                        f'<div class="cbody"><b>{co.esc(r["what"])}</b></div>{strip}</div>')
@@ -182,7 +182,7 @@ def page(c):
         if items:
             body.append(sec_head(key, title, len(items), tone) + ''.join(card_html(n, key, v, c['drafts_on']) for n, v in items))
     if c['commit']:
-        body.append(sec_head('commit', 'Commitments', len(c['commit']), 'plum', False) + commit_html(c['commit']))
+        body.append(sec_head('commit', 'Commitments', len(c['commit']), 'sea', False) + commit_html(c['commit']))
     if c['meet']:
         body.append(sec_head('meet', 'Meeting prep', len(c['meet']), 'pink', False) + meeting_html(c['meet']))
     vips = ''.join(pill(x, 'vip') for x in c['vip'])

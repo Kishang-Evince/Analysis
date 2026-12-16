@@ -24,10 +24,6 @@ MONTHS = {m: i + 1 for i, m in enumerate(('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Ju
 LIVE_LINK = 'https://app.glean.com/chat/agents/9953ac0a90ab49c9b72298bfd3b89815?qe=https%3A%2F%2Fperimeterhealthcare-be.glean.com'
 
 
-# The second button of the brief email: the Glean main screen, where the most recent board is at the top of the left list.
-GLEAN_HOME = 'https://app.glean.com/?qe=https%3A%2F%2Fperimeterhealthcare-be.glean.com'
-
-
 def run_link(data):
     """The link behind the Glean Agent button: this run's own chat when the board carries its chatId, else the agent page."""
     cid = text(data.get('chatId')).strip().lower() if isinstance(data, dict) else ''
@@ -41,7 +37,7 @@ class StructuralError(Exception):
         super().__init__(f'{path}: {message}')
 
 
-RUN_STARTED = '/home/user/output/run_started'
+RUN_STARTED = '/home/user/work/run_started'
 
 
 def run_started():
@@ -518,7 +514,7 @@ def kpis(data, lists, commit=None, meet=None):
     if 'commitments' not in hide:
         rows = commit or []
         vip = sum(1 for r in rows if mentions(r.get('sentence'), vips) or mentions(r.get('headline'), vips + topics))
-        out.append(tile('Commitments', len(rows), 'plum', 'commit', vip))
+        out.append(tile('Commitments', len(rows), 'sea', 'commit', vip))
     if meet is not None:
         vip = sum(1 for m in meet if m.get('tags') or mentions(' '.join([text(m.get('title'))] + [text(x) for x in m.get('notes') or []]), vips + topics))
         out.append(tile('Meeting prep', len(meet), 'pink', 'meet', vip))

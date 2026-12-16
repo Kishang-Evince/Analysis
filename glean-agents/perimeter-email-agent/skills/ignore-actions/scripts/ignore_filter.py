@@ -29,7 +29,7 @@ def find_messages(obj, out):
             find_messages(v, out)
 
 
-RUN_STARTED = '/home/user/output/run_started'
+RUN_STARTED = '/home/user/work/run_started'
 
 
 def run_started():

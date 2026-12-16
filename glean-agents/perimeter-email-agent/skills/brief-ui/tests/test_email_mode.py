@@ -79,12 +79,12 @@ class EmailPage(unittest.TestCase):
             _, html, _ = run_email(board(chatId=bad) if bad is not None else board())
             self.assertIn('href="https://app.glean.com/chat/agents/', html, bad)
 
-    def test_open_glean_button_points_to_the_main_screen_whatever_the_board_holds(self):
-        home = 'href="https://app.glean.com/?qe=https%3A%2F%2Fperimeterhealthcare-be.glean.com"'
+    def test_the_email_has_no_open_glean_button(self):
         for extra in ({}, {'chatId': '87293288bc534284be30a1b50d917dab'}, {'chatId': 'abc'}):
             _, html, _ = run_email(board(**extra))
-            self.assertIn(home, html)
-            self.assertIn(home + ' target="_blank" rel="noopener noreferrer" style="display:inline-block', html)
+            self.assertNotIn('>Open Glean', html)
+            self.assertNotIn('app.glean.com/?qe=', html)
+            self.assertEqual(html.count('>Open this run in Glean'), 1)
 
     def test_divider_lines_sit_in_the_vertical_middle_of_the_pill(self):
         line = ('valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>'
@@ -168,9 +168,17 @@ class EmailPage(unittest.TestCase):
         self.assertIn('border:2px solid #A3245F;border-radius:10px;background:#FFE0EE;color:#A3245F;font-size:13px', self.html)
 
     def test_commitments_and_meeting_prep_have_their_own_colours(self):
-        for title, fg, bg in (('Commitments', '#4A3FC2', '#E4DEFF'), ('Meeting prep', '#A3245F', '#FFE0EE')):
+        for title, fg, bg in (('Commitments', '#0B6B5D', '#D3F2EA'), ('Meeting prep', '#A3245F', '#FFE0EE')):
             self.assertIn(f'border-top:2px solid {fg}', self.html)
             self.assertIn(f'background:{bg};color:{fg};font-size:15px', self.html)
+
+    def test_mine_and_others_owe_me_share_one_colour_in_the_email(self):
+        _, html, _ = run_email(board(commitments=dict(
+            mine=[dict(who='Dan Lee', what='Ship the deck', due='Oct 24', status='Open')],
+            others=[dict(who='Ravi Rao', what='Approve the budget', due='Oct 26', status='Open')])))
+        self.assertEqual(html.count('border:2px solid #0B6B5D;border-radius:17px;background:#D3F2EA'), 2)
+        for old in ('#4A3FC2', '#D8D0FF', '#E4DEFF'):
+            self.assertNotIn(old, html)
 
     def test_kpi_tiles_match_the_card_radius_and_wrap_to_rows_of_three(self):
         self.assertEqual(self.html.count('border-left:4px solid #B3261E;border-radius:16px'), 1)
@@ -193,8 +201,7 @@ class EmailPage(unittest.TestCase):
 
     def test_live_board_button_and_no_ignore_controls(self):
         self.assertEqual(self.html.count('>Open this run in Glean'), 1)
-        self.assertEqual(self.html.count('>Open Glean &#8599;'), 1)
-        self.assertEqual(self.html.count('app.glean.com'), 2)
+        self.assertEqual(self.html.count('app.glean.com'), 1)
         for gone in ('>Ignore<', 'Select all', 'Select this section', 'Ignored this session', 'type="checkbox"'):
             self.assertNotIn(gone, self.html)
 

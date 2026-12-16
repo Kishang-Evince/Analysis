@@ -14,7 +14,7 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets'
 E = co.escape
 SEC_TONE = {k: tone for k, _, tone in co.SECTIONS}
 INK, MUTED, LINE, SUNK, SURF = '#1B1B1B', '#727272', '#E5E5E5', '#F0F0F0', '#FFFFFF'
-TONE = {'bad': ('#B3261E', '#FFE7DE'), 'warn': ('#84440B', '#FFEFB4'), 'teal': ('#0A5C8A', '#D4EFFF'), 'blue': ('#343CED', '#ECEDFE'), 'green': ('#4D6A00', '#EDF8C0'), 'plum': ('#4A3FC2', '#E4DEFF'), 'pink': ('#A3245F', '#FFE0EE'),
+TONE = {'bad': ('#B3261E', '#FFE7DE'), 'warn': ('#84440B', '#FFEFB4'), 'teal': ('#0A5C8A', '#D4EFFF'), 'blue': ('#343CED', '#ECEDFE'), 'green': ('#4D6A00', '#EDF8C0'), 'sea': ('#0B6B5D', '#D3F2EA'), 'pink': ('#A3245F', '#FFE0EE'),
         'late': ('#B3261E', '#FFE7DE'), 'mid': ('#84440B', '#FFEFB4'), 'ok': (MUTED, SUNK)}
 TBL = 'role="presentation" cellpadding="0" cellspacing="0"'
 
@@ -99,7 +99,7 @@ def commit_html(rows):
         group = [r for r in rows if r['kind'] == kind]
         if not group:
             continue
-        fg, bg = ('#4A3FC2', '#D8D0FF') if kind == 'mine' else ('#4D6A00', '#EDF8C0')
+        fg, bg = TONE['sea']
         out.append(f'<p style="margin:14px 0 8px 0;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:{MUTED}">{label}</p>')
         for r in group:
             st = (pill(r['status']) if r['status'] else '') + (' ' + pill('Overdue', 'late') if r['overdue'] else '') + ('<br>' + button(r['link'], 'Outlook', False) if r['link'] else '')
@@ -159,11 +159,11 @@ def page(c):
         if items:
             body.append(sec_head(title, len(items), tone) + ''.join(card_html(n, key, v) for n, v in items))
     if c['commit']:
-        body.append(sec_head('Commitments', len(c['commit']), 'plum') + commit_html(c['commit']))
+        body.append(sec_head('Commitments', len(c['commit']), 'sea') + commit_html(c['commit']))
     if c['meet']:
         body.append(sec_head('Meeting prep', len(c['meet']), 'pink') + meeting_html(c['meet']))
     vips = ''.join(vip(x) for x in c['vip'])
-    live = '' if c['empty'] else button(c['live_link'], 'Open this run in Glean', True) + '<div style="height:8px;line-height:8px;font-size:1px">&nbsp;</div>' + button(co.GLEAN_HOME, 'Open Glean', False)
+    live = '' if c['empty'] else button(c['live_link'], 'Open this run in Glean', True)
     sub = E(c["as_of"])
     notes = ''.join(f'<p style="margin:0 0 6px 0;font-size:13px;color:{MUTED}">{co.esc(x)}</p>' for x in c['notes'])
     foot = f'<div style="margin-top:28px;border-top:1px solid {LINE};padding-top:14px;font-size:13px;line-height:19px;color:{MUTED}">{notes}{E(c["summary"])}</div>' if (notes or co.has(c['summary'])) else ''

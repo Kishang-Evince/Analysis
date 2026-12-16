@@ -625,7 +625,7 @@ describe('per-enhancement constants', () => {
   test('SCENARIOS is parity, then enhancements in ticket order, then cross-cutting, the explore pack and the demo seed', () => {
     const parity = named('PARITY_').flatMap(([, v]) => v);
     const enhancements = named('ENH_').flatMap(([, v]) => v);
-    const tail = [...mailer.CROSS_CUTTING_EMAILS, ...mailer.EXPLORE_EMAILS, ...mailer.SHOWCASE_EMAILS, ...mailer.DEMO_EMAILS];
+    const tail = [...mailer.CROSS_CUTTING_EMAILS, ...mailer.EXPLORE_EMAILS, ...mailer.SHOWCASE_EMAILS, ...mailer.COMMITMENT_EMAILS, ...mailer.DEMO_EMAILS];
     assert.equal(mailer.SCENARIOS.length, parity.length + enhancements.length + tail.length);
     assert.deepEqual(new Set(mailer.SCENARIOS.map((s) => s.id)), new Set([...parity, ...enhancements, ...tail].map((s) => s.id)));
     assert.equal(mailer.SCENARIOS[0].group.startsWith('A'), true);
@@ -1015,6 +1015,21 @@ describe('stage 8 style seeds (E25-02, E25-03, E25-10)', () => {
     assert.equal(find('E25-peer')?.group, 'E24');
     assert.deepEqual(validateCatalog(), []);
   });
+});
+
+test('commitment mails are in the CMT group, greet the owner, carry no test tag and thread onto an earlier mail', () => {
+  const config = { ...mailer.loadConfig({ TEST_FIRST_NAME: 'Priya' }, { dryRun: true }) };
+  const account = { from: 'sender@example.com' };
+  const ids = mailer.COMMITMENT_EMAILS.map((s) => s.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const s of mailer.COMMITMENT_EMAILS) {
+    assert.equal(s.group, 'CMT');
+    const msg = mailer.buildMessage(s, { account, config, runId: 'r1' });
+    assert.doesNotMatch(msg.text + msg.subject, /\{first\}|\[demo\]|\[CMT|\[SHOW/);
+    if (s.replyTo) assert.ok(ids.indexOf(s.replyTo) >= 0 && ids.indexOf(s.replyTo) < ids.indexOf(s.id), `${s.id} replies to an earlier mail`);
+    if (s.id.startsWith('CMT-M')) assert.ok(s.manual.length >= 2, `${s.id} tells the tester what to send from Outlook`);
+  }
+  assert.ok(ids.length >= 15);
 });
 
 test('showcase mails greet the mailbox owner by TEST_FIRST_NAME and carry no test tag', () => {

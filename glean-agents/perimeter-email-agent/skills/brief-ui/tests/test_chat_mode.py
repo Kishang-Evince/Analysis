@@ -420,27 +420,65 @@ class CommitmentSelect(unittest.TestCase):
             mine=[dict(who='Dan Lee', what='Ship the deck', due='Oct 24', status='Open', cid='M1')],
             others=[dict(who='Ravi Rao', what='Approve the budget', due='Oct 26', status='Open', cid='O1')]))
 
+    def test_mine_and_others_owe_me_cards_share_one_colour_in_both_themes(self):
+        css = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'chat.css'), encoding='utf-8').read()
+        self.assertEqual(css.count('--sea:#'), 2)  # one dark shade for the light theme, one light shade for the dark theme
+        self.assertEqual(css.count('--sea-soft:#'), 2)
+        self.assertIn('.crow[data-sec="commitments"]{--tc:var(--sea);--tcs:var(--sea-soft)}', css)
+        self.assertNotIn('plum', css)
+        _, html, _, _ = run_chat(self.two())
+        self.assertEqual(html.count('<div class="crow ccard" data-kind='), 2)
+        self.assertIn("class=\"kpi sea", html)
+
+    def test_commitment_checkbox_takes_the_colour_of_its_card_like_a_card_does(self):
+        css = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'chat.css'), encoding='utf-8').read()
+        self.assertIn('.ccard .chk input{border-color:var(--tc)}', css)
+        self.assertIn('.ccard .chk input:checked{background:var(--tc);border-color:var(--tc)}', css)
+
+    def test_mine_is_the_dark_shade_and_others_owe_me_the_light_shade_of_one_colour(self):
+        css = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'chat.css'), encoding='utf-8').read()
+        _, html, _, _ = run_chat(self.two())
+        self.assertIn('<div class="crow ccard" data-kind="mine" data-n="5"', html)
+        self.assertIn('<div class="crow ccard" data-kind="others" data-n="6"', html)
+        self.assertIn('.ccard[data-kind="mine"]{--tc:var(--sea);', css)
+        self.assertIn('.ccard[data-kind="others"]{--tc:color-mix(in srgb,var(--sea) 55%,var(--surface));', css)
+
     def test_chat_commitment_row_has_a_select_box_with_its_number(self):
         _, html, summary, _ = run_chat(self.two())
         # 4 cards in the board, so the two rows are 5 and 6
-        self.assertIn('<div class="crow ccard" data-n="5"', html)
-        self.assertIn('<div class="crow ccard" data-n="6"', html)
+        self.assertIn('<div class="crow ccard" data-kind="mine" data-n="5"', html)
+        self.assertIn('<div class="crow ccard" data-kind="others" data-n="6"', html)
         self.assertIn('aria-label="Select commitment 5"', html)
         self.assertEqual(html.count('class="pick"'), 6)
 
     def test_a_commitment_card_has_the_full_name_in_the_header_and_no_initials_or_checkbox_there(self):
         _, html, _, _ = run_chat(self.two())
-        card = html[html.index('<div class="crow ccard" data-n="5"'):html.index('<div class="crow ccard" data-n="6"')]
+        card = html[html.index('<div class="crow ccard" data-kind="mine" data-n="5"'):html.index('<div class="crow ccard" data-kind="others" data-n="6"')]
         head = card[:card.index('<div class="strip">')]
         self.assertIn('<b>Dan Lee</b>', head)
         self.assertNotIn('class="badge', card)
         self.assertNotIn('type="checkbox"', head)
 
+    def test_commitment_card_has_the_same_hover_as_a_card(self):
+        css = open(os.path.join(HERE, '..', 'assets', 'chat.css'), encoding='utf-8').read()
+        hover = css.index('.crow.ccard:hover{')
+        rule = css[hover:css.index('}', hover)]
+        self.assertIn('border-color:var(--tc)', rule)
+        self.assertIn('0 0 0 3px color-mix(in srgb,var(--tc) 12%,transparent),var(--shadow)', rule)
+        card = css[css.index('.card:hover{'):]
+        self.assertIn('0 0 0 3px color-mix(in srgb,var(--tc) 12%,transparent),var(--shadow)', card[:card.index('}')])
+        # the card look: same radius, shadow and spacing as .card, so the hover looks the same
+        base = css[css.index('.crow.ccard{'):css.index('}', css.index('.crow.ccard{'))]
+        for need in ('border-radius:16px', 'box-shadow:var(--shadow)', 'margin:0 0 12px', 'transition:border-color .15s,box-shadow .15s'):
+            self.assertIn(need, base)
+        # a selected card stays selected while the pointer is on it
+        self.assertGreater(css.index('.crow.ccard.sel{'), hover)
+
     def test_a_commitment_card_has_a_footer_like_the_cards(self):
         b = self.two()
         b['commitments']['mine'][0]['link'] = 'https://outlook.office.com/mail/k'
         _, html, _, _ = run_chat(b)
-        card = html[html.index('<div class="crow ccard" data-n="5"'):html.index('<div class="crow ccard" data-n="6"')]
+        card = html[html.index('<div class="crow ccard" data-kind="mine" data-n="5"'):html.index('<div class="crow ccard" data-kind="others" data-n="6"')]
         foot = card[card.index('<div class="strip">'):]
         self.assertIn('class="pick"', foot)
         self.assertIn('Select to Ignore', foot)
@@ -457,7 +495,7 @@ class CommitmentSelect(unittest.TestCase):
         b = self.two()
         del b['commitments']['mine'][0]['cid']
         _, html, _, _ = run_chat(b)
-        self.assertIn('<div class="crow ccard" data-n="5"', html)
+        self.assertIn('<div class="crow ccard" data-kind="mine" data-n="5"', html)
         self.assertNotIn('Select commitment 5', html)
         self.assertIn('Select commitment 6', html)
 

@@ -17,7 +17,7 @@ import re
 import sys
 
 MAIL_GLOB = '/home/user/tool_output/OUTLOOK_LIST_MESSAGES_*/OUTLOOK_LIST_MESSAGES_*.json'
-BODIES = '/home/user/output/bodies.json'
+BODIES = '/home/user/work/bodies.json'
 BRIEF_PREFIXES = ('daily brief:', 'weekly brief:')
 AUTO_SENDER = re.compile(r'no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|notifications?@|newsletter|updates?(@|$)|[a-z]updates@')
 AUTO_SUBJECT = ('automatic reply', 'automatic response', 'autoreply', 'out of office', 'undeliverable', 'delivery status notification',
@@ -42,7 +42,7 @@ def find_messages(obj, out):
             find_messages(v, out)
 
 
-RUN_STARTED = '/home/user/output/run_started'
+RUN_STARTED = '/home/user/work/run_started'
 
 
 def run_started():

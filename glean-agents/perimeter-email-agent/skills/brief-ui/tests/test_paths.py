@@ -1,0 +1,32 @@
+import os
+import re
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SKILL = os.path.join(HERE, '..')
+sys.path.insert(0, os.path.join(SKILL, 'scripts'))
+WORK = '/home/user/work'
+
+
+def skill_paths(*names):
+    found = set()
+    for name in names:
+        with open(os.path.join(SKILL, name), encoding='utf-8') as fh:
+            found |= set(re.findall(r'/home/user/output/[A-Za-z_.-]+', fh.read()))
+    return found
+
+
+import components as co  # noqa: E402
+
+
+class WorkingFilesLiveOutsideOutput(unittest.TestCase):
+    def test_the_run_marker_is_in_the_work_folder(self):
+        self.assertEqual(co.RUN_STARTED, WORK + '/run_started')
+
+    def test_only_the_board_page_stays_in_the_output_folder(self):
+        self.assertLessEqual(skill_paths('SKILL.md', 'references/data_schema.md'), {'/home/user/output/action-board.html'})
+
+
+if __name__ == '__main__':
+    unittest.main()

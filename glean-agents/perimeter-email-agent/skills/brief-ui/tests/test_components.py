@@ -37,7 +37,7 @@ class Kpis(unittest.TestCase):
         self.assertEqual([(t['label'], t['value'], t['target']) for t in tiles],
                          [('Must do today', 2, 'must'), ('Waiting on your response', 1, 'waitingYou'), ('Waiting on others', 1, 'waiting'),
                           ('Review quickly', 1, 'review'), ('Commitments', 2, 'commit'), ('Meeting prep', 1, 'meet')])
-        self.assertEqual([t['tone'] for t in tiles], ['bad', 'warn', 'teal', 'green', 'plum', 'pink'])
+        self.assertEqual([t['tone'] for t in tiles], ['bad', 'warn', 'teal', 'green', 'sea', 'pink'])
         self.assertEqual([t['calc'] for t in tiles], ['sec:must', 'sec:waitingYou', 'sec:waiting', 'sec:review', '', ''])
 
     def test_every_tile_has_the_same_vip_or_topic_note_even_at_zero(self):

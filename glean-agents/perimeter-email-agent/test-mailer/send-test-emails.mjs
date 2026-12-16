@@ -3679,6 +3679,241 @@ export const SHOWCASE_EMAILS = [
   }
 ];
 
+// Commitment seed (specs/v2/commitments-ignore-and-links-plan.md): mails for the commitment rows and for ignoring them.
+export const COMMITMENT_EMAILS = [
+  {
+    "id": "CMT-01",
+    "tests": [
+      "CMT-01"
+    ],
+    "group": "CMT",
+    "title": "Others owe me, explicit date",
+    "from": "bob",
+    "recipients": "to",
+    "subject": "Vendor shortlist for the Q1 review",
+    "body": "Hi {first},\n\nI will send you the vendor shortlist by Friday, December 18, so you have it before the review.\n\nBob",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-02",
+    "tests": [
+      "CMT-02"
+    ],
+    "group": "CMT",
+    "title": "Others owe me, no date",
+    "from": "carol",
+    "recipients": "to",
+    "subject": "Legal review of the Northwind contract",
+    "body": "Hi {first},\n\nI'll get back to you on the licence terms once legal has finished their review. I do not have a date from them yet.\n\nCarol",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-03",
+    "tests": [
+      "CMT-03"
+    ],
+    "group": "CMT",
+    "title": "Others owe me, overdue",
+    "from": "alice",
+    "recipients": "to",
+    "subject": "Audit evidence pack",
+    "body": "Hi {first},\n\nI will send you the audit evidence pack by December 9. I am pulling the last screenshots together.\n\nAlice",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-04",
+    "tests": [
+      "CMT-04"
+    ],
+    "group": "CMT",
+    "title": "A card and a commitment in one thread",
+    "from": "dana",
+    "recipients": "to",
+    "subject": "Venue for the leadership offsite",
+    "body": "Hi {first},\n\nCould you confirm the venue by Thursday? I will send you the agenda and the travel details on Monday.\n\nDana",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-05a",
+    "tests": [
+      "CMT-05a"
+    ],
+    "group": "CMT",
+    "title": "Promise that is later moved, first mail",
+    "from": "bob",
+    "recipients": "to",
+    "subject": "Contract timing",
+    "body": "Hi {first},\n\nI will send you the signed contract by Thursday.\n\nBob",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-05b",
+    "tests": [
+      "CMT-05b"
+    ],
+    "group": "CMT",
+    "title": "Promise that is later moved, the update",
+    "from": "bob",
+    "recipients": "to",
+    "subject": "Re: Contract timing",
+    "body": "Hi {first},\n\nUpdate: legal needs another week, so the contract will not be ready on Thursday. I will confirm the new date once I hear back.\n\nBob",
+    "replyTo": "CMT-05a",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-06a",
+    "tests": [
+      "CMT-06a"
+    ],
+    "group": "CMT",
+    "title": "Promise that is later kept, first mail",
+    "from": "carol",
+    "recipients": "to",
+    "subject": "Deck for the board call",
+    "body": "Hi {first},\n\nI'll send you the deck before the board call on Wednesday.\n\nCarol",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-06b",
+    "tests": [
+      "CMT-06b"
+    ],
+    "group": "CMT",
+    "title": "Promise that is later kept, the delivery",
+    "from": "carol",
+    "recipients": "to",
+    "subject": "Re: Deck for the board call",
+    "body": "Hi {first},\n\nHere is the deck as promised, it is in the shared folder now.\n\nCarol",
+    "replyTo": "CMT-06a",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-07a",
+    "tests": [
+      "CMT-07a"
+    ],
+    "group": "CMT",
+    "title": "Promise answered in a different thread, first mail",
+    "from": "alice",
+    "recipients": "to",
+    "subject": "Signed contract from Fabrikam",
+    "body": "Hi {first},\n\nI will send you the signed Fabrikam contract by Thursday.\n\nAlice",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-07b",
+    "tests": [
+      "CMT-07b"
+    ],
+    "group": "CMT",
+    "title": "Promise answered in a different thread, the other thread",
+    "from": "alice",
+    "recipients": "to",
+    "subject": "Fabrikam contract is signed",
+    "body": "Hi {first},\n\nThe Fabrikam contract is signed and filed in the shared folder. Nothing else is needed from anyone.\n\nAlice",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-08",
+    "tests": [
+      "CMT-08"
+    ],
+    "group": "CMT",
+    "title": "Conditional promise, not a commitment yet",
+    "from": "bob",
+    "recipients": "to",
+    "subject": "NDA with Contoso",
+    "body": "Hi {first},\n\nIf legal approves the changes today, I will send you the NDA tomorrow. I will let you know either way.\n\nBob",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-09",
+    "tests": [
+      "CMT-09"
+    ],
+    "group": "CMT",
+    "title": "Promise to someone else, you are only copied",
+    "from": "alice",
+    "recipients": "cc",
+    "subject": "Sheet for Bob",
+    "body": "Bob, I will send you the updated capacity sheet tomorrow morning.\n\nAlice",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-10",
+    "tests": [
+      "CMT-10"
+    ],
+    "group": "CMT",
+    "title": "Two promises in one mail",
+    "from": "carol",
+    "recipients": "to",
+    "subject": "Two things for the audit",
+    "body": "Hi {first},\n\nI will send the invoice by Friday and the signed contract by Monday.\n\nCarol",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-11",
+    "tests": [
+      "CMT-11"
+    ],
+    "group": "CMT",
+    "title": "Vague date, next week",
+    "from": "dana",
+    "recipients": "to",
+    "subject": "Quarterly report timing",
+    "body": "Hi {first},\n\nI will send you the quarterly report next week.\n\nDana",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-12",
+    "tests": [
+      "CMT-12"
+    ],
+    "group": "CMT",
+    "title": "No date, shortly",
+    "from": "alice",
+    "recipients": "to",
+    "subject": "Timesheet for November",
+    "body": "Hi {first},\n\nI'll send you the timesheet shortly.\n\nAlice",
+    "threadWith": null
+  },
+  {
+    "id": "CMT-M1",
+    "tests": [
+      "CMT-M1"
+    ],
+    "group": "CMT",
+    "title": "Your own promise with a date (you reply from Outlook)",
+    "from": "dana",
+    "recipients": "to",
+    "subject": "Revised forecast for the board",
+    "body": "Hi {first},\n\nCan you send me the revised forecast for the board pack?\n\nDana",
+    "threadWith": null,
+    "manual": [
+      "Reply from Outlook (To dana.whitfield.test@yopmail.com): \"Hi Dana, I will send the revised forecast by Friday. Kishan\".",
+      "Check that Mine shows one row that names Dana and is due Friday."
+    ]
+  },
+  {
+    "id": "CMT-M2",
+    "tests": [
+      "CMT-M2"
+    ],
+    "group": "CMT",
+    "title": "Your own promise, vague (you reply from Outlook)",
+    "from": "bob",
+    "recipients": "to",
+    "subject": "Budget questions from finance",
+    "body": "Hi {first},\n\nFinance has two questions about the Q1 budget. Can you take a look?\n\nBob",
+    "threadWith": null,
+    "manual": [
+      "Reply from Outlook (To bob.singh.test@yopmail.com): \"Hi Bob, I will look into it and get back to you next week. Kishan\".",
+      "Check that Mine shows one row with a next week range."
+    ]
+  }
+];
+
 // Demo seed (specs/v2/demo-seed-plan.md): eleven inbound mails with known places on the board.
 export const DEMO_EMAILS = [
   {
@@ -3869,6 +4104,7 @@ export const SCENARIOS = [
   ...CROSS_CUTTING_EMAILS,
   ...EXPLORE_EMAILS,
   ...SHOWCASE_EMAILS,
+  ...COMMITMENT_EMAILS,
   ...DEMO_EMAILS,
 ];
 // END CATALOG

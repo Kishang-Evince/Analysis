@@ -22,8 +22,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import triage as t  # noqa: E402
 
-BOARD = '/home/user/output/board.json'
-CLASSIFIED = '/home/user/output/classified.json'
+BOARD = '/home/user/work/board.json'
+CLASSIFIED = '/home/user/work/classified.json'
 SECTIONS = ('must', 'waitingYou', 'waiting', 'review')
 IGNORED = 'Brief: Ignored'
 
