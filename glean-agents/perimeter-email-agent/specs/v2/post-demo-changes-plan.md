@@ -236,3 +236,8 @@ Commitment cases against the CMT mails (board.json, mine 2, others owe me 10, ca
 - Commitments (Mine and Others owe me) use one sea green hue: dark shade #0B6B5D, light shade #D3F2EA in the light theme, #7FE0CB and #133A32 in the dark theme. Tile, section head, card ring, number badge and the email rows follow it. Plum is gone from the chat styles.
 - Preview run on the V2 draft (DAYS 3, drafts off): reply has no Gate line, no File line and no Files created list. Board opens and the commitment cards show in sea green. Not checked yet: the received email, and the /home/user/work files listing.
 - Old chats keep their old instructions, so only a new run uses the work folder. Open skill zips in the repo are stale until rebuilt.
+
+Plan to replace the Excel sheet with Glean Agent Memory for VIP, topics and writing style: memory-store-plan.md
+
+Pending items from the full test on the new setup: pending-items.md
+Chat reply shortened to one line on 16 Dec 2026, because it repeated the board.

@@ -73,7 +73,7 @@ class Cutover(unittest.TestCase):
 
     def test_sub_agents_and_skills_share_one_lowercase_kebab_name_style(self):
         # one convention for every agent and skill name, so a reader never has to guess the spelling
-        names = ('email-brief', 'draft-writer', 'meeting-prep', 'notes-keeper', 'style-profiler',
+        names = ('email-brief', 'draft-writer', 'meeting-prep', 'style-profiler',
                  'board-layout-v2', 'ignore-actions', 'triage-board', 'brief-ui')
         for name in names:
             self.assertRegex(name, r'^[a-z0-9]+(-[a-z0-9]+)*$')
@@ -96,6 +96,58 @@ class Cutover(unittest.TestCase):
             self.assertIn(need, skill)
             self.assertNotIn(need, main)
         self.assertIn('section "Step 8E: Drafts" of the skill triage-board', main)
+
+    def test_main_instruction_keeps_vip_topics_and_style_in_agent_memory_not_the_sheet(self):
+        # the VIP, topic and writing style data moved from the Excel workbook to two Glean Agent Memory files
+        with open(os.path.join(REPO, 'specs', 'v2', 'stage-9.md'), encoding='utf-8') as f:
+            main = f.read()
+        self.assertLess(len(main), 32000)
+        for gone in ('notes-keeper', 'workbook', 'Excel', 'OneDrive', 'topic cells', 'MIGRATE', 'STYLE: '):
+            self.assertNotIn(gone, main)
+        for need in ('/home/user/memory/vip_topics.memory', '/home/user/memory/writing_style.memory',
+                     'Saved: n VIP and m TOPIC entries.', 'ASK: No VIP email addresses are saved.',
+                     'meta.cleared:', 'baseline.greeting:', 'never show it'):
+            self.assertIn(need, main)
+        self.assertNotIn('\u2014', main)
+        self.assertNotIn(';', main)
+
+    def test_the_draft_step_reads_the_style_state_not_a_notes_keeper_answer(self):
+        with open(os.path.join(SKILLS, 'triage-board', 'SKILL.md'), encoding='utf-8') as f:
+            skill = f.read()
+        self.assertNotIn('notes-keeper', skill)
+        self.assertNotIn('STYLE: none', skill)
+        self.assertIn('when the style state from Step 3F is none', skill)
+
+    def test_style_profiler_keeps_the_writing_style_in_agent_memory_not_the_sheet(self):
+        with open(os.path.join(REPO, 'specs', 'v2', 'style-profiler-subagent.md'), encoding='utf-8') as f:
+            sp = f.read()
+        for gone in ('workbook', 'Excel', 'OneDrive', 'Sheet0', 'Get range', 'Update range', 'List drive files',
+                     'Create Excel sheet', 'AMBIGUOUS', 'MIGRATE', 'D1:E60', 'Created workbook'):
+            self.assertNotIn(gone, sp)
+        for need in ('/home/user/memory/writing_style.memory', 'meta.cleared:', 'baseline.greeting:',
+                     'vip_topics.memory', 'Not saved: cannot read the memory file', 'NO PROFILE: say learn my writing style to build one.',
+                     'Already saved.', 'Cleared by the user.', 'Saved: profile deleted.', 'Every other old row was replaced.'):
+            self.assertIn(need, sp)
+        self.assertNotIn('\u2014', sp)
+        self.assertNotIn(';', sp)
+
+    def test_draft_writer_reads_the_style_from_the_memory_file_not_the_sheet(self):
+        with open(os.path.join(REPO, 'specs', 'v2', 'draft-writer-subagent.md'), encoding='utf-8') as f:
+            dw = f.read()
+        for gone in ('List drive files', 'Get range', 'Sheet0', 'workbook', 'Excel', 'D1:E60'):
+            self.assertNotIn(gone, dw)
+        for need in ('/home/user/memory/writing_style.memory', 'no line starts with baseline.greeting:',
+                     'a line starts with meta.cleared:', 'ITEM n | drafted-neutral'):
+            self.assertIn(need, dw)
+        self.assertNotIn('\u2014', dw)
+        self.assertNotIn(';', dw)
+
+    def test_no_live_skill_or_instruction_names_the_removed_notes_keeper(self):
+        for path in glob.glob(os.path.join(SKILLS, '*', 'SKILL.md')) + [os.path.join(REPO, 'specs', 'v2', 'stage-9.md'),
+                                                                        os.path.join(REPO, 'specs', 'v2', 'style-profiler-subagent.md'),
+                                                                        os.path.join(REPO, 'specs', 'v2', 'draft-writer-subagent.md')]:
+            with open(path, encoding='utf-8') as f:
+                self.assertNotIn('notes-keeper', f.read(), path)
 
     def test_the_data_guide_lists_the_real_tiles(self):
         # the guide said "Open items" for weeks after that tile was replaced
@@ -132,6 +184,27 @@ class Cutover(unittest.TestCase):
         for name in ('brief-render', 'board-widget'):
             self.assertFalse(os.path.exists(os.path.join(SKILLS, name)), f'{name} source should be retired')
             self.assertFalse(os.path.exists(os.path.join(SKILLS, f'{name}.zip')), f'{name}.zip should be removed, cutover is final')
+
+
+class FailedDraftsSayWhy(unittest.TestCase):
+    def read(self, *parts):
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
+        with open(os.path.join(root, *parts), encoding='utf-8') as fh:
+            return fh.read()
+
+    def test_the_draft_writer_gives_a_reason_with_failed(self):
+        text = self.read('specs', 'v2', 'draft-writer-subagent.md')
+        for words in ('"ITEM n | failed | reason"', 'no message matched', 'the exact error text'):
+            self.assertIn(words, text)
+
+    def test_the_main_agent_passes_the_reason_on(self):
+        text = self.read('skills', 'triage-board', 'SKILL.md')
+        self.assertIn('"ITEM n | failed | reason"', text)
+        self.assertNotIn('For failed or a missing line, add nothing.', text)
+        self.assertIn('call draft-writer once more with only those items', text)
+
+    def test_the_chat_reply_has_no_notes(self):
+        self.assertIn('and nothing else: no board content', self.read('specs', 'v2', 'stage-9.md'))
 
 
 if __name__ == '__main__':

@@ -179,7 +179,10 @@ class EmailPage(unittest.TestCase):
         _, html, _ = run_email(board(commitments=dict(
             mine=[dict(who='Dan Lee', what='Ship the deck', due='Oct 24', status='Open')],
             others=[dict(who='Ravi Rao', what='Approve the budget', due='Oct 26', status='Open')])))
-        self.assertEqual(html.count('border:2px solid #0B6B5D;border-radius:17px;background:#D3F2EA'), 2)
+        self.assertEqual(html.count('border:2px solid #0B6B5D;border-radius:10px;background:#D3F2EA'), 2)
+        # four cards come first, so the rows are 5 and 6, the same numbers as on the chat board
+        self.assertEqual(re.findall(r'background:#D3F2EA;color:#0B6B5D;font-size:14px;font-weight:bold">([^<]*)</td>', html), ['5', '6'])
+        self.assertNotIn('border-radius:17px', html)
         for old in ('#4A3FC2', '#D8D0FF', '#E4DEFF'):
             self.assertNotIn(old, html)
 

@@ -104,7 +104,7 @@ def commit_html(rows):
         for r in group:
             st = (pill(r['status']) if r['status'] else '') + (' ' + pill('Overdue', 'late') if r['overdue'] else '') + (f'<div style="margin:8px 0 0 0">{button(r["link"], "Outlook", False)}</div>' if r['link'] else '')
             out.append(f'<table {TBL} width="100%" style="margin:0 0 10px 0;background:{SURF};border:1px solid {LINE};border-radius:14px"><tr><td style="padding:12px 16px">'
-                       f'<table {TBL} width="100%"><tr><td width="46" valign="top"><table {TBL}><tr><td align="center" valign="middle" width="30" height="30" style="width:30px;height:30px;border:2px solid {fg};border-radius:17px;background:{bg};color:{fg};font-size:12px;font-weight:bold">{E(r["badge"])}</td></tr></table></td>'
+                       f'<table {TBL} width="100%"><tr><td width="46" valign="top"><table {TBL}><tr><td align="center" valign="middle" width="30" height="30" style="width:30px;height:30px;border:2px solid {fg};border-radius:10px;background:{bg};color:{fg};font-size:14px;font-weight:bold">{r["n"]}</td></tr></table></td>'
                        f'<td valign="top"><b style="font-size:15px;color:{INK}">{co.esc(r["headline"])}</b><br><span style="font-size:13px;color:{MUTED}">{co.esc(r["sentence"])} &middot; Due {co.esc(r["due"])}</span></td>'
                        f'<td align="right" valign="top" style="padding:0 0 0 12px">{st}</td></tr></table></td></tr></table>')
     return ''.join(out)

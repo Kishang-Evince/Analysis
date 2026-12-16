@@ -18,6 +18,7 @@ import sys
 
 MAIL_GLOB = '/home/user/tool_output/OUTLOOK_LIST_MESSAGES_*/OUTLOOK_LIST_MESSAGES_*.json'
 BODIES = '/home/user/work/bodies.json'
+MESSAGE_GLOB = '/home/user/tool_output/OUTLOOK_GET_MESSAGE_*/*.json'  # the saved Get email message results
 BRIEF_SUBJECT = re.compile(r'(daily|weekly) brief\b', re.I)
 AUTO_SENDER = re.compile(r'no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|notifications?@|newsletter|updates?(@|$)|[a-z]updates@')
 AUTO_SUBJECT = ('automatic reply', 'automatic response', 'autoreply', 'out of office', 'undeliverable', 'delivery status notification',
@@ -420,7 +421,18 @@ def asks_something(text):
 def promise_sentences(text):
     """The promise sentences in one message preview, one item per promise. Quoted older text, negated promises ("I can't cover") and
     conditional promises ("I will if the budget clears") are left out, as Step 6C says."""
-    return [s for s in sentences(own_text(text)) if PROMISE.search(s) and not NOT_A_PROMISE.search(s)]
+    return [p for s in sentences(own_text(text)) if PROMISE.search(s) and not NOT_A_PROMISE.search(s) for p in dated_parts(s)]
+
+
+TIME_FILLER = {'by', 'on', 'at', 'in', 'before', 'the', 'and', 'next', 'this', 'morning', 'afternoon', 'evening', 'noon', 'night'}
+
+
+def dated_parts(sentence):
+    """The parts of one promise sentence that each name a thing and a date of their own ("the invoice by Friday and the contract by Monday"),
+    the whole sentence when there are no two such parts."""
+    parts = re.split(r',?\s+and\s+', sentence)
+    whole = all(DATE_WORDS.search(p) and [w for w in re.findall(r'[a-z]+', DATE_WORDS.sub(' ', p).lower()) if w not in TIME_FILLER] for p in parts)
+    return parts if len(parts) > 1 and whole else [sentence]
 
 
 def owner_name(mail, me):
@@ -452,13 +464,24 @@ def open_promises(msgs):
                if not any(address(x.get('from')) == address(m.get('from')) for x in human[i + 1:]))
 
 
+def kept_elsewhere(msgs, inbound):
+    """True when the person who wrote the newest mail of this thread wrote again, not earlier, under the same subject in another
+    conversation and promised nothing there. Outlook can give a delivery a conversation of its own."""
+    last = max(msgs, key=when)
+    subject = norm_subject(last.get('subject'))
+    return bool(subject) and any(
+        m.get('conversationId') != last.get('conversationId') and address(m.get('from')) == address(last.get('from'))
+        and norm_subject(m.get('subject')) == subject and when(m) >= when(last) and not promise_sentences(m.get('bodyPreview'))
+        for other in inbound.values() for m in other)
+
+
 def older_promisers(msgs, newest):
     """The sender address of each older promise, in the order of older_promises."""
     return [address(m.get('from')) for m in sorted(msgs, key=when) if m is not newest and not is_automated(address(m.get('from')), m.get('subject'))
             for _ in promise_sentences(m.get('bodyPreview'))]
 
 
-def triage(mail, today=None, read_days=7, bodies=None):
+def triage(mail, today=None, read_days=7, bodies=None, fetched=None):
     me = owner(mail)
     mail = [m for m in mail if not own_brief(m, me)]
     inbound, sent = {}, {}
@@ -471,6 +494,7 @@ def triage(mail, today=None, read_days=7, bodies=None):
         sent_times = [when(s) for s in sent.get(cid, [])]
         rows.append({
             'cid': cid,
+            'id': newest.get('id'),
             'subject': str(newest.get('subject') or ''),
             'from': address(newest.get('from')),
             'newest': when(newest),
@@ -488,12 +512,13 @@ def triage(mail, today=None, read_days=7, bodies=None):
             'olderPromisers': older_promisers(msgs, newest),
             'promisers': [address(newest.get('from'))] * len(promise_sentences(newest.get('bodyPreview'))) + older_promisers(msgs, newest),
             'names': {a: n for a, n in all_names.items() if a in {address(m.get('from')) for m in msgs}},
-            'openPromises': open_promises(msgs),
+            'openPromises': 0 if kept_elsewhere(msgs, inbound) else open_promises(msgs),
             # a promise such as "Yes, I will." takes its due from your request in the same thread
             # a reply in a thread where you asked something: its promises are made to you
             'answersRequest': any(asks_something(x.get('bodyPreview')) and when(x) < when(newest) for x in sent.get(cid, [])),
             'requestDated': any(has_date(x.get('bodyPreview')) for x in sent.get(cid, []) if asks_something(x.get('bodyPreview'))),
             'previewCut': len(str(newest.get('bodyPreview') or '')) >= 250,
+            'preview': str(newest.get('bodyPreview') or ''),
             # the subject counts too, a request can sit only there ("Please approve PO 4471" with a body of details)
             'asks': asks_something(newest.get('bodyPreview')) or asks_something(norm_subject(newest.get('subject'))),
             'direct': not me or me in addresses(newest, 'toRecipients'),
@@ -525,6 +550,7 @@ def triage(mail, today=None, read_days=7, bodies=None):
         thread_names = display_names(msgs + inbound.get(cid, []))
         awaiting.append({
             'cid': cid,
+            'id': newest.get('id'),
             'subject': str(first.get('subject') or ''),
             'to': to,
             'cc': cc,
@@ -537,8 +563,8 @@ def triage(mail, today=None, read_days=7, bodies=None):
             'asks': asks_something(newest.get('bodyPreview')),
         })
     awaiting.sort(key=lambda r: (r['sent'], r['cid']), reverse=True)
-    result = {'conversations': rows, 'awaiting': awaiting, 'me_name': owner_name(mail, me)}
-    apply_bodies(result, bodies or {})
+    result = {'conversations': rows, 'awaiting': awaiting, 'me_name': owner_name(mail, me), 'names': all_names}
+    apply_bodies(result, bodies or {}, fetched or {})
     return result
 
 
@@ -549,13 +575,43 @@ def plain(text):
     return html.unescape(re.sub(r'<[^>]+>', ' ', text))
 
 
-def apply_bodies(result, bodies):
+def letters(text):
+    """How many letters and digits a text has, so line breaks and tags do not count."""
+    return len(re.sub(r'[\W_]+', '', str(text or '')))
+
+
+def load_fetched(pattern=None):
+    """{message id: body} from the saved Get email message results, whatever the nesting, so no full text has to be copied by hand."""
+    found = {}
+
+    def walk(x):
+        if isinstance(x, dict):
+            body = x.get('body')
+            body = body.get('content') if isinstance(body, dict) else body
+            if x.get('id') and isinstance(body, str) and body.strip():
+                found[x['id']] = body
+            x = list(x.values())
+        if isinstance(x, list):
+            for v in x:
+                walk(v)
+    for path in glob.glob(pattern or os.environ.get('TRIAGE_MESSAGE_GLOB', MESSAGE_GLOB)):
+        try:
+            with open(path, encoding='utf-8') as fh:
+                walk(json.load(fh))
+        except (OSError, ValueError):
+            continue
+    return found
+
+
+def apply_bodies(result, bodies, fetched=None):
     """Use the full text the model saved (bodies.json, keyed by I or W label or by cid) instead of the preview for asks and promises.
     readFull marks the rows that have their full text."""
     for prefix, key in (('I', 'conversations'), ('W', 'awaiting')):
         for i, r in enumerate(result[key], 1):
-            text = bodies.get(f'{prefix}{i}') or bodies.get(r['cid'])
-            r['readFull'] = bool(str(text or '').strip())
+            real = (fetched or {}).get(r.get('id'))
+            text = real or bodies.get(f'{prefix}{i}') or bodies.get(r['cid'])
+            # a pasted preview is not the full text: the full text of a cut preview is longer than the preview
+            r['readFull'] = bool(real) or bool(str(text or '').strip()) and not (r.get('previewCut') and letters(plain(text)) <= letters(r.get('preview')))
             if r['readFull']:
                 r['asks'] = asks_something(plain(text)) or ('from' in r and asks_something(norm_subject(r['subject'])))
                 r['dated'] = has_date(plain(text)) or has_date(norm_subject(r['subject']))
@@ -624,7 +680,7 @@ def main():
     try:
         today, read_days = option(args, '--today', None), int(option(args, '--read-days', 7))
         bodies = load_bodies(os.environ.get('TRIAGE_BODIES', BODIES))
-        lines = render(triage(load_mail(pattern), today=today, read_days=read_days, bodies=bodies), files)
+        lines = render(triage(load_mail(pattern), today=today, read_days=read_days, bodies=bodies, fetched=load_fetched()), files)
         for kind, n in unpaged(pattern):
             lines.insert(1, f'truncated {kind} {n}: this List messages result is full, fetch its next page with page_token and run the triage again')
         print('\n'.join(lines))

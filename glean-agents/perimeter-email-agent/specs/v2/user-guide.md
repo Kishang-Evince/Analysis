@@ -147,9 +147,9 @@ On the agent's run page click **Set schedule**, choose delivery **chat and email
 
 ## 7. VIPs, topics and your writing style
 
-**VIP list and topics.** A VIP is a person or a whole domain (for example `@bigclient.com`) whose mail counts as more urgent. A topic is a phrase (for example "Launch plan") that raises the priority of mail about it. Both lists are kept in a small Excel file in your own OneDrive and shown on the line at the top of the board. To change them, tell the agent in the chat, for example "add VIP: Carol Reyes" or "remove topic: Launch plan". The agent shows what it will save and asks you to confirm before writing.
+**VIP list and topics.** A VIP is a person or a whole domain (for example `@bigclient.com`) whose mail counts as more urgent. A topic is a phrase (for example "Launch plan") that raises the priority of mail about it. Both lists are saved in the agent's memory for you, only for you, and shown on the line at the top of the board. To change them, tell the agent in the chat, for example "add VIP: Carol Reyes" or "remove topic: Launch plan". The agent saves it right away and answers with the new counts. To see or edit the saved lines yourself, open Glean Settings, Memory and pick the agent.
 
-**Writing style.** When drafts are on, the agent drafts replies in your voice. The first time it needs a style it reads about 30 of your sent mails and writes a style table into the same Excel file. You can ask it to learn again ("learn my writing style") or to clear it. The agent does not invent VIPs and writes nothing to your file without your confirmation.
+**Writing style.** When drafts are on, the agent drafts replies in your voice. The first time it needs a style it reads about 30 of your sent mails and writes a style table into the agent's memory for you. You can ask it to learn again ("learn my writing style") or to clear it. The agent does not invent VIPs and saves nothing to your memory unless you ask or it is the first style build.
 
 ---
 

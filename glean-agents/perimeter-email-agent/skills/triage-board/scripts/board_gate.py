@@ -22,7 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import triage as t  # noqa: E402
 
-BOARD = '/home/user/work/board.json'
+BOARD = '/home/user/memory/board.json'
 CLASSIFIED = '/home/user/work/classified.json'
 SECTIONS = ('must', 'waitingYou', 'waiting', 'review')
 IGNORED = 'Brief: Ignored'
@@ -208,7 +208,7 @@ REQUEST_NOTE = ' (this reason names a request or an ask, so the row needs a card
 CODE_NOTE = ' (start the reason with a code: ACK, INFO, DUP, REPLIED or LATER, then a colon)'
 INBOUND_ASK_NOTE = ' (this mail asks you for something, it needs a card, or NOASK: <words> when nothing is really asked of you)'
 SENT_ASK_NOTE = ' (this sent mail asks for something and has no real reply yet (an out of office or delivery failure is not one), it needs a Waiting on others card, or NOASK: <words> when nothing is really asked)'
-CUT_NOTE = ' (the preview was cut off, read the full message with Get email message and save its text in bodies.json under this label, then run the gate again)'
+CUT_NOTE = ' (the preview was cut off, read the full message with Get email message and save its whole text in bodies.json under this label, the preview itself is refused, then run the gate again)'
 
 
 def norm(reason):
@@ -364,6 +364,34 @@ def promise_cids(result, board):
         if row.get('promises') and row['cid'] in counts['mine' if label.startswith('W') else 'others']:
             out.add(row['cid'])
     return out
+
+
+ADDRESS = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
+
+
+def name_of(addr, names):
+    """The display name for an address: its own, else that of a person whose full name is in the part before the @, else that part when it
+    reads as first and last name. '' when none fits."""
+    tidy = lambda n: re.sub(r'\s*\([^)]*\)', '', n).strip()
+    addr = addr.lower()
+    if names.get(addr):
+        return tidy(names[addr])
+    parts = [p for p in re.split(r'[._+-]+', addr.split('@')[0]) if p]
+    for n in names.values():
+        words = re.findall(r'[a-z]+', tidy(n).lower())
+        if len(words) > 1 and all(w in parts for w in words):
+            return tidy(n)
+    return ' '.join(p.capitalize() for p in parts) if len(parts) == 2 and all(p.isalpha() and len(p) > 1 for p in parts) else ''
+
+
+def fill_names(result, board):
+    """Write the person's name over an email address on the cards, so a card is never refused or left out for that."""
+    names = result.get('names') or {}
+    for key in SECTIONS:
+        for c in board.get(key) or []:
+            for field in ('person', 'recipients', 'responses') if isinstance(c, dict) else ():
+                if '@' in str(c.get(field) or ''):
+                    c[field] = ADDRESS.sub(lambda m: name_of(m.group(), names) or m.group(), str(c[field]))
 
 
 def address_name_gaps(board):
@@ -717,7 +745,7 @@ def check(skip=None, seen=None):
     if not glob.glob(pattern):
         print('ok no saved mail')
         return 0
-    result = t.triage(t.load_mail(pattern), bodies=t.load_bodies(os.environ.get('TRIAGE_BODIES', t.BODIES)))
+    result = t.triage(t.load_mail(pattern), bodies=t.load_bodies(os.environ.get('TRIAGE_BODIES', t.BODIES)), fetched=t.load_fetched())
     # rows an earlier last chance pass left out stay out, so a later check (the brief layout runs one) gives the same verdict
     kept = board.get('gateLeftOut') if isinstance(board.get('gateLeftOut'), dict) else {}
     skip = {**(kept.get('rows') or {} if kept.get('key') == run_key() else {}), **(skip or {})}
@@ -785,6 +813,7 @@ def check(skip=None, seen=None):
             print(f'{label}|{t.clean(subject)}')
         print('Give each one a card or a reason that starts with a code (ACK, INFO, DUP, REPLIED or LATER) in classified.json, then run the gate again.')
         return 1
+    fill_names(result, board)
     names = address_name_gaps(board)
     if names:
         print(f'names need work on {len(names)} cards')
@@ -892,7 +921,7 @@ def run_key():
 
 
 def tries_path():
-    return os.path.join(os.path.dirname(os.environ.get('BOARD_GATE_BOARD', BOARD)), 'gate_tries.json')
+    return os.path.join(os.path.dirname(os.environ.get('BOARD_GATE_CLASSIFIED', CLASSIFIED)), 'gate_tries.json')
 
 
 def main():

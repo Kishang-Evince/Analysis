@@ -1,5 +1,7 @@
 # Writing style setup guide
 
+> Retired on 16 Dec 2026: the VIP list, the topic list and the writing style now live in the agent's memory files `/home/user/memory/vip_topics.memory` and `/home/user/memory/writing_style.memory`, not in the Excel sheet. notes-keeper is deleted and the Excel tools are removed from every sub-agent. Sections 1 to 4 and the hash table below describe the retired sheet and stay as history. Current design, tasks and results: `specs/v2/memory-store-plan.md`. Current texts: `specs/v2/stage-9.md` (main), `specs/v2/style-profiler-subagent.md` and `specs/v2/draft-writer-subagent.md`.
+
 Goal: the Outlook Action Board agent learns how the user writes on its first run, with no question and no setting, and writes drafts in that style.
 
 Short version: one workbook in the user's OneDrive, four sub-agents for the style feature (a fifth, brief-builder, builds the emailed brief), one skill for the board layout. The first run builds the style by itself.

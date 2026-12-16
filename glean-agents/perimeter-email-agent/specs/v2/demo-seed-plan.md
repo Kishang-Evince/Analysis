@@ -3,7 +3,7 @@
 Goal: one clean demo run where every tile shows a small number the audience can check by eye, and every feature has one card to click.
 
 Run settings for the demo: MODE morning, DAYS 3, INCLUDE_CALENDAR yes, CREATE_DRAFTS yes, DELIVERY chat and email, all SHOW_ yes.
-Saved VIP and topics (Excel B1 and B2): VIP dana, alice. Topics: pricing sheet, Expense.
+Saved VIP and topics (memory file vip_topics.memory): VIP dana, alice. Topics: pricing sheet, Expense.
 
 ## Expected board
 

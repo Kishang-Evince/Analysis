@@ -24,10 +24,17 @@ import resolve as r  # noqa: E402
 class WorkingFilesLiveOutsideOutput(unittest.TestCase):
     def test_the_working_files_are_in_the_work_folder(self):
         self.assertEqual(f.RUN_STARTED, WORK + '/run_started')
-        self.assertEqual(r.BOARD, WORK + '/board.json')
+        self.assertEqual(r.BOARD, '/home/user/memory/board.json')
 
     def test_only_the_board_page_stays_in_the_output_folder(self):
         self.assertLessEqual(skill_paths('SKILL.md'), {'/home/user/output/action-board.html'})
+
+    def test_the_board_is_kept_where_later_chat_turns_can_read_it(self):
+        # /home/user/work is wiped between chat turns, /home/user/memory is not
+        with open(os.path.join(SKILL, 'SKILL.md'), encoding='utf-8') as fh:
+            text = fh.read()
+        self.assertIn('/home/user/memory/board.json', text)
+        self.assertNotIn('/home/user/work/board.json', text)
 
 
 if __name__ == '__main__':

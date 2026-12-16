@@ -247,7 +247,7 @@ class CommitmentGapTests(unittest.TestCase):
 
 
 class CutPreviewTests(unittest.TestCase):
-    NOTE = ' (the preview was cut off, read the full message with Get email message and save its text in bodies.json under this label, then run the gate again)'
+    NOTE = ' (the preview was cut off, read the full message with Get email message and save its whole text in bodies.json under this label, the preview itself is refused, then run the gate again)'
 
     def test_info_on_a_cut_off_preview_needs_its_full_text_saved(self):
         row = {'previewCut': True, 'auto': False}
@@ -473,6 +473,23 @@ class ExcludedTests(unittest.TestCase):
         self.assertEqual(board['must'], [{'cid': 'A'}])
 
 
+class FillNamesTests(unittest.TestCase):
+    def test_an_address_on_a_card_becomes_the_name(self):
+        a = inbound('A', '2026-11-04T10:00:00Z', sender='alice.morgan@x.com')
+        a['from']['emailAddress']['name'] = 'Alice Morgan (Manager)'
+        board = {'waiting': [{'subject': 'S', 'recipients': 'alice.morgan.test@y.com, bob.singh@y.com',
+                              'responses': 'Replied: none. Waiting: alice.morgan.test@y.com, bob.singh@y.com.'}]}
+        g.fill_names(result_of(a), board)
+        self.assertEqual(board['waiting'][0]['recipients'], 'Alice Morgan, Bob Singh')
+        self.assertEqual(board['waiting'][0]['responses'], 'Replied: none. Waiting: Alice Morgan, Bob Singh.')
+        self.assertEqual(g.address_name_gaps(board), [])
+
+    def test_an_address_that_holds_no_name_is_still_refused(self):
+        board = {'must': [{'subject': 'S', 'person': 'info@x.com'}]}
+        g.fill_names(two_rows(), board)
+        self.assertEqual(len(g.address_name_gaps(board)), 1)
+
+
 if __name__ == '__main__':
     unittest.main()
 
@@ -499,6 +516,12 @@ class FullTextGateTests(unittest.TestCase):
         row = self.rows({'I1': Q1_BODY})[0]
         self.assertTrue(row['readFull'] and row['asks'])
         self.assertEqual(g.code_problem(dict(row, sentAfter=False), 'INFO: leadership update only'), g.INBOUND_ASK_NOTE)
+
+    def test_the_preview_saved_as_the_full_text_does_not_count(self):
+        for copy in (Q1_BODY[:255], '<p>' + Q1_BODY[:255].replace('\n', '<br>') + '</p>', Q1_BODY[:120]):
+            row = self.rows({'I1': copy})[0]
+            self.assertFalse(row['readFull'])
+            self.assertIn('bodies.json', g.code_problem(row, 'INFO: read in full, leadership update only'))
 
     def test_the_cid_also_works_as_the_key(self):
         row = self.rows({'Q1': Q1_BODY})[0]

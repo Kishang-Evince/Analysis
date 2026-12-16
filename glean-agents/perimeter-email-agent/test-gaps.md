@@ -1165,3 +1165,14 @@ Review fixes (2026-10-27, whole-change review by a fresh reviewer): style-profil
 First live finding (2026-10-27, new user with no workbook): a typed "learn my writing style" answered NO WORKBOOK. Fixed: BUILD creates the workbook like AUTO, SHOW, EDIT and CLEAR answer NO PROFILE with no file. style-profiler text 888ec658 (18,251 characters). To check in the account with no workbook: say `learn my writing style`, expect about 6 minutes, "Saved: ..." and "Created workbook."
 
 Live test of the typed build with the workbook missing (2026-10-27, Preview, style-profiler 888ec658): `learn my writing style` asked no consent question, listed the drive, treated the workbook as missing, read the sent mail and saved. About 10 minutes later `show my writing style` returned a new profile (baseline "usually no greeting or sign-off", authority and peer cells "too few mails (0)"), and `show my VIP and topic lists` answered "no saved VIP entries and no saved topic entries", so a new workbook was created and the old VIP and topic lists were not in it. One file only, no AMBIGUOUS answer. The Create Excel sheet call with 60 rows of 5 cells therefore worked (D1:E60 reads back). Not checked: the exact final answer line ("Saved: ..." and "Created workbook."), because the main reply was cut when the Stop button was clicked while the sub-agent kept running. The old workbook (if it still exists under another name) was not touched.
+
+## Agent Memory replaces the Excel sheet (2026-12-16)
+
+Built in the V2 draft (not published). Plan and results: `specs/v2/memory-store-plan.md`. Earlier entries above that mention the workbook, notes-keeper, Get range or Create Excel sheet describe the retired design.
+
+| Step | Result | Date |
+|---|---|---|
+| Probe in a throwaway agent (Preview) | PASS: main wrote a memory file and a sub-agent read it, the sub-agent wrote one and main read it, a fresh chat listed both. Not tested: a scheduled run, a published agent, a second user | 2026-12-16 |
+| Copy of the owner's data | PASS: "Migrated: 2 VIP, 2 topics." and "Migrated: 33 style rows." Both files visible in Glean Settings, Memory. The 33 rows come from the same read of D1:E60, no independent compare | 2026-12-16 |
+| Main text, style-profiler, draft-writer rewritten, notes-keeper and the Excel tools removed | Saved and re-read after a reload. brief-ui 231 tests passing | 2026-12-16 |
+| Board run, add and remove a VIP in chat, style SHOW, a draft | Not run yet (see the plan, Task 8) | |

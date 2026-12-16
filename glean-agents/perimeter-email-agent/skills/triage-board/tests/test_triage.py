@@ -537,7 +537,7 @@ class FullTextTests(unittest.TestCase):
     def test_bodies_replace_the_preview_and_mark_the_row_read(self):
         m = inbound('Q', '2026-11-04T09:00:00Z', subject='Q1 hiring plan')
         m['bodyPreview'] = 'Hi Kishan, a long update about the lease. ' * 7
-        res = t.triage([m], bodies={'I1': '<p>Hi Kishan,</p><p>One thing I do need from you: the hiring plan.</p>'})
+        res = t.triage([m], bodies={'I1': '<p>' + m['bodyPreview'] + '</p><p>One thing I do need from you: the hiring plan.</p>'})
         row = res['conversations'][0]
         self.assertTrue(row['readFull'] and row['asks'] and row['previewCut'])
         self.assertIn('|full|ask|', t.render(res, 1)[1])
@@ -618,6 +618,72 @@ class MeetingTests(unittest.TestCase):
         self.assertEqual([e['title'] for e in t.clashes(title['Client call'], events)], ['Internal sync'])
         self.assertEqual([e['title'] for e in t.back_to_back(title['Project Falcon kickoff'], events)], ['Client call', 'Internal sync'])
         self.assertEqual(t.clashes(title['Offsite day'], events), [])
+
+
+BANNER = '<p>CAUTION: This email originated from outside the organization. Do not click links or open attachments unless you recognize the sender and know the content is safe.</p>'
+
+
+class FetchedTextTests(unittest.TestCase):
+    """The script reads the saved Get email message results itself, so a shortened copy in bodies.json cannot hide a request."""
+    LONG = 'Hi Kishan, notes from the operations review so we have them in one place. ' * 5
+
+    def long_mail(self):
+        m = inbound('Q', '2026-11-04T09:00:00Z', subject='Notes from the operations review')
+        m['bodyPreview'] = self.LONG[:255]
+        return m
+
+    def test_the_fetched_text_wins_over_a_shortened_copy(self):
+        m = self.long_mail()
+        full = f'<p>{self.LONG}</p><p>Please send me the headcount numbers by end of day today.</p>{BANNER}'
+        row = t.triage([m], bodies={'I1': self.LONG}, fetched={m['id']: full})['conversations'][0]
+        self.assertTrue(row['readFull'] and row['asks'] and row['dated'])
+
+    def test_the_outside_sender_banner_is_no_ask(self):
+        m = self.long_mail()
+        row = t.triage([m], fetched={m['id']: f'<p>{self.LONG}</p>{BANNER}'})['conversations'][0]
+        self.assertTrue(row['readFull'])
+        self.assertFalse(row['asks'])
+
+    def test_load_fetched_finds_the_body_at_any_depth(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, data in (('a', {'data': {'message': {'id': 'M1', 'body': {'contentType': 'html', 'content': '<p>One</p>'}}}}),
+                               ('b', [{'id': 'M2', 'body': 'Two'}]), ('c', {'id': 'M3', 'body': {'content': ''}})):
+                with open(os.path.join(d, name + '.json'), 'w') as f:
+                    json.dump(data, f)
+            with open(os.path.join(d, 'bad.json'), 'w') as f:
+                f.write('{')
+            self.assertEqual(t.load_fetched(os.path.join(d, '*.json')), {'M1': '<p>One</p>', 'M2': 'Two'})
+
+
+class TwoPromisesTests(unittest.TestCase):
+    def test_two_dated_things_in_one_sentence_are_two_promises(self):
+        self.assertEqual(t.promise_sentences('I will send the invoice by Friday and the signed contract by Monday.'),
+                         ['I will send the invoice by Friday', 'the signed contract by Monday.'])
+
+    def test_one_promise_with_an_and_stays_one(self):
+        for text in ('I will send the invoice and the contract by Friday.', 'I will be there on Monday and Tuesday morning.',
+                     'I will check with Bob and Carol and reply by Friday.'):
+            self.assertEqual(len(t.promise_sentences(text)), 1, text)
+
+
+class KeptElsewhereTests(unittest.TestCase):
+    """Outlook can put a delivery in a conversation of its own, the same subject from the same person still shows the promise was kept."""
+
+    def pair(self, sender='carol@x.com', subject='Re: Deck for the board call', preview='Here is the deck as promised.', at='2026-11-04T09:00:00Z'):
+        a = inbound('A', '2026-11-04T09:00:00Z', subject='Deck for the board call', sender='carol@x.com')
+        a['bodyPreview'] = "I'll send you the deck before the board call on Wednesday."
+        b = inbound('B', at, subject=subject, sender=sender)
+        b['bodyPreview'] = preview
+        return {r['cid']: r for r in t.triage([a, b])['conversations']}['A']['openPromises']
+
+    def test_a_delivery_in_another_conversation_closes_it(self):
+        self.assertEqual(self.pair(), 0)
+
+    def test_another_person_subject_promise_or_an_older_mail_does_not(self):
+        self.assertEqual(self.pair(sender='bob@x.com'), 1)
+        self.assertEqual(self.pair(subject='Lunch'), 1)
+        self.assertEqual(self.pair(preview="I'll send the deck on Tuesday."), 1)
+        self.assertEqual(self.pair(at='2026-11-03T09:00:00Z'), 1)
 
 
 if __name__ == '__main__':
