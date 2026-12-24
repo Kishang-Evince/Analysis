@@ -109,7 +109,7 @@ flowchart TD
 ## What the sources say
 
 - Ideals has a public API. It is an Enterprise add-on, enabled by the account manager. ([Ideals Help Center: API](https://helpcenter.idealsvdr.com/en/articles/11631912-api))
-- The API supports uploading and downloading files to and from external platforms such as SharePoint. The same page lists project-level endpoints, but the endpoint reference is not public. Get it from the account manager or support@idealsvdr.com.
+- The API supports uploading and downloading files to and from external platforms such as SharePoint. The endpoint reference is public at gateway.idealsvdr.com/api-docs (Scalar viewer, OpenAPI at /swagger/v1/swagger.json). It has 57 endpoints. File list, download, and version fields are in [ideal/api-spec.md](ideal/api-spec.md). The spec has no modified time or content hash, so change detection uses `versionNumber` and `size`.
 - Auth is an API key created in the corporate account (API, then Keys). The key is shown once. It is tied to one user and can expire after 3 months, 6 months, 1 year, or at account closure.
 - Keys stay active after the user who created them is deleted, as long as that user still has project access. Remove keys when people leave.
 - The product page's AI features (redaction, translation, search) are Ideals features. They do not replace Glean.
@@ -232,39 +232,145 @@ sequenceDiagram
     S-->>L: Connector indexes library
 ```
 
+## Fallback flow: browser ZIP download (no API)
+
+Used while the API add-on is not enabled. It is a second source adapter (`ideals-browser-zip`) behind the same contract. `list_files` and `fetch` read from the unzipped local folder. Processing and sink layers do not change.
+
+```mermaid
+flowchart TD
+    S[Scheduled run on an always-on machine] --> B[Open Chromium with saved profile]
+    B --> U[Go to the room link from config]
+    U --> L{Signed in?}
+    L -->|no, session expired| AL[Alert owner to sign in with 2FA, stop]
+    L -->|yes| D[Click Download, save whole-room ZIP]
+    D --> Z[Unzip into a local staging folder]
+    Z --> H[Hash every file, compare to manifest]
+    H --> N{Result per file}
+    N -->|new or changed| UP[Upload to SharePoint library]
+    N -->|unchanged| SK[Skip]
+    N -->|gone from ZIP| FL[Flag for review, do not delete]
+    UP --> M[Update manifest and run log]
+    FL --> M
+    SK --> M
+```
+
+Decisions:
+
+- **Login:** the plan assumes 2FA is turned off for a dedicated Ideals user (decision by Perimeter and the account owner). Scheduled runs sign in with that user's email and password, supplied by Perimeter to the script at runtime from a secret store or environment variable, and keep the session in a browser profile outside the repo. Credentials never go in the repo, config, or chat. If sign-in fails, shows a CAPTCHA, or the session expires, the run stops and alerts the owner. No workaround for bot detection. Without that decision, the safe variant is an attended sign-in with 2FA once, then session reuse. Session lifetime is not verified.
+- **ZIP:** the room's Download button gives the whole project as one ZIP (confirmed by the user, not yet run by the script). Each run downloads everything.
+- **Unzip:** locally. OneDrive and SharePoint have no API to extract a ZIP server-side.
+- **Upload:** only new and changed files. Two routes. Microsoft Graph upload (needs an app registration and admin consent, large files need an upload session), or a staging folder watched by the OneDrive sync client (no Graph code, but the sync client runs on Windows and macOS only and has no official Linux client, so the machine must be Windows or macOS). Target a SharePoint library, not a personal OneDrive.
+- **Idempotency is required.** Every run downloads the full room, so without hash comparison every run re-uploads everything. A second run on an unchanged room must change nothing.
+
+**PROBLEM: bot detection or a CAPTCHA at sign-in.** Ideals' site already returns an empty 202 to non-browser clients. If sign-in shows a CAPTCHA or a bot check, the scheduled run stops and cannot continue. The plan does not work around it. Not verified: whether the real sign-in shows one. Test on the first run. If it does, the fallback is the attended sign-in.
+
+Other risks: seller terms must allow bulk download. Ideals can suspend unusual or excessive automated use, and the room app tags requests with the signed-in user. ZIP size is unknown. Ideals may build the ZIP and deliver it later instead of an immediate download. Not seen yet.
+
+### Feasibility (2FA off)
+
+- **Scheduled run opens Chromium:** feasible. Needs an always-on machine with cron or Task Scheduler.
+- **Go to the room link:** feasible.
+- **Sign in with email and password:** feasible once 2FA is off. Open points:
+  - Not verified whether the account may turn 2FA off. A room or corporate policy may force it on.
+  - Turning 2FA off weakens the account. It is Perimeter's decision.
+  - **Problem:** a CAPTCHA or bot detection at sign-in stops the run. No workaround is planned.
+- **Download the whole-room ZIP:** feasible. Confirmed by the user, not yet run by the script.
+- **Unzip:** locally. OneDrive and SharePoint cannot unzip server-side.
+- **Upload to the SharePoint library:** feasible through Microsoft Graph, or through a folder watched by the OneDrive sync client (Windows and macOS only).
+- **Idempotency:** required. Hash compare, upload new and changed, skip unchanged, flag removed.
+
+### Prerequisites
+
+- Bulk automated download approved by Micah (Perimeter). Confirm the approval also covers the seller's terms.
+- A dedicated Ideals user for the script, so activity is traceable.
+- 2FA turned off for that user, agreed by the account owner.
+- Download rights for that user on the room.
+- An always-on machine with Chromium and Node. Windows or macOS if the OneDrive sync client route is used.
+- A secret store or environment variable that gives the password to the script at runtime.
+- A SharePoint site and library for Glean, with write access for the upload.
+- Either a Microsoft app registration with admin consent, or the OneDrive sync client on the machine (Windows or macOS only).
+- Disk space for the ZIP and the unzipped copy.
+- An alert channel for failed sign-ins, CAPTCHAs, and failed downloads.
+
+Unknowns to check on the first run: ZIP size, whether the ZIP is immediate or delivered later, and how Ideals treats a daily whole-room download.
+
 ## Steps
 
-1. Confirm with George and the account manager: API add-on enabled on Perimeter's account, endpoint reference, and key owner.
-2. Confirm seller terms allow automated download, with legal.
-3. Define the adapter contract and the common file record in code. Write the Ideals adapter against it.
-4. Build the processing unit (manifest, hash check, run log, alerts) with no source-specific code.
-5. Create the SharePoint site and one library per deal. Set permissions for Glean. Build the SharePoint sink.
-6. Test on one room. A second run should change nothing.
-7. Store the key in the vault. Create the Glean agent with a daily schedule that loops over the config.
-8. Run the first full copy on the test room. Confirm files open and Glean returns them in search.
-9. Roll out to remaining rooms as access arrives. Add adapters for other data room types only when a real room needs one.
+1. Confirm with George
+
+**1. Access and approvals**
+- Bulk automated download is approved by Micah. Confirm it covers the seller's terms.
+- Create a dedicated Ideals user for the script. 2FA off, agreed by the account owner. Download rights on the room.
+- Ask the Ideals account manager to enable the API add-on and confirm the desktop app licence. This is the long-term route.
+
+**2. Build the core (source-neutral)**
+- Define the adapter contract and the common file record.
+- Build the processing unit: manifest, hash compare, run log, alerts.
+- Create the SharePoint site and one library per deal. Set permissions for Glean.
+- Build the SharePoint sink: Microsoft Graph, or a folder watched by the OneDrive sync client (Windows and macOS only).
+
+**3. Build the fallback adapter (browser ZIP, works now)**
+- Finish the Playwright script (written, selectors not tuned yet): sign in, click Download, save the ZIP with size and sha256.
+- Feed it the password at runtime from a secret store or environment variable.
+- Unzip locally into a staging folder.
+- Wrap it as the `ideals-browser-zip` adapter.
+
+**4. First attended run**
+- Check for a CAPTCHA or bot check at sign-in. If one appears, stop and use the attended sign-in with 2FA instead.
+- Check whether the ZIP downloads at once or arrives later.
+- Record the ZIP size and how long the session lasts.
+
+**5. Verify**
+- Test on one room. A second run on an unchanged room must change nothing.
+- Run the first full copy. Confirm files open in SharePoint and Glean returns them in search.
+
+**6. Schedule and roll out**
+- Put the password in the secret store.
+- Create the Glean agent with a schedule that loops over the room config.
+- Set the alert channel for failed sign-ins, CAPTCHAs, and failed downloads.
+- Add remaining rooms as access arrives. Add adapters for other room types only when a real room needs one.
+
+**7. Later: switch to the API**
+- When the add-on is enabled and a corporate owner creates a key, write the Ideals API adapter.
+- Swap it in for the browser adapter. Processing and SharePoint output stay the same.
 
 ```mermaid
 gantt
     title Rollout (durations are placeholders, to agree)
     dateFormat YYYY-MM-DD
-    section Access
-    Confirm API add-on and endpoints :a1, 2026-12-21, 5d
-    Confirm seller terms with legal   :a2, 2026-12-21, 10d
-    section Build
-    Adapter contract and Ideals adapter :b1, after a1, 5d
-    Processing unit                     :b2, after b1, 4d
-    SharePoint sink and library         :b3, after b2, 3d
-    section Verify
-    First full copy and Glean search    :c1, after b3, 2d
-    Alerts, run log, config loop        :c2, after c1, 2d
-    section Rollout
-    Remaining rooms and new adapters    :d1, after c2, 10d
+    section 1 Access
+    Dedicated user, 2FA off, download rights :a1, 2026-12-28, 3d
+    Confirm approval covers seller terms     :a2, 2026-12-28, 3d
+    Request API add-on (runs in background)  :a3, 2026-12-28, 20d
+    section 2 Core
+    Adapter contract and processing unit     :b1, 2026-12-28, 5d
+    SharePoint site, library, sink           :b2, after b1, 4d
+    section 3 Fallback adapter
+    Finish Playwright script, unzip          :c1, after a1, 4d
+    section 4 First attended run
+    CAPTCHA, ZIP size, session checks        :d1, after c1, 2d
+    section 5 Verify
+    Idempotency test, full copy, Glean search :e1, after b2 d1, 3d
+    section 6 Rollout
+    Secret store, schedule, alerts           :f1, after e1, 3d
+    Remaining rooms and new adapters         :f2, after f1, 10d
+    section 7 Later
+    API adapter swap-in (needs add-on)       :g1, after a3, 5d
 ```
+
+## Before production (after the MVP works)
+
+Not part of the MVP. Do these before the daily schedule goes live.
+
+| # | Item | Why | Planned work |
+|---|---|---|---|
+| 1 | Mid-run session expiry | The sign-in check runs only at the start. If the session dies during a download, the script is not covered. | Re-check the session just before the download in M3, and sign in again if it expired. |
+| 2 | Wrong password or 2FA turned on | The script fails with a timeout and a screenshot, and nobody is told. | Alert the owner on a failed sign-in. Belongs to the schedule milestone. |
+| 3 | Session lifetime unknown | We cannot tell how often a full sign-in is needed. | Write one log line per run saying whether the session was reused or a new sign-in was needed. A few days of logs show the lifetime. |
 
 ## Open questions
 
-- Decided: the target room is on Perimeter's Ideals corporate account, so the Ideals API adapter applies. Still open: is the API add-on enabled on that account.
+- BLOCKED: no API access. The Ideals API is an Enterprise add-on. The add-on is not enabled on Perimeter's account (confirmed by user, 2026-12-18). Next: request the API add-on from the Ideals account manager (the API page has a "Request API add-on" option). Until then, the Ideals API adapter cannot run.
 - Who owns the API key, and when does it expire? Key owner leaving breaks the sync.
 - Does a Glean agent run have network access to Ideals and Graph, and can it read the secret store? Not verified. Test in step 7.
 - Which other data room types will we meet, and does each allow API access? Unknown until the next room is named.

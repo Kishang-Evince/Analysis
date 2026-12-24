@@ -1,0 +1,6 @@
+SOURCE: https://gateway.idealsvdr.com/api-docs
+
+Ideals API documentation 
+
+© 2008–2026 Ideals 
+Contact us Blog 
