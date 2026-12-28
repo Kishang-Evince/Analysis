@@ -4,3 +4,4 @@ downloads/
 state/
 staging/
 sync-folder/
+!.env.example

@@ -97,10 +97,29 @@ async function downloadAll(page) {
   }
   await page.getByRole('button', { name: /more menu/i }).click();
   await page.getByText(/Download as/i).hover();
-  const [download] = await Promise.all([
-    page.waitForEvent('download', { timeout: DOWNLOAD_TIMEOUT }),
-    page.getByText('Original', { exact: true }).click(),
-  ]);
+  // Start listening before the click, so a fast download is not missed.
+  const downloadReady = page.waitForEvent('download', { timeout: DOWNLOAD_TIMEOUT });
+  await page.getByText('Original', { exact: true }).click();
+  // Windows only, and not every time: the site sometimes asks about paths over 260 characters first.
+  // Wait for whichever comes first. If the dialog shows, keep the original names (never truncate) and confirm.
+  // If no dialog shows, the download starts by itself.
+  // Poll until the download starts or the dialog shows. With select-all the dialog can take longer than a few seconds.
+  let downloaded = false;
+  downloadReady.then(() => { downloaded = true; }, () => {});
+  const deadline = Date.now() + DOWNLOAD_TIMEOUT;
+  const longPaths = page.getByText('Long paths', { exact: true });
+  let handled = false;
+  while (!downloaded && Date.now() < deadline) {
+    if (!handled && (await longPaths.isVisible().catch(() => false))) {
+      console.log('Long paths dialog: choosing Keep original names');
+      await page.getByText('Keep original names', { exact: true }).click();
+      await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+      handled = true;
+    }
+    await page.waitForTimeout(1_000);
+  }
+  if (!handled) console.log('No Long paths dialog: download started directly');
+  const download = await downloadReady;
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const target = join(outDir, `${stamp}-${download.suggestedFilename()}`);
   await download.saveAs(target);

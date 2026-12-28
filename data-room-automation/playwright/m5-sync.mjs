@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { destProblem } from './path-rules.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 if (existsSync(join(here, '.env'))) process.loadEnvFile(join(here, '.env'));
@@ -29,6 +30,11 @@ let destArg = args.dest ?? process.env.IDEALS_SYNC_DIR;
 if (!destArg) {
   destArg = join(here, 'sync-folder');
   console.warn(`WARNING: no --dest and no IDEALS_SYNC_DIR. Using ${destArg}. On the server this is NOT the OneDrive folder.`);
+}
+const badDest = destProblem(destArg);
+if (badDest) {
+  console.error(`Destination not allowed: ${badDest}`);
+  process.exit(2);
 }
 const dest = resolve(destArg);
 if (existsSync(dest) && !statSync(dest).isDirectory()) {

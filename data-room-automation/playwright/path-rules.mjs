@@ -24,3 +24,13 @@ export function pathProblem(path) {
   }
   return null;
 }
+
+// A destination folder copied from an Ubuntu .env, such as /home/user/sync, is not a Windows path.
+// Node would read it as C:\home\user\sync and write the client files there without a warning.
+// Returns a short reason when the folder setting cannot be right on this system, or null when it is fine.
+export function destProblem(dest) {
+  if (process.platform === 'win32' && /^[\\/](?![\\/])/.test(dest)) {
+    return `"${dest}" is not a Windows path. Set IDEALS_SYNC_DIR in .env to the OneDrive folder, for example C:\\Users\\<user>\\OneDrive - <tenant>\\<library>`;
+  }
+  return null;
+}

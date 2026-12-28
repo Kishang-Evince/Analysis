@@ -8,7 +8,9 @@
 #   .\setup.ps1 -InstallNode            try to install Node.js with winget when it is missing
 #   .\setup.ps1 -SkipTask               set everything up but do not register the daily task
 #
-# It does not install or sign in the OneDrive sync app, and it does not start a download.
+# On a fresh server use install.cmd instead. It starts this script with the right switches and no signing problems.
+# This script installs the Visual C++ Redistributable when it is missing. It does not install or sign in the
+# OneDrive sync app, and it does not start a download.
 param(
     [string]$Root = 'C:\ideals-sync',
     [string]$RunTime = '02:00',
@@ -31,7 +33,37 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 Ok "Running as $env:USERDOMAIN\$env:USERNAME"
 
-# 2. Node.js 22 or newer. The scripts read .env with a built-in Node feature that older versions lack.
+# 2. Visual C++ Redistributable (x64). Chromium will not start without msvcp140_1.dll, and a fresh server often lacks it.
+Step 'Checking the Visual C++ Redistributable'
+$vcDll = Join-Path $env:windir 'System32\msvcp140_1.dll'
+if (Test-Path $vcDll) {
+    Ok 'Already installed'
+} else {
+    Warn 'Installing the Visual C++ Redistributable (x64)'
+    if (Get-Command winget -ErrorAction SilentlyContinue) {
+        winget install --id Microsoft.VCRedist.2015+.x64 -e --accept-package-agreements --accept-source-agreements
+    }
+    if (-not (Test-Path $vcDll)) {
+        $installer = Join-Path $env:TEMP 'vc_redist.x64.exe'
+        Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile $installer -UseBasicParsing
+        # Run only an installer that Microsoft signed.
+        $signature = Get-AuthenticodeSignature $installer
+        if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') {
+            Remove-Item $installer -Force
+            throw 'The downloaded Visual C++ installer is not signed by Microsoft. Install it by hand from https://aka.ms/vs/17/release/vc_redist.x64.exe'
+        }
+        $proc = Start-Process -FilePath $installer -ArgumentList '/install', '/quiet', '/norestart' -Wait -PassThru
+        Remove-Item $installer -Force
+        # 3010 means installed and a restart is pending. 1638 means a newer version is already there.
+        if ($proc.ExitCode -notin @(0, 1638, 3010)) { throw "The Visual C++ installer failed with exit code $($proc.ExitCode)." }
+    }
+    if (-not (Test-Path $vcDll)) {
+        throw 'msvcp140_1.dll is still missing. Install the Visual C++ Redistributable (x64) by hand, then run this again.'
+    }
+    Ok 'Installed'
+}
+
+# 3. Node.js 22 or newer. The scripts read .env with a built-in Node feature that older versions lack.
 Step 'Checking Node.js'
 function NodeMajor {
     $cmd = Get-Command node -ErrorAction SilentlyContinue
@@ -42,13 +74,16 @@ if ((NodeMajor) -lt 22) {
     if ($InstallNode -and (Get-Command winget -ErrorAction SilentlyContinue)) {
         Warn 'Installing Node.js LTS with winget'
         winget install --id OpenJS.NodeJS.LTS -e --accept-package-agreements --accept-source-agreements
-        throw 'Node.js was installed. Close this window, open a new elevated one, and run setup.ps1 again so the new PATH is used.'
+        # Reload PATH from the machine and user settings, so node is found in this same window.
+        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
     }
-    throw 'Node.js 22 or newer is required. Install the LTS version from nodejs.org, open a new elevated window, and run setup.ps1 again. Or run with -InstallNode to try winget.'
+    if ((NodeMajor) -lt 22) {
+        throw 'Node.js 22 or newer is required. Install the LTS version from nodejs.org, open a new elevated window, and run this again. Or run with -InstallNode to try winget.'
+    }
 }
 Ok ("Node.js " + (& node --version))
 
-# 3. Folders.
+# 4. Folders.
 Step "Creating folders under $Root"
 $app = Join-Path $Root 'app'
 $browsers = Join-Path $Root 'browsers'
@@ -56,7 +91,7 @@ $logs = Join-Path $Root 'logs'
 foreach ($dir in @($app, $browsers, $logs)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
 Ok "$app, $browsers, $logs"
 
-# 4. Copy the scripts. Never copy secrets, client files, or state, and never overwrite .env.
+# 5. Copy the scripts. Never copy secrets, client files, or state, and never overwrite .env.
 Step 'Copying the scripts'
 $source = Split-Path -Parent $PSScriptRoot
 if ((Resolve-Path $source).Path -ne (Resolve-Path $app).Path) {
@@ -69,7 +104,7 @@ if ((Resolve-Path $source).Path -ne (Resolve-Path $app).Path) {
     Ok 'Already running from the install folder'
 }
 
-# 5. Dependencies. npm.cmd is used on purpose, because npm.ps1 is blocked by a strict execution policy.
+# 6. Dependencies. npm.cmd is used on purpose, because npm.ps1 is blocked by a strict execution policy.
 Step 'Installing dependencies'
 Push-Location $app
 try {
@@ -78,7 +113,7 @@ try {
 } finally { Pop-Location }
 Ok 'Dependencies installed'
 
-# 6. Chromium in a shared folder, so the scheduled task finds it.
+# 7. Chromium in a shared folder, so the scheduled task finds it.
 Step 'Installing the browser (Chromium)'
 $env:PLAYWRIGHT_BROWSERS_PATH = $browsers
 [Environment]::SetEnvironmentVariable('PLAYWRIGHT_BROWSERS_PATH', $browsers, 'User')
@@ -89,7 +124,7 @@ try {
 } finally { Pop-Location }
 Ok "Chromium in $browsers"
 
-# 7. Long paths. Data room paths can pass the 260 character Windows limit.
+# 8. Long paths. Data room paths can pass the 260 character Windows limit.
 Step 'Turning on long path support'
 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'LongPathsEnabled' -Type DWord -Value 1
 $probe = Join-Path $Root ('longpath-check\' + ((1..8 | ForEach-Object { 'a' * 40 }) -join '\'))
@@ -104,7 +139,7 @@ if ($LASTEXITCODE -eq 0) {
 $cleanup = "require('fs').rmSync(process.argv[1],{recursive:true,force:true})"
 & node -e $cleanup (Join-Path $Root 'longpath-check')
 
-# 8. The Ideals password, stored encrypted for this Windows user only. It is never shown or written in clear text.
+# 9. The Ideals password, stored encrypted for this Windows user only. It is never shown or written in clear text.
 Step 'Storing the Ideals password'
 $secretFile = Join-Path $env:LOCALAPPDATA 'ideals-secret.txt'
 $store = $true
@@ -119,7 +154,7 @@ if ($store) {
     Ok 'Kept the saved password'
 }
 
-# 9. .env with the settings that are not secret. Written without a byte order mark, which Node cannot read.
+# 10. .env with the settings that are not secret. Written without a byte order mark, which Node cannot read.
 Step 'Writing .env'
 $envFile = Join-Path $app '.env'
 if (Test-Path $envFile) {
@@ -135,7 +170,7 @@ if (Test-Path $envFile) {
     Ok "Written to $envFile"
 }
 
-# 10. The daily task. Runs as this user while they are logged on, because OneDrive needs that session too.
+# 11. The daily task. Runs as this user while they are logged on, because OneDrive needs that session too.
 if ($SkipTask) {
     Warn 'Skipped the daily task'
 } else {

@@ -16,6 +16,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { destProblem } from './path-rules.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 if (existsSync(join(here, '.env'))) process.loadEnvFile(join(here, '.env'));
@@ -180,7 +181,14 @@ function writeLog(dest) {
 }
 
 await steps();
-const dest = resolve(run.sync?.dest ?? args.dest ?? (process.env.IDEALS_SYNC_DIR || join(here, 'sync-folder')));
+const destSetting = run.sync?.dest ?? args.dest ?? (process.env.IDEALS_SYNC_DIR || join(here, 'sync-folder'));
+const badDest = destProblem(destSetting);
+if (badDest) {
+  // Do not write the run log into a folder that cannot be right.
+  console.error(`Run log not written. Destination not allowed: ${badDest}`);
+  process.exit(2);
+}
+const dest = resolve(destSetting);
 try {
   console.log('Run log written:', writeLog(dest));
 } catch (err) {

@@ -44,6 +44,14 @@ Keep the library writable by the sync account only. If anyone else edits a file 
 node --version
 ```
 
+4. Install the Microsoft Visual C++ Redistributable (x64). Chromium will not start without it. A fresh Windows machine often lacks it, and Playwright then warns that `msvcp140_1.dll` is missing:
+
+```powershell
+winget install --id Microsoft.VCRedist.2015+.x64 -e
+```
+
+If `winget` is not available, download and run `vc_redist.x64.exe` from https://aka.ms/vs/17/release/vc_redist.x64.exe. Then open a new PowerShell window.
+
 ## Step 2: Copy the scripts
 
 Copy the `playwright` folder from this repository to the server, for example to `C:\temp\playwright`. Do not copy `node_modules`, `downloads`, `state`, `staging`, `sync-folder`, or any `.env` file. The last ones hold client documents or secrets.
@@ -55,8 +63,10 @@ Copy the `playwright` folder from this repository to the server, for example to 
 
 ```powershell
 cd C:\temp\playwright\windows
-.\setup.ps1
+.\install.cmd
 ```
+
+`install.cmd` is the one command for a fresh server. It starts `install.ps1` with the execution policy relaxed for that run, so the "not digitally signed" error cannot happen. `install.ps1` then removes the "downloaded from the internet" mark from the copied files and runs `setup.ps1`. Last, it starts Chromium once to prove the browser works. You only need Step 2 (copy the scripts) first. Step 1 happens by itself: the Visual C++ Redistributable and Node.js install automatically, so do Step 1 by hand only if `install.cmd` reports that it failed.
 
 It asks for three things:
 - The Ideals password. The prompt hides what you type. It is stored encrypted for this Windows user on this machine only.
@@ -71,7 +81,27 @@ It then does all of this:
 - Writes `C:\ideals-sync\app\.env` without any password in it.
 - Registers the Task Scheduler task `Ideals data room sync`, daily at 02:00, **disabled**.
 
-To use another time, add `-RunTime 05:30`. To let it install Node.js with winget, add `-InstallNode`.
+To use another time, add `-RunTime 05:30`, for example `.\install.cmd -RunTime 05:30`. Node.js is installed with winget when it is missing. If the server has no winget, install Node.js 22 or newer by hand (Step 1) and run `install.cmd` again.
+
+### If PowerShell says the script is not digitally signed
+
+Run this in the same window first. It lasts only for that window:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+### Installing Playwright by hand
+
+`setup.ps1` already installs Playwright and Chromium. Do these steps only when you run the scripts straight from the copied folder and skip `setup.ps1`:
+
+```powershell
+cd C:\temp\playwright
+npm.cmd ci
+npx.cmd playwright-core install chromium
+```
+
+`npm.cmd ci` installs `playwright-core` and `adm-zip` from the lock file. The second line downloads the Chromium browser. Use `npm.cmd` and `npx.cmd`, not `npm` and `npx`, because the `.ps1` versions are blocked by the same execution policy.
 
 If the long path check warns, restart the server and run `setup.ps1` again. It is safe to repeat.
 
@@ -146,6 +176,7 @@ The second line starts it once now. Check the result in Task Scheduler, under La
 |--------------|--------------|------------|
 | Task Scheduler shows a result that is not 0 | The run failed | Read the newest file in `C:\ideals-sync\logs` and the top entry of `sync-log.md` |
 | Log says the sign-in failed | Wrong password, or Ideals turned 2FA on | Check the password with `set-secret.ps1`. If 2FA is on, tell the team |
+| Playwright warns "Host system is missing dependencies" and names `msvcp140_1.dll` | The Visual C++ Redistributable (x64) is not installed | Install it as in Step 1, then run `npx.cmd playwright-core install chromium` again |
 | Log says Chromium was not found | The browser folder is wrong for this user | Run `setup.ps1` again as the task user |
 | Files appear in the OneDrive folder but not in SharePoint | OneDrive is paused, signed out, or the user is signed out of Windows | Open the OneDrive app and sign in again. Keep the Windows session signed in |
 | A file is listed as skipped | Its name or path is not allowed in Windows or SharePoint | See the skipped list in the log. Ask the data room owner to rename it |
