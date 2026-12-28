@@ -24,6 +24,7 @@ import { createInterface } from 'node:readline/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { projectName } from './path-rules.mjs';
 
 // Task Scheduler starts with another working folder, so find .env and downloads next to this file.
 const here = dirname(fileURLToPath(import.meta.url));
@@ -33,7 +34,8 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/
 const roomUrl = args.room ?? process.env.IDEALS_ROOM_URL;
 const user = process.env.IDEALS_USER;
 const headless = 'headless' in args;
-const outDir = resolve(args.out ?? join(here, 'downloads'));
+const project = projectName(roomUrl);
+const outDir = resolve(args.out ?? join(here, 'downloads', project ?? ''));
 // The profile keeps the signed-in session. It lives outside the repo. Treat it like a password.
 // Ubuntu (test): ~/.cache. Windows (production): %LOCALAPPDATA%, which a scheduled task can write to.
 const defaultProfile =
@@ -44,6 +46,10 @@ const profileDir = resolve(args.profile ?? defaultProfile);
 
 if (!roomUrl) {
   console.error('Missing --room=<documents page url> or IDEALS_ROOM_URL');
+  process.exit(2);
+}
+if (!project) {
+  console.error('No project name in the room address. Use the Documents page address, /project/<number>/<name>/documents/all');
   process.exit(2);
 }
 

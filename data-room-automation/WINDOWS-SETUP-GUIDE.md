@@ -112,11 +112,14 @@ The setup script does not do this part.
 1. Sign in to the OneDrive sync app with the Microsoft 365 sync account.
 2. Sync the SharePoint library to a folder on the server.
 3. Open `C:\ideals-sync\app\.env` and check that `IDEALS_SYNC_DIR` is exactly that folder.
-4. Keep that Windows user signed in. Set the server to sign it in automatically after a restart, and close RDP windows with Disconnect, never Sign out. Check the client's security policy allows automatic sign-in.
+4. In the same `.env`, set `IDEALS_LIBRARY_URL` to the web address of that folder, for example `https://<tenant>.sharepoint.com/sites/<site>/<library>`. Without it, the file lists Glean reads have no links.
+5. Keep that Windows user signed in. Set the server to sign it in automatically after a restart, and close RDP windows with Disconnect, never Sign out. Check the client's security policy allows automatic sign-in.
 
 ## Step 5: Test, in this order
 
-Stop at the first problem. Each run writes its result into the library under `_sync-logs`.
+Stop at the first problem. Each project has its own folder in the library, named from the room address, for example `Project Prosper`. Each run writes its result into that folder under `_sync-logs`. The `_sync-logs` paths in this guide are inside the project folder.
+
+If an earlier version of the scripts already synced to this folder, delete the old `Documents` and `_sync-logs` at its top level. Otherwise every file shows twice.
 
 **Test 1, visible window, folder 1 only.** This also shows whether Ideals asks for a CAPTCHA or a 2FA code.
 

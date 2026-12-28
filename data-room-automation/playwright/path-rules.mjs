@@ -25,6 +25,14 @@ export function pathProblem(path) {
   return null;
 }
 
+// The project name keeps each room's ZIPs, manifest, files and logs apart. It comes from the room address,
+// such as .../project/4/Project_Prosper_z8f3n/documents/all, so two rooms never share a folder by a stale setting.
+export function projectName(roomUrl = '') {
+  const slug = /\/project\/\d+\/([^/?#]+)/.exec(roomUrl)?.[1] ?? '';
+  const name = decodeURIComponent(slug).replace(/_(?=[a-z]*\d)[a-z0-9]{5}$/i, '').replaceAll('_', ' ').trim();
+  return name && !name.includes('/') && !pathProblem(name) ? name : null;
+}
+
 // A destination folder copied from an Ubuntu .env, such as /home/user/sync, is not a Windows path.
 // Node would read it as C:\home\user\sync and write the client files there without a warning.
 // Returns a short reason when the folder setting cannot be right on this system, or null when it is fine.

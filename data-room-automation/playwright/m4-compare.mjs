@@ -14,13 +14,19 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pathProblem } from './path-rules.mjs';
+import { pathProblem, projectName } from './path-rules.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
+if (existsSync(join(here, '.env'))) process.loadEnvFile(join(here, '.env'));
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
 const dry = 'dry' in args;
-const downloads = join(here, 'downloads');
-const stateDir = join(here, 'state');
+const project = projectName(args.room ?? process.env.IDEALS_ROOM_URL);
+if (!project) {
+  console.error('No project name. Give --room=<documents page url> or set IDEALS_ROOM_URL.');
+  process.exit(2);
+}
+const downloads = join(here, 'downloads', project);
+const stateDir = join(here, 'state', project);
 const manifestPath = join(stateDir, 'manifest.json');
 
 function newestZip() {
@@ -34,7 +40,7 @@ function newestZip() {
 
 const zipPath = resolve(args.zip ?? newestZip());
 const runId = new Date().toISOString().replace(/[:.]/g, '-');
-const outDir = resolve(join(here, 'staging', runId));
+const outDir = resolve(join(here, 'staging', project, runId));
 mkdirSync(outDir, { recursive: true });
 
 // Unzip one entry at a time. Refuse any path that would land outside the staging folder.
@@ -45,7 +51,8 @@ for (const entry of new AdmZip(zipPath).getEntries()) {
   if (entry.isDirectory) continue;
   const target = resolve(outDir, entry.entryName);
   if (!target.startsWith(outDir + sep)) throw new Error(`Unsafe path in ZIP: ${entry.entryName}`);
-  const problem = pathProblem(entry.entryName);
+  // The project folder counts toward the SharePoint length limit.
+  const problem = pathProblem(`${project}/${entry.entryName}`);
   if (problem) {
     skipped.push({ path: entry.entryName, reason: problem });
     continue;

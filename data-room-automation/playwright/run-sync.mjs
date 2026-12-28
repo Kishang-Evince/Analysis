@@ -16,13 +16,20 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { destProblem } from './path-rules.mjs';
+import { statusOf, writeLookup } from './lookup.mjs';
+import { destProblem, projectName } from './path-rules.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 if (existsSync(join(here, '.env'))) process.loadEnvFile(join(here, '.env'));
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
 const startedAt = new Date();
-const stateDir = join(here, 'state');
+const project = projectName(args.room ?? process.env.IDEALS_ROOM_URL);
+if (!project) {
+  console.error('No project name. Give --room=<documents page url> or set IDEALS_ROOM_URL.');
+  process.exit(2);
+}
+const stateDir = join(here, 'state', project);
+const downloadDir = resolve(args.out ?? join(here, 'downloads', project));
 const MAX_RUNS_IN_LOG = 200;
 const MAX_NAMED = 10;
 const MAX_GROUPS = 30;
@@ -49,7 +56,7 @@ const run = { session: 'not used', download: 'skipped', report: null, sync: null
 
 async function steps() {
   if (!('skip-download' in args)) {
-    const logPath = join(here, 'downloads', 'run-log.jsonl');
+    const logPath = join(downloadDir, 'run-log.jsonl');
     const before = jsonLines(logPath).length;
     const r = await runStep('download', 'm1-login-to-project.mjs', ['--download', ...flags(['headless', 'yes', 'first', 'profile', 'room', 'out'])]);
     run.seconds.download = r.seconds;
@@ -61,13 +68,13 @@ async function steps() {
     run.download = `${mb(last.bytes)} ZIP, ${last.selected}`;
   }
 
-  const c = await runStep('compare', 'm4-compare.mjs');
+  const c = await runStep('compare', 'm4-compare.mjs', flags(['room']));
   run.seconds.compare = c.seconds;
   if (c.code !== 0) return (run.failure = { step: 'compare', detail: tail(c.out) });
   const newest = readdirSync(stateDir).filter((f) => f.startsWith('report-')).sort().at(-1);
   run.report = JSON.parse(readFileSync(join(stateDir, newest), 'utf8'));
 
-  const s = await runStep('copy', 'm5-sync.mjs', flags(['dest', 'keep']));
+  const s = await runStep('copy', 'm5-sync.mjs', flags(['room', 'dest', 'keep']));
   run.seconds.copy = s.seconds;
   const resultPath = join(stateDir, 'sync-result.json');
   const result = existsSync(resultPath) ? JSON.parse(readFileSync(resultPath, 'utf8')) : null;
@@ -101,9 +108,9 @@ function detail() {
   const rep = run.report ?? { New: [], Changed: [], Removed: [] };
   const block = (title, items) => (items?.length ? [`## ${title} (${items.length})`, ...items.map((p) => `- ${p}`), ''] : []);
   return [
-    `# Ideals sync run ${stamp} UTC: all file paths`,
+    `# ${project}: sync run ${stamp} UTC, all file paths`,
     '',
-    `Paths are relative to this library. Result: ${run.failure ? (run.failure.cancelled ? 'CANCELLED' : 'FAILED') : 'OK'}.`,
+    `Project: ${project}. Paths are relative to the ${project} folder. Result: ${run.failure ? (run.failure.cancelled ? 'CANCELLED' : 'FAILED') : 'OK'}.`,
     '',
     ...block('Failed to copy, with reason', run.sync?.failed),
     ...block('New files', rep.New),
@@ -120,17 +127,13 @@ function inventory(dest) {
   const manifestPath = join(stateDir, 'manifest.json');
   if (!existsSync(manifestPath)) return null;
   const files = JSON.parse(readFileSync(manifestPath, 'utf8')).files ?? {};
-  const label = (r) => {
-    if (r.status === 'removed') return 'Removed in Ideals, kept in this library';
-    return r.synced_sha256 === r.sha256 && r.synced_dest === dest ? 'Synced' : 'Not yet copied';
-  };
-  const rows = Object.entries(files).sort(([a], [b]) => a.localeCompare(b)).map(([p, r]) => ({ p, r, s: label(r) }));
+  const rows = Object.entries(files).sort(([a], [b]) => a.localeCompare(b)).map(([p, r]) => ({ p, r, s: statusOf(r, dest) }));
   const count = (s) => rows.filter((x) => x.s === s).length;
   const esc = (t) => t.replaceAll('|', '\\|');
   const lines = [
-    '# Ideals data room file inventory',
+    `# ${project}: data room file inventory`,
     '',
-    `Rewritten after every sync run. Last run: ${startedAt.toISOString().slice(0, 16).replace('T', ' ')} UTC. Paths are relative to this library.`,
+    `Project: ${project}. Rewritten after every sync run. Last run: ${startedAt.toISOString().slice(0, 16).replace('T', ' ')} UTC. Paths are relative to the ${project} folder.`,
     '',
     `${rows.length} files known from Ideals. Synced ${count('Synced')}, not yet copied ${count('Not yet copied')}, removed in Ideals and kept here ${count('Removed in Ideals, kept in this library')}.`,
     '',
@@ -171,7 +174,7 @@ function writeLog(dest) {
   }
   const inv = inventory(dest);
   if (inv) writeFileSync(join(dir, 'file-inventory.md'), inv);
-  const header = '# Ideals data room sync log\n\nWritten automatically after every run, newest run first. It lists what was downloaded from the Ideals data room, what changed, and what was copied into this library. Times are UTC.\n\n';
+  const header = `# ${project}: data room sync log\n\nProject: ${project}. Written automatically after every run, newest run first. It lists what was downloaded from the Ideals data room, what changed, and what was copied into the ${project} folder. Times are UTC.\n\n`;
   const old = existsSync(file) ? readFileSync(file, 'utf8') : '';
   const body = old.includes('\n## ') ? old.slice(old.indexOf('## ')) : '';
   const runs = body ? body.split(/\n(?=## )/).map((r) => r.trim()) : [];
@@ -181,7 +184,7 @@ function writeLog(dest) {
 }
 
 await steps();
-const destSetting = run.sync?.dest ?? args.dest ?? (process.env.IDEALS_SYNC_DIR || join(here, 'sync-folder'));
+const destSetting = run.sync?.dest ?? join(args.dest ?? (process.env.IDEALS_SYNC_DIR || join(here, 'sync-folder')), project);
 const badDest = destProblem(destSetting);
 if (badDest) {
   // Do not write the run log into a folder that cannot be right.
@@ -193,6 +196,20 @@ try {
   console.log('Run log written:', writeLog(dest));
 } catch (err) {
   console.error('Could not write the run log:', err.message);
+}
+// The lookup files for Glean. A cancelled run changed nothing, so it leaves them as they are.
+if (!run.failure?.cancelled) {
+  const base = process.env.IDEALS_LIBRARY_URL;
+  if (!base) console.warn('WARNING: IDEALS_LIBRARY_URL is not set, so the lookup files have no links.');
+  try {
+    writeLookup({ project, dest, syncRoot: dirname(dest), stateRoot: join(here, 'state'), base, report: run.report, failed: run.sync?.failed, failure: run.failure, startedAt });
+    console.log('Lookup files written:', join(dest, '_index'));
+  } catch (err) {
+    // A bad library address or a locked file must show as a failed run, or Glean keeps old lists unnoticed.
+    console.error('Could not write the lookup files:', err.message);
+    process.exitCode = 1;
+    run.failure ??= { step: 'lookup files' };
+  }
 }
 console.log(run.failure ? `Run FAILED at step: ${run.failure.step}` : 'Run OK');
 process.exit(run.failure ? 1 : 0);

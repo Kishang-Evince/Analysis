@@ -18,7 +18,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { destProblem } from './path-rules.mjs';
+import { destProblem, projectName } from './path-rules.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 if (existsSync(join(here, '.env'))) process.loadEnvFile(join(here, '.env'));
@@ -36,7 +36,13 @@ if (badDest) {
   console.error(`Destination not allowed: ${badDest}`);
   process.exit(2);
 }
-const dest = resolve(destArg);
+const project = projectName(args.room ?? process.env.IDEALS_ROOM_URL);
+if (!project) {
+  console.error('No project name. Give --room=<documents page url> or set IDEALS_ROOM_URL.');
+  process.exit(2);
+}
+// Each project gets its own folder inside the sync folder.
+const dest = resolve(destArg, project);
 if (existsSync(dest) && !statSync(dest).isDirectory()) {
   console.error(`Destination exists but is not a folder: ${dest}`);
   process.exit(2);
@@ -45,8 +51,9 @@ if (!dry && !existsSync(dest)) {
   mkdirSync(dest, { recursive: true });
   console.log(`Destination folder did not exist. Created: ${dest}`);
 }
-const stagingRoot = join(here, 'staging');
-const manifestPath = join(here, 'state', 'manifest.json');
+const stagingRoot = join(here, 'staging', project);
+const stateDir = join(here, 'state', project);
+const manifestPath = join(stateDir, 'manifest.json');
 if (!existsSync(manifestPath)) {
   console.error('No manifest. Run the compare step (npm run m4) first.');
   process.exit(2);
@@ -99,7 +106,7 @@ if (!dry) {
 // The entry point script reads this to write the run log.
 if (!dry) {
   const result = { at: new Date().toISOString(), dest, toCopy: todo.length, copied, failed, removed: removed.map(([p]) => p) };
-  writeFileSync(join(here, 'state', 'sync-result.json'), JSON.stringify(result, null, 2));
+  writeFileSync(join(stateDir, 'sync-result.json'), JSON.stringify(result, null, 2));
 }
 
 console.log('Destination:', dest);

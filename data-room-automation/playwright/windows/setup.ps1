@@ -165,7 +165,7 @@ if (Test-Path $envFile) {
     if ($env:OneDriveCommercial) { Warn "OneDrive folder on this machine: $env:OneDriveCommercial" }
     $sync = Read-Host 'Full path of the OneDrive folder for the library (the synced SharePoint library)'
     if ($sync -and -not (Test-Path $sync)) { Warn 'That folder does not exist yet. The script will create it, but files only reach SharePoint if OneDrive syncs that folder.' }
-    $text = "IDEALS_USER=$email`r`nIDEALS_PASSWORD=`r`nIDEALS_ROOM_URL=$room`r`nIDEALS_SYNC_DIR=$sync`r`n"
+    $text = "IDEALS_USER=$email`r`nIDEALS_PASSWORD=`r`nIDEALS_ROOM_URL=$room`r`nIDEALS_SYNC_DIR=$sync`r`nIDEALS_LIBRARY_URL=`r`n"
     [IO.File]::WriteAllText($envFile, $text, (New-Object Text.UTF8Encoding $false))
     Ok "Written to $envFile"
 }

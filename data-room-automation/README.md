@@ -46,6 +46,8 @@ flowchart TD
 - `WINDOWS-PLAN.md`: plan to run the sync on the Windows production server, with the setup file design and the proof steps.
 - `WINDOWS-SETUP-GUIDE.md`: step by step guide to set up and operate the sync on the Windows server.
 - `BEFORE-PRODUCTION.md`: checklist of hardening work to finish after the MVP and before the daily schedule goes live.
+- `GLEAN-FEATURES.md`: who uses the Glean agent, the questions they ask, and the feature list by priority.
+- `GLEAN-AGENT-PLAN.md`: staged plan to build the agent with the P1 and P2 features for finding files, changes, and gaps.
 - Add one note per data room when access arrives: platform, login type, MFA, download method, owner.
 
 ## Rules

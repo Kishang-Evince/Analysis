@@ -93,6 +93,7 @@ else
     echo 'IDEALS_PASSWORD='
     echo "IDEALS_ROOM_URL=$ROOM"
     echo "IDEALS_SYNC_DIR=$SYNC"
+    echo 'IDEALS_LIBRARY_URL='
   } > .env
   chmod 600 .env
   ok "Written to $HERE/.env (permissions 600)"
