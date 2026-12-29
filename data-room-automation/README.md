@@ -48,6 +48,8 @@ flowchart TD
 - `BEFORE-PRODUCTION.md`: checklist of hardening work to finish after the MVP and before the daily schedule goes live.
 - `GLEAN-FEATURES.md`: who uses the Glean agent, the questions they ask, and the feature list by priority.
 - `GLEAN-AGENT-PLAN.md`: staged plan to build the agent with the P1 and P2 features for finding files, changes, and gaps.
+- `GLEAN-AGENT-INSTRUCTIONS.md`: the text of the Data Room Assistant agent in Glean.
+- `GLEAN-ACCESS-FIX.md`: why Glean shows "No access" on the SharePoint test files, and the admin steps to resolve it.
 - Add one note per data room when access arrives: platform, login type, MFA, download method, owner.
 
 ## Rules

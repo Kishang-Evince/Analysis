@@ -5,6 +5,7 @@
 #   run-sync.ps1                         scheduled mode, headless
 #   run-sync.ps1 -Visible -First         attended test, folder 1 only, asks y/N
 #   run-sync.ps1 -Visible -First -Yes    attended test, folder 1 only, no question
+#   run-sync.ps1 -Visible -Folders 3     attended test, folders 1 to 3, asks y/N
 #   run-sync.ps1 -SkipDownload           reuse the newest ZIP, handy for testing the later steps
 #
 # A launcher log goes to <install root>\logs\run-<date time>.log in scheduled mode.
@@ -12,6 +13,7 @@
 param(
     [switch]$Visible,
     [switch]$First,
+    [ValidateRange(1, 25)][int]$Folders,
     [switch]$Yes,
     [switch]$SkipDownload
 )
@@ -30,7 +32,8 @@ if (Test-Path $browsers) { $env:PLAYWRIGHT_BROWSERS_PATH = $browsers }
 $flags = @()
 if (-not $Visible) { $flags += '--headless', '--yes' }
 elseif ($Yes) { $flags += '--yes' }
-if ($First) { $flags += '--first' }
+if ($Folders) { $flags += "--first=$Folders" }
+elseif ($First) { $flags += '--first' }
 if ($SkipDownload) { $flags += '--skip-download' }
 
 if ($Visible) {

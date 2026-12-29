@@ -24,7 +24,7 @@ One codebase serves both systems. Ubuntu stays the test bench. Windows is produc
 ## What is already Windows-ready
 
 | Area | State | Evidence |
-|------|-------|----------|
+| ------ | ------- | ---------- |
 | Browser profile folder | Uses `%LOCALAPPDATA%\ideals-pw-profile` on Windows | Code reading only |
 | Password source | `.env` first, then a DPAPI-encrypted file read through PowerShell | Code reading only. `windows/set-secret.ps1` writes the file |
 | Path joins and ZIP safety check | Use `path.resolve` and `path.sep`, so they work with backslashes | Code reading only |
@@ -35,9 +35,9 @@ One codebase serves both systems. Ubuntu stays the test bench. Windows is produc
 ## What must change before production
 
 | # | Risk on Windows | Planned fix | Priority |
-|---|-----------------|-------------|----------|
+| --- | ----------------- | ------------- | ---------- |
 | 1 | **Long paths.** The longest file in folder 1 has a 186 character relative path. With plausible server roots the full path is about 232 characters in staging and 240 in the library. Windows stops at 260 by default. The full project has 25 folders and will be longer | Setup turns on `LongPathsEnabled`. Install under a short root such as `C:\ideals-sync`. The unzip step skips any path over 350 characters, which leaves room for the site prefix inside the SharePoint limit of 400. `IDEALS_MAX_PATH` changes it. **Built, tested on Ubuntu only** | High |
-| 2 | **Invalid file names.** Windows and SharePoint reject `" * : < > ? \ |`, a trailing dot or space, names such as `CON` or `NUL`, and names that start with `~$`. Today one such name would stop the unzip step and fail the whole run. The 16 files in folder 1 have none | Unzip skips the file, records it as Skipped with the reason, and the run continues. The run log, the per-run detail file, and the inventory list skipped files so nothing is lost silently. **Built and tested on Ubuntu with a test ZIP** | High |
+| 2 | **Invalid file names.** Windows and SharePoint reject `" * : < > ? \ | `, a trailing dot or space, names such as`CON` or `NUL`, and names that start with`~$`. Today one such name would stop the unzip step and fail the whole run. The 16 files in folder 1 have none | Unzip skips the file, records it as Skipped with the reason, and the run continues. The run log, the per-run detail file, and the inventory list skipped files so nothing is lost silently. **Built and tested on Ubuntu with a test ZIP** | High |
 | 3 | **Browser install location.** `npx playwright-core install chromium` puts Chromium in the installing user's profile. A scheduled task running as another user cannot find it | Setup sets `PLAYWRIGHT_BROWSERS_PATH=C:\ideals-sync\browsers` and installs there. The launcher sets the same value. **Written, not run on Windows** | High |
 | 4 | **Wrong launcher.** `windows/run-m1.ps1` calls only the old M1 script | New `windows/run-sync.ps1` runs `run-sync.mjs --headless --yes`, writes a dated log under `C:\ideals-sync\logs`, and returns the exit code. **Written, not run on Windows** | High |
 | 5 | **Overlapping runs.** A long download could still be running at the next start, and two runs would fight over the profile and the manifest | Task setting "Do not start a new instance". Time limit 3 hours. Setup registers the task disabled until the tests pass. **Written, not run on Windows** | High |
@@ -45,9 +45,55 @@ One codebase serves both systems. Ubuntu stays the test bench. Windows is produc
 | 7 | **OneDrive not running.** If the sync app is stopped or signed out, files land in the folder and never upload, and the run still says OK | Before copying, check that the OneDrive process runs and warn in the run log if not. Not built | Medium |
 | 8 | **Upload not confirmed.** The approved plan says the next run verifies that yesterday's files are in SharePoint. The sync app gives no simple status to a script | Open question below. Choice is a read-only Microsoft Graph check, or accept the process check from item 7 | Medium |
 | 9 | **Case-insensitive names.** Windows and SharePoint treat `A.pdf` and `a.pdf` as one file. A ZIP holding both would overwrite one | Never overwrite. Keep both files, and give the later name in sorted order the postfix `_case_dup`. Log it. Tracked as item 7 in BEFORE-PRODUCTION.md | Medium |
-| 10 | **Alerts.** Failures exit non-zero and show in Task Scheduler history, but nobody is told | Email on failure through an SMTP or Microsoft 365 mailbox. Needs the client's mailbox. Built after the first Windows run | After first run |
+| 10 | **Alerts.** Failures exit non-zero and show in Task Scheduler history, but nobody is told | Email on success and failure through the client's SMTP server. See [Email alerts](#email-alerts-over-smtp). Planned, not built | After first run |
 
 Items 1 to 5 block the first scheduled run. Items 6, 7 and 9 should be done before the schedule is turned on. Items 8 and 10 can follow.
+
+## Email alerts over SMTP
+
+The client will provide an SMTP server. Every finished run sends one email, on success and on failure. Status: built. Tested on Ubuntu against a local test mail server with TLS: test mail, success, failed step, wrong SMTP password. Not yet run on Windows or against the client's server.
+
+```mermaid
+flowchart LR
+    A[Run ends] --> B{Cancelled by a person?}
+    B -- Yes --> Z[No email]
+    B -- No --> C{SMTP_HOST set?}
+    C -- No --> W[Warn in the log]
+    C -- Yes --> D{Result}
+    D -- OK --> E[Success email]
+    D -- Failed --> F[Failure email with the failed step]
+    E --> G[Send to ALERT_TO, else the sender]
+    F --> G
+    G -- Send fails --> W
+```
+
+## Settings
+
+| Setting in `.env` | Meaning |
+| --- | --- |
+| `SMTP_HOST`, `SMTP_PORT` | Client's server. Port 587 (STARTTLS) by default, 465 also supported. TLS is required |
+| `SMTP_USER` | Sign-in name |
+| `SMTP_FROM` | Sender address. Empty means `SMTP_USER` |
+| `SMTP_FROM_NAME` | Sender name shown in the inbox. Empty means `Ideals sync` |
+| `ALERT_TO` | Recipients, comma separated. Empty means the sender's own mailbox |
+| `SMTP_PASSWORD` | Testing only. On Windows the password is stored encrypted, like the Ideals password |
+
+## Email content
+
+- Subject: `[Ideals sync] OK - <project> - <date time> UTC`, or `FAILED` in place of `OK`.
+- Body: the result, the failed step, counts of new, changed, unchanged and removed files, files copied and failed, and the duration.
+- A failure email adds the reason and the technical trace (last 40 lines of the failed step). It also has a what-to-check line and the full run output attached as a log. Passwords and URL query strings are masked.
+- The trace can hold server paths and file names, so recipients must be people allowed to see them.
+
+## Changes to build
+
+1. `playwright/notify.mjs`: builds and sends the mail with `nodemailer` (new dependency, Node has no SMTP client). `node notify.mjs --test` sends a test mail.
+2. `run-sync.mjs`: call it at the end of a run, and on the early exit for a bad destination folder. A mail that cannot be sent is logged and does not change the exit code. Send timeout 30 seconds.
+3. `windows/setup.ps1` and `set-secret.ps1`: ask for the SMTP settings and store the password encrypted.
+4. `.env.example`, `install.sh` and the setup guide: add the new settings.
+5. Test on Ubuntu against a test mailbox: one success, one forced failure, one wrong SMTP password. Then repeat on the server.
+
+**Limit:** no email is sent if the server is off, the task does not start, Node fails to start, or the task is stopped at the 3 hour limit. The daily success email covers this: if none arrives by the expected time, check the server.
 
 ## The setup file
 
@@ -69,6 +115,7 @@ flowchart TD
 ```
 
 What it does not do:
+
 - It does not install or sign in the OneDrive sync app. The client's sync account must do that in its own session.
 - It does not read or print the password. It asks for it with a secure prompt.
 - It does not start a download. The first run is a separate, deliberate step.
@@ -114,7 +161,7 @@ Each step needs a person at the server. Stop at the first failure.
 - Does the client allow `winget` on the VM, or do we install Node.js from the MSI by hand? Not verified that winget is present on Windows Server 2025.
 - Graph check for upload confirmation (item 8): is a read-only app registration allowed, or do we accept the OneDrive process check?
 - Does the sync user need to stay signed in through patching reboots? The automatic sign-in covers it, but the client's security policy may block automatic sign-in.
-- Which mailbox sends the failure alerts?
+- SMTP details for alerts: from email, from name, host, port, username, password, and recipients. Does the server accept username and password sign-in? Microsoft 365 often has it turned off.
 - Does endpoint protection on the VM block a headless Chromium? Not known until the first run.
 
 ## Next steps

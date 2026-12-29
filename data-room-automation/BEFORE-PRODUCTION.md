@@ -4,9 +4,9 @@ Do these after the MVP works and before the daily schedule goes live.
 MVP means: the script signs in, selects all, downloads the ZIP, unzips it, finds changes, and copies files to the sync folder.
 
 | # | Item | Why | Planned work | Status |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Mid-run session expiry | The sign-in check runs only at the start. If the session dies during a download, the script is not covered. | Re-check the session just before the download in M3, and sign in again if it expired. | Not started |
-| 2 | Wrong password or 2FA turned on | The script fails with a timeout and a screenshot, and nobody is told. | Alert the owner on a failed sign-in. Belongs to the schedule milestone. | Not started |
+| 2 | Wrong password or 2FA turned on | The script fails with a timeout and a screenshot, and nobody is told. | Email on every run result is built. Still to do: test with the client's SMTP server on Windows. See [WINDOWS-SETUP-GUIDE.md](WINDOWS-SETUP-GUIDE.md#email-alerts). | Planned |
 | 3 | Session lifetime unknown | We cannot tell how often a full sign-in is needed. | Write one log line per run saying whether the session was reused or a new sign-in was needed. A few days of logs show the lifetime. | Not started |
 | 4 | Production downloads the whole project | Testing uses the first folder only (`npm run m3:first`). The compare step marks every file missing from the ZIP as Removed, so a partial ZIP in production would flag most of the room as removed. | Production run must use select-all (`npm run m3`) and the compare step should refuse a ZIP that has far fewer files than the manifest. | Not started |
 | 5 | Library write access (client action) | If anyone else changes a file in the library before our copy syncs, OneDrive makes a conflict copy named like `name-SERVERNAME.pdf`, and Glean would index both. | The client sets the SharePoint library so only the sync account has Edit and every Glean user has Read only. Confirm it before the schedule goes live. | Not started |
@@ -20,5 +20,6 @@ Found while testing the sign-in milestones on Ubuntu on 24 Dec 2026. The saved s
 ## Also noted, not yet on the list above
 
 These came up during testing. Add them above if you want them tracked.
+
 - The Windows encrypted password file (set up with the Windows script) is untested. It needs the Windows server.
 - The M1 screenshot was taken before the document rows loaded. The download step must wait for the rows.

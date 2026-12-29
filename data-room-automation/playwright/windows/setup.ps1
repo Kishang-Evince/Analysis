@@ -170,7 +170,29 @@ if (Test-Path $envFile) {
     Ok "Written to $envFile"
 }
 
-# 11. The daily task. Runs as this user while they are logged on, because OneDrive needs that session too.
+# 11. Email alerts. Asked once: skipped when .env already has SMTP_HOST. Lines are only added, never changed.
+Step 'Email alerts'
+if (Select-String -Path $envFile -Pattern '^SMTP_HOST=' -Quiet) {
+    Ok '.env already has the SMTP settings. To change the mail password run: set-secret.ps1 -Smtp'
+} else {
+    $smtpHost = Read-Host 'SMTP host (leave empty for no email alerts)'
+    if (-not $smtpHost) {
+        Warn 'No email alerts. Run setup again to add them.'
+    } else {
+        $smtpPort = Read-Host 'SMTP port (Enter for 587)'
+        if (-not $smtpPort) { $smtpPort = '587' }
+        $smtpUser = Read-Host 'SMTP username'
+        $smtpFrom = Read-Host 'From email (Enter to use the username)'
+        $smtpName = Read-Host 'From name (Enter for "Ideals sync")'
+        $alertTo = Read-Host 'Alert recipients, comma separated (Enter to send to the From email)'
+        $text = "`r`nSMTP_HOST=$smtpHost`r`nSMTP_PORT=$smtpPort`r`nSMTP_USER=$smtpUser`r`nSMTP_FROM=$smtpFrom`r`nSMTP_FROM_NAME=$smtpName`r`nALERT_TO=$alertTo`r`n"
+        [IO.File]::AppendAllText($envFile, $text, (New-Object Text.UTF8Encoding $false))
+        & (Join-Path $PSScriptRoot 'set-secret.ps1') -Smtp
+        Ok "Test it:  cd $app; node notify.mjs --test"
+    }
+}
+
+# 12. The daily task. Runs as this user while they are logged on, because OneDrive needs that session too.
 if ($SkipTask) {
     Warn 'Skipped the daily task'
 } else {

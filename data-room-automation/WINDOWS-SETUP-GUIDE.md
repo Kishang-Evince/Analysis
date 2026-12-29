@@ -22,7 +22,7 @@ flowchart LR
 Ask the client for these. Nothing works without them.
 
 | Need | Detail |
-|------|--------|
+| ------ | -------- |
 | Virtual machine | Windows Server 2025, 2 vCPU, 8 GB RAM, 100 GB disk, preferably in the client's Azure |
 | Network | Outbound HTTPS (443) to `idealsvdr.com` and Microsoft 365. No inbound ports |
 | Windows user | One user that will stay signed in, for example `svc-ideals-sync`. It runs the task and the OneDrive app |
@@ -44,13 +44,13 @@ Keep the library writable by the sync account only. If anyone else edits a file 
 node --version
 ```
 
-4. Install the Microsoft Visual C++ Redistributable (x64). Chromium will not start without it. A fresh Windows machine often lacks it, and Playwright then warns that `msvcp140_1.dll` is missing:
+1. Install the Microsoft Visual C++ Redistributable (x64). Chromium will not start without it. A fresh Windows machine often lacks it, and Playwright then warns that `msvcp140_1.dll` is missing:
 
 ```powershell
 winget install --id Microsoft.VCRedist.2015+.x64 -e
 ```
 
-If `winget` is not available, download and run `vc_redist.x64.exe` from https://aka.ms/vs/17/release/vc_redist.x64.exe. Then open a new PowerShell window.
+If `winget` is not available, download and run `vc_redist.x64.exe` from <https://aka.ms/vs/17/release/vc_redist.x64.exe>. Then open a new PowerShell window.
 
 ## Step 2: Copy the scripts
 
@@ -69,11 +69,13 @@ cd C:\temp\playwright\windows
 `install.cmd` is the one command for a fresh server. It starts `install.ps1` with the execution policy relaxed for that run, so the "not digitally signed" error cannot happen. `install.ps1` then removes the "downloaded from the internet" mark from the copied files and runs `setup.ps1`. Last, it starts Chromium once to prove the browser works. You only need Step 2 (copy the scripts) first. Step 1 happens by itself: the Visual C++ Redistributable and Node.js install automatically, so do Step 1 by hand only if `install.cmd` reports that it failed.
 
 It asks for three things:
+
 - The Ideals password. The prompt hides what you type. It is stored encrypted for this Windows user on this machine only.
 - The Ideals sign-in email and the room documents URL.
 - The full path of the OneDrive folder for the library. If you do not have it yet, press Enter and fix `IDEALS_SYNC_DIR` in the `.env` file later.
 
 It then does all of this:
+
 - Creates `C:\ideals-sync` with `app`, `browsers`, and `logs` folders.
 - Copies the scripts and installs their dependencies.
 - Installs the Chromium browser into `C:\ideals-sync\browsers`.
@@ -109,8 +111,10 @@ If the long path check warns, restart the server and run `setup.ps1` again. It i
 
 The setup script does not do this part.
 
-1. Sign in to the OneDrive sync app with the Microsoft 365 sync account.
-2. Sync the SharePoint library to a folder on the server.
+The script does not upload anything itself. It copies files into a local folder, and the OneDrive app uploads them to SharePoint. The same account can be used for SharePoint and OneDrive, as long as it can edit the site.
+
+1. Sign in to the OneDrive sync app with the Microsoft 365 sync account, as the Windows user that runs the daily task.
+2. In Edge, open the SharePoint site, then the library or folder that should receive the files. Click **Sync** and allow OneDrive to open. If you use **Add shortcut to OneDrive** instead, the folder appears under your OneDrive folder. Open the folder in File Explorer and copy its path from the address bar.
 3. Open `C:\ideals-sync\app\.env` and check that `IDEALS_SYNC_DIR` is exactly that folder.
 4. In the same `.env`, set `IDEALS_LIBRARY_URL` to the web address of that folder, for example `https://<tenant>.sharepoint.com/sites/<site>/<library>`. Without it, the file lists Glean reads have no links.
 5. Keep that Windows user signed in. Set the server to sign it in automatically after a restart, and close RDP windows with Disconnect, never Sign out. Check the client's security policy allows automatic sign-in.
@@ -160,10 +164,45 @@ Start-ScheduledTask -TaskName 'Ideals data room sync'
 
 The second line starts it once now. Check the result in Task Scheduler, under Last Run Result. A result of 0 means success.
 
+`Start-ScheduledTask` downloads the whole project, so run it only after Test 4 is approved.
+
+### Task Scheduler commands
+
+The setup script registers the task, so you do not create it by hand. It runs `windows\run-sync.ps1` hidden, daily, only while the task user is signed in. Run these in PowerShell as Administrator.
+
+| Need | Command |
+| --- | --- |
+| Register the task at another time (from `playwright\windows` in the copied folder) | `powershell -ExecutionPolicy Bypass -File .\setup.ps1 -RunTime '06:00'` |
+| Change only the time | `Set-ScheduledTask -TaskName 'Ideals data room sync' -Trigger (New-ScheduledTaskTrigger -Daily -At '06:00')` |
+| Turn on | `Enable-ScheduledTask -TaskName 'Ideals data room sync'` |
+| Run once now | `Start-ScheduledTask -TaskName 'Ideals data room sync'` |
+| Stop a running task | `Stop-ScheduledTask -TaskName 'Ideals data room sync'` |
+| Turn off | `Disable-ScheduledTask -TaskName 'Ideals data room sync'` |
+| Last result and next run | `Get-ScheduledTaskInfo -TaskName 'Ideals data room sync'` |
+
+Running the setup script again leaves the task disabled, so turn it on again afterwards. To use the screen instead, open `taskschd.msc` and look under Task Scheduler Library.
+
+## Email alerts
+
+Every finished run sends one email, on success and on failure. It has the result and file counts. A failure email also has the failed step, the reason and the technical trace (last 40 lines of that step). It also says what to check first, and attaches the full output of the run as a `.log` file. Passwords and URL query strings are masked in both. The trace can hold server paths and file names, so send it only to people who may see them.
+
+1. Copy the new scripts to the server and run `install.cmd` again. Setup asks for the SMTP host, port, username, from email, from name, recipients and password. It adds them to `.env` and stores the password encrypted.
+2. Send a test mail:
+
+   ```powershell
+   cd C:\ideals-sync\app
+   node notify.mjs --test
+   ```
+
+- Change the mail password later: `C:\ideals-sync\app\windows\set-secret.ps1 -Smtp`, as the task user.
+- Leave the SMTP host empty to send no email.
+- TLS is required (port 587 or 465). Microsoft 365 often has username and password SMTP sign-in turned off. The mail admin must allow it for that mailbox.
+- No mail arrives if the server is off or the task does not start. A missing daily success mail means: check the server.
+
 ## Day to day
 
 | Task | How |
-|------|-----|
+| ------ | ----- |
 | See what the last run did | Open `_sync-logs\sync-log.md` in the library. The newest run is at the top |
 | See every file and its status | Open `_sync-logs\file-inventory.md` |
 | See the full list of changed files | Open the newest file in `_sync-logs\runs` |
@@ -176,7 +215,7 @@ The second line starts it once now. Check the result in Task Scheduler, under La
 ## When something goes wrong
 
 | What you see | Likely cause | What to do |
-|--------------|--------------|------------|
+| -------------- | -------------- | ------------ |
 | Task Scheduler shows a result that is not 0 | The run failed | Read the newest file in `C:\ideals-sync\logs` and the top entry of `sync-log.md` |
 | Log says the sign-in failed | Wrong password, or Ideals turned 2FA on | Check the password with `set-secret.ps1`. If 2FA is on, tell the team |
 | Playwright warns "Host system is missing dependencies" and names `msvcp140_1.dll` | The Visual C++ Redistributable (x64) is not installed | Install it as in Step 1, then run `npx.cmd playwright-core install chromium` again |
@@ -192,5 +231,4 @@ The second line starts it once now. Check the result in Task Scheduler, under La
 - Whether Ideals shows a CAPTCHA or a 2FA page at sign-in from the server.
 - How long the saved Ideals session lasts, and the size of a full-project ZIP.
 - Whether endpoint protection on the server blocks the headless browser.
-- Failure emails are not built yet. Today a failure shows only in Task Scheduler and the log.
 - Old ZIPs in `downloads` are not deleted yet. Watch the disk space until that is built.

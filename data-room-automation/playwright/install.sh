@@ -94,6 +94,8 @@ else
     echo "IDEALS_ROOM_URL=$ROOM"
     echo "IDEALS_SYNC_DIR=$SYNC"
     echo 'IDEALS_LIBRARY_URL='
+    echo '# Email alerts, see .env.example. Empty SMTP_HOST means no email.'
+    printf '%s\n' SMTP_HOST= SMTP_PORT=587 SMTP_USER= SMTP_FROM= SMTP_FROM_NAME= ALERT_TO= SMTP_PASSWORD=
   } > .env
   chmod 600 .env
   ok "Written to $HERE/.env (permissions 600)"

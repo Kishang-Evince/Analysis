@@ -3,13 +3,14 @@
 //
 // Usage:
 //   node run-sync.mjs [--first] [--yes] [--headless] [--skip-download] [--dest=<folder>] [--keep]
-// --first          Test mode. Download only the first folder.
+// --first          Test mode. Download only the first folder. --first=3 downloads the first three.
 // --yes            Do not ask before downloading (for scheduled runs).
 // --headless       Hide the browser window.
 // --skip-download  Reuse the newest ZIP in downloads/. Handy for testing the later steps.
 // Other flags are passed through: --room --profile --out go to the download step, --dest --keep to the copy step.
 //
 // A failed step stops the run, is written to the log, and the exit code is 1.
+// An email goes out after every run that was not cancelled, when SMTP_HOST is set (see notify.mjs).
 // The log has file names and counts only. It never has a password or a path on this machine.
 // file-inventory.md in the same folder names every file from Ideals with its status, rewritten each run.
 import { spawn } from 'node:child_process';
@@ -17,6 +18,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { statusOf, writeLookup } from './lookup.mjs';
+import { buildMail, redact, sendMail } from './notify.mjs';
 import { destProblem, projectName } from './path-rules.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -26,6 +28,7 @@ const startedAt = new Date();
 const project = projectName(args.room ?? process.env.IDEALS_ROOM_URL);
 if (!project) {
   console.error('No project name. Give --room=<documents page url> or set IDEALS_ROOM_URL.');
+  await sendMail(buildMail({ project: 'unknown project', startedAt, run: { failure: { step: 'settings', trace: 'Error: no project name. IDEALS_ROOM_URL is missing or wrong.' } }, seconds: 0 }));
   process.exit(2);
 }
 const stateDir = join(here, 'state', project);
@@ -44,14 +47,15 @@ function runStep(name, script, extra = []) {
     const child = spawn(process.execPath, [join(here, script), ...extra], { cwd: here, stdio: ['inherit', 'pipe', 'pipe'] });
     child.stdout.on('data', (d) => { process.stdout.write(d); out += d; });
     child.stderr.on('data', (d) => { process.stderr.write(d); out += d; });
-    child.on('close', (code) => done({ name, code, seconds: Math.round((Date.now() - t0) / 1000), out }));
+    child.on('close', (code) => { log += `\n===== ${name} (exit ${code}) =====\n${out}`; done({ name, code, seconds: Math.round((Date.now() - t0) / 1000), out }); });
   });
 }
 
 const jsonLines = (p) => (existsSync(p) ? readFileSync(p, 'utf8').split('\n').filter(Boolean) : []);
 const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-const tail = (text) => text.trim().split('\n').slice(-4).join(' / ').slice(0, 400);
+const tail = (text) => redact(text).trim().split('\n').slice(-4).join(' / ').slice(0, 400);
 
+let log = ''; // output of every step, attached to the mail when the run fails
 const run = { session: 'not used', download: 'skipped', report: null, sync: null, failure: null, seconds: {} };
 
 async function steps() {
@@ -61,7 +65,7 @@ async function steps() {
     const r = await runStep('download', 'm1-login-to-project.mjs', ['--download', ...flags(['headless', 'yes', 'first', 'profile', 'room', 'out'])]);
     run.seconds.download = r.seconds;
     run.session = r.out.includes('Saved session still valid') ? 'reused' : r.out.includes('Sign-in page reached') ? 'new sign-in' : 'unknown';
-    if (r.code !== 0) return (run.failure = { step: 'download', detail: tail(r.out) });
+    if (r.code !== 0) return (run.failure = { step: 'download', detail: tail(r.out), trace: r.out });
     const lines = jsonLines(logPath);
     if (lines.length === before) return (run.failure = { step: 'download', cancelled: true, detail: 'Download was cancelled by the person running it, no file was saved.' });
     const last = JSON.parse(lines.at(-1));
@@ -70,7 +74,7 @@ async function steps() {
 
   const c = await runStep('compare', 'm4-compare.mjs', flags(['room']));
   run.seconds.compare = c.seconds;
-  if (c.code !== 0) return (run.failure = { step: 'compare', detail: tail(c.out) });
+  if (c.code !== 0) return (run.failure = { step: 'compare', detail: tail(c.out), trace: c.out });
   const newest = readdirSync(stateDir).filter((f) => f.startsWith('report-')).sort().at(-1);
   run.report = JSON.parse(readFileSync(join(stateDir, newest), 'utf8'));
 
@@ -79,7 +83,7 @@ async function steps() {
   const resultPath = join(stateDir, 'sync-result.json');
   const result = existsSync(resultPath) ? JSON.parse(readFileSync(resultPath, 'utf8')) : null;
   if (result && new Date(result.at) >= startedAt) run.sync = result;
-  if (s.code !== 0) return (run.failure = { step: 'copy', detail: run.sync?.failed?.join(', ') || tail(s.out) });
+  if (s.code !== 0) return (run.failure = { step: 'copy', detail: run.sync?.failed?.join(', ') || tail(s.out), trace: s.out });
 }
 
 // A few files are listed by name. A larger set is grouped by its top folder under Documents, with a count.
@@ -183,12 +187,21 @@ function writeLog(dest) {
   return file;
 }
 
-await steps();
+const notify = () => sendMail(buildMail({ project, startedAt, run, seconds: Math.round((Date.now() - startedAt.getTime()) / 1000), log: run.failure?.trace && !log.includes(run.failure.trace) ? `${log}\n${run.failure.trace}` : log }));
+
+try {
+  await steps();
+} catch (err) {
+  console.error(err.message);
+  run.failure = { step: 'sync script', detail: tail(err.message), trace: err.stack };
+}
 const destSetting = run.sync?.dest ?? join(args.dest ?? (process.env.IDEALS_SYNC_DIR || join(here, 'sync-folder')), project);
 const badDest = destProblem(destSetting);
 if (badDest) {
   // Do not write the run log into a folder that cannot be right.
   console.error(`Run log not written. Destination not allowed: ${badDest}`);
+  run.failure ??= { step: 'destination folder', trace: `Error: destination not allowed: ${badDest}` };
+  await notify();
   process.exit(2);
 }
 const dest = resolve(destSetting);
@@ -208,8 +221,9 @@ if (!run.failure?.cancelled) {
     // A bad library address or a locked file must show as a failed run, or Glean keeps old lists unnoticed.
     console.error('Could not write the lookup files:', err.message);
     process.exitCode = 1;
-    run.failure ??= { step: 'lookup files' };
+    run.failure ??= { step: 'lookup files', trace: err.stack };
   }
 }
 console.log(run.failure ? `Run FAILED at step: ${run.failure.step}` : 'Run OK');
+if (!run.failure?.cancelled) await notify();
 process.exit(run.failure ? 1 : 0);

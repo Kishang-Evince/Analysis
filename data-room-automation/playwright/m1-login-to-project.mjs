@@ -17,7 +17,6 @@
 // that windows/set-secret.ps1 creates (production). If the password field never appears (for example
 // a 2FA page) a headed run waits for you to finish in the window, and a headless run fails.
 import { chromium } from 'playwright-core';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
@@ -25,6 +24,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { projectName } from './path-rules.mjs';
+import { getSecret } from './secret.mjs';
 
 // Task Scheduler starts with another working folder, so find .env and downloads next to this file.
 const here = dirname(fileURLToPath(import.meta.url));
@@ -80,15 +80,19 @@ async function confirm(question) {
 // Not verified: whether select-all with nothing opened covers every folder and subfolder in one ZIP.
 async function downloadAll(page) {
   await settle(page);
-  if ('first' in args) {
-    // Testing: tick only the first row. The first checkbox on the page is the select-all box, so the first row is the second.
-    // Row checkboxes are visibility:hidden until the row is hovered, but they keep their box, so hover that box.
-    const rowBox = page.locator('.ideals-checkbox').nth(1);
-    const box = await rowBox.boundingBox();
-    if (!box) throw new Error('First row checkbox has no box on the page');
-    // In a headed window the real mouse pointer can cancel the row hover, so do not wait for it to stay visible.
-    // force:true skips the visible check. The click still moves the mouse onto the box first, which shows it.
-    await rowBox.click({ force: true });
+  // --first ticks the first folder only, --first=3 the first three. A bad value stops here, so it never selects all.
+  const rows = 'first' in args ? Number(args.first ?? 1) : 0;
+  if ('first' in args && !(Number.isInteger(rows) && rows > 0)) throw new Error(`--first needs a whole number above 0, got "${args.first}"`);
+  if (rows) {
+    // Testing: tick only the first rows. The first checkbox on the page is the select-all box, so row 1 is the second.
+    // Row checkboxes are visibility:hidden until the row is hovered, but they keep their box.
+    for (let i = 1; i <= rows; i++) {
+      const rowBox = page.locator('.ideals-checkbox').nth(i);
+      if (!(await rowBox.boundingBox())) throw new Error(`Row ${i} checkbox has no box on the page`);
+      // In a headed window the real mouse pointer can cancel the row hover, so do not wait for it to stay visible.
+      // force:true skips the visible check. The click still moves the mouse onto the box first, which shows it.
+      await rowBox.click({ force: true });
+    }
   } else {
     await page.getByText('Index', { exact: true }).first().hover();
     await page.locator('.ideals-checkbox').first().click();
@@ -97,6 +101,8 @@ async function downloadAll(page) {
   await count.waitFor({ timeout: 30_000 });
   const selected = (await count.innerText()).trim();
   console.log(selected);
+  // Stop before any download if the page did not tick exactly the rows asked for.
+  if (rows && Number(/\d+/.exec(selected)[0]) !== rows) throw new Error(`Asked for ${rows} folders but the page shows "${selected}". Nothing downloaded.`);
   if (!('yes' in args) && !(await confirm(`${selected}. Download all as Original?`))) {
     console.log('Cancelled. Nothing downloaded.');
     return;
@@ -135,17 +141,6 @@ async function downloadAll(page) {
 }
 const onApp = (u) => u.host === 'app.idealsvdr.com';
 
-// .env first (testing). Then the Windows DPAPI secret file (production). Never logged.
-function getPassword() {
-  if (process.env.IDEALS_PASSWORD) return process.env.IDEALS_PASSWORD;
-  if (process.platform === 'win32') {
-    const script =
-      "$s = Get-Content (Join-Path $env:LOCALAPPDATA 'ideals-secret.txt') | ConvertTo-SecureString;" +
-      '[Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))';
-    return execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim();
-  }
-  throw new Error('No password found. Set IDEALS_PASSWORD in .env.');
-}
 
 // Not verified: the password page's markup. It assumes one password input and that Enter submits.
 async function enterPassword(page) {
@@ -157,7 +152,7 @@ async function enterPassword(page) {
     console.log('No password field found. Finish signing in (password, 2FA) in the window. Waiting up to 10 minutes.');
     return;
   }
-  await field.fill(getPassword());
+  await field.fill(getSecret('IDEALS_PASSWORD', 'ideals-secret.txt'));
   await field.press('Enter');
 }
 
